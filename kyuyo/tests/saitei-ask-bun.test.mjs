@@ -45,10 +45,10 @@ const jp = (iso) => { const s = String(iso || ''); if (s.length !== 10) return '
 
 /* ★物差しそのもの★＝字を 1本 渡すと「嘘か どうか」を 返す。
    ★ブラウザを 使わずに 確かめられる 形★（自己確認は これを 使う） */
-export function shiraberu(text, code) {
+export function shiraberu(text, code, hi = TODAY) {
   const p = SAI.todofuken[code] || {};
-  const ima = SAI.chinginOn(code, TODAY), shin = p.chingin, hat = p.hatsuko;
-  const mae = !!(hat && TODAY < hat && shin != null && shin !== ima);
+  const ima = SAI.chinginOn(code, hi), shin = p.chingin, hat = p.hatsuko;
+  const mae = !!(hat && hi < hat && shin != null && shin !== ima);
   const t = String(text || '');
   const warui = [];
   if (mae) {
@@ -70,26 +70,38 @@ if (SELF) {
   console.log('\n[saitei-ask-bun] ★自己確認★（★物差しそのもの★・ブラウザを 使わない）');
   let ng = 0;
   const iu = (nm, good) => { if (!good) ng++; console.log('  ' + (good ? '✓' : '✗') + ' ' + nm + (good ? '' : '  ★思っていたのと 違う★')); };
-  /* 発効前の 県を 1つ 選ぶ（無ければ この回は 確かめられないと 言う） */
-  const maeKen = Object.keys(SAI.todofuken).filter((k) => {
+  /* 発効前の 県を 1つ 選ぶ。★今日 どの県も 発効後なら、一番 遅い 発効日の 前の日に 日を 置いて 確かめる★
+     （12-02 沖縄の 発効で 全県 発効後に なり、未測定 exit 2 で 押しの 網と CI が 次の 答申まで 止まった。
+       物差しは 日を 引数で 受けるので、前の日に 置いても 同じ 物差しを 確かめている） */
+  const maeOf = (hi) => Object.keys(SAI.todofuken).filter((k) => {
     const p = SAI.todofuken[k];
-    return p.hatsuko && TODAY < p.hatsuko && p.prev != null && p.prev !== p.chingin;
+    return p.hatsuko && hi < p.hatsuko && p.prev != null && p.prev !== p.chingin;
   });
+  let HI = TODAY, maeKen = maeOf(HI);
   if (!maeKen.length) {
-    console.log('  🟡 ★未測定★ 今日（' + TODAY + '）は どの県も 発効後＝この 自己確認は 走らせられない');
-    console.log('     （★緑とは 書かない★。次の 年度の 答申が 入れば また 走る）');
+    const hats = Object.keys(SAI.todofuken).map((k) => SAI.todofuken[k])
+      .filter((p) => p.hatsuko && p.prev != null && p.prev !== p.chingin).map((p) => p.hatsuko).sort();
+    if (hats.length) {
+      const d = new Date(hats[hats.length - 1] + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 1);
+      HI = d.toISOString().slice(0, 10); maeKen = maeOf(HI);
+      console.log("  今日（" + TODAY + "）は どの県も 発効後＝" + HI + "（一番 遅い 発効日の 前の日）に 置いて 確かめる");
+    }
+  }
+  if (!maeKen.length) {
+    console.log("  🟡 ★未測定★ 前の額が 入った 県が 無い＝この 自己確認は 走らせられない");
+    console.log("     （★緑とは 書かない★）");
     process.exit(2);
   }
   const k = maeKen[0], p = SAI.todofuken[k];
-  const furui = '★' + p.name + 'の最低賃金は ' + yen(SAI.chinginOn(k, TODAY)) + '円★（' + jp(p.hatsuko) + 'から）。時給がこれを下回ると赤で止めます。';
-  iu('前の 字（旧額＋新しい発効日）を 食わせたら 赤', shiraberu(furui, k).warui.length > 0);
-  const yoteiNashi = '★' + p.name + 'の最低賃金★ 今 … ' + yen(SAI.chinginOn(k, TODAY)) + '円 / ' + jp(p.hatsuko) + 'から … ' + yen(p.chingin) + '円';
-  iu('「予定」を 落としたら 赤', !SAI.HATSUKO_MITEI || shiraberu(yoteiNashi, k).warui.length > 0);
-  const kataho = '★' + p.name + 'の最低賃金は 今 ' + yen(SAI.chinginOn(k, TODAY)) + '円★（予定）';
-  iu('新しい額を 落としたら 赤', shiraberu(kataho, k).warui.length > 0);
-  const tadashii = '★' + p.name + 'の最低賃金★<br>今（…まで）　… ' + yen(SAI.chinginOn(k, TODAY))
+  const furui = '★' + p.name + 'の最低賃金は ' + yen(SAI.chinginOn(k, HI)) + '円★（' + jp(p.hatsuko) + 'から）。時給がこれを下回ると赤で止めます。';
+  iu('前の 字（旧額＋新しい発効日）を 食わせたら 赤', shiraberu(furui, k, HI).warui.length > 0);
+  const yoteiNashi = '★' + p.name + 'の最低賃金★ 今 … ' + yen(SAI.chinginOn(k, HI)) + '円 / ' + jp(p.hatsuko) + 'から … ' + yen(p.chingin) + '円';
+  iu('「予定」を 落としたら 赤', !SAI.HATSUKO_MITEI || shiraberu(yoteiNashi, k, HI).warui.length > 0);
+  const kataho = '★' + p.name + 'の最低賃金は 今 ' + yen(SAI.chinginOn(k, HI)) + '円★（予定）';
+  iu('新しい額を 落としたら 赤', shiraberu(kataho, k, HI).warui.length > 0);
+  const tadashii = '★' + p.name + 'の最低賃金★<br>今（…まで）　… ' + yen(SAI.chinginOn(k, HI))
     + '円<br>' + jp(p.hatsuko) + 'から　… ' + yen(p.chingin) + '円（予定）<br>時給がこれを下回ると赤で止めます。';
-  iu('正しい 字は 緑（★狼少年に しない★）', shiraberu(tadashii, k).warui.length === 0);
+  iu('正しい 字は 緑（★狼少年に しない★）', shiraberu(tadashii, k, HI).warui.length === 0);
   console.log(ng ? '\n★自己確認 ' + ng + '件 おかしい★' : '\n自己確認 OK（わざと 戻すと 赤に なる）');
   process.exit(ng ? 1 : 0);
 }
