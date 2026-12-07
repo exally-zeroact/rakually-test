@@ -895,3 +895,11 @@
   .pt-co-body { padding-left: 6px; padding-right: 6px; }
   .finput { padding-left: 8px; padding-right: 8px; }
 }
+
+/* ★2択の 決めは 縦に 並ぶ 丸（.rad-col／.rad）★（12-08 MIKIRE taiketsu S1）
+   選ぶ欄（select）は 字を 折れない＝280px で 長い 選び肢が 切れる。丸なら 字を 削らず 折り返せる。
+   押せる所は 行 全体で 高さ 44（botan-takasa の 押す所 44）。字は 今の 本文と 同じ 大きさ */
+.rad-col { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.rad { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; line-height: 1.4; }
+.rad > input[type="radio"] { flex: 0 0 auto; margin: 0; }
+.rad > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

@@ -625,3 +625,30 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
   .ui-modal-btns{flex-wrap:wrap;}
   .ui-modal-btn{flex:1 0 auto;white-space:nowrap;}
 }
+
+/* ★2択の 決めは 縦に 並ぶ 丸（.rad-col／.rad）★（12-08 MIKIRE taiketsu S1）
+   選ぶ欄（select）は 字を 折れない＝280px で 長い 選び肢が 切れる。丸なら 字を 削らず 折り返せる。
+   押せる所は 行 全体で 高さ 44（botan-takasa の 押す所 44）。字は 今の 本文と 同じ 大きさ */
+.rad-col { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.rad { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; line-height: 1.4; }
+.rad > input[type="radio"] { flex: 0 0 auto; margin: 0; }
+.rad > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* 給与は 共通の 皮（rakunally-ui.css）を 読まない＝丸の 大きさ（押す的 20）と 字（14px）を ここで 合わせる（請求書と 同じ 見え方） */
+.frow .rad, .rad { font-size: 14px; font-weight: 400; line-height: 1.4; margin-bottom: 0; }   /* .frow label（11px 太字＝欄の 見出し用）に 負けない */
+.rad > input[type="radio"] { width: 20px; height: 20px; min-width: 20px; min-height: 20px; accent-color: #2E7D54; }
+@media (max-width:340px){
+  /* ＋支給／＋控除 の 行＝見本の 字（例：親睦会費・貸付金返済）を 削らず 入れる為、欄は 1行 使い 釦は 次の行（12-08 MIKIRE・280px で 欄の 中 130 < 字 192） */
+  .addcustom{flex-wrap:wrap;row-gap:8px;}
+  .addcustom>.finput{flex:1 1 100%;}
+}
+/* ★選ぶ欄の 字を 折り返して 見せる 札★（js selShowSync・12-08 MIKIRE）
+   広い 画面では 札は 出さない（今まで通りの 選ぶ欄）。〜340px だけ 札を 出し、選ぶ欄は 透明にして 札の 上に 重ねる
+   （押す所＝選ぶ欄 そのもの・字は 選び肢と 同じ・削らない） */
+.sel-wrap{position:relative;min-width:0;}
+.sel-wrap>.sel-show{display:none;}
+@media (max-width:340px){
+  .sel-wrap>.sel-show{display:block;font-size:16px;line-height:1.4;min-height:44px;white-space:normal;overflow-wrap:anywhere;
+    padding-right:30px;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" stroke="%237aa08c" stroke-width="2" fill="none"/></svg>');background-repeat:no-repeat;background-position:right 12px center;}
+  .sel-wrap>select{position:absolute;inset:0;width:100%;height:100%;opacity:0;}
+  .sel-wrap:focus-within>.sel-show{outline:2px solid #2E7D54;outline-offset:1px;border-color:#52B788;}
+}

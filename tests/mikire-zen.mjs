@@ -67,7 +67,9 @@ export function MIRU() {
       if (el.tagName === 'INPUT' && el.value && el.value.length <= 12 && el.type !== 'password' && haba(el.value, cs) > naka + 1) nuke('値が切れる', el, el.value);
       if (naka < 16) nuke('欄が潰れる', el, Math.round(naka));
     }
-    if (el.tagName === 'SELECT' && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
+    /* ★透明に して 札（.sel-show＝字を 折り返して 見せる）の 上に 重ねた 選ぶ欄は 札の 方を 数える★（給与の 銀行・12-08）。札が 無い 透明は 今まで通り 数える */
+    const fudaAri = el.tagName === 'SELECT' && parseFloat(cs.opacity) === 0 && el.parentElement && Array.from(el.parentElement.children).some((x) => x !== el && x.classList.contains('sel-show') && x.getBoundingClientRect().width >= 1);
+    if (el.tagName === 'SELECT' && !fudaAri && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
       const naka = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), s = el.options[el.selectedIndex].text;
       if (haba(s, cs) > naka + 1 + (cs.appearance === 'none' ? 0 : -18)) nuke('選ぶ字が切れる', el, s.slice(0, 14));
     }
@@ -151,6 +153,8 @@ if (SELF) {
     ['値が切れる', '<input style="width:40px;font-size:16px" value="特別賞与">', true],
     ['欄が潰れる', '<input style="width:20px;padding:0 6px;font-size:16px">', true],
     ['選ぶ字が切れる', '<select style="width:90px;font-size:16px;-webkit-appearance:none;appearance:none"><option>総合振込（ふつうはこちら）</option></select>', true],
+    ['選ぶ字が切れる（透明でも 札が 無ければ 赤）', '<div style="position:relative;width:90px"><select style="width:90px;font-size:16px;opacity:0;-webkit-appearance:none;appearance:none"><option>選んでいません（CR+LFで作ります）</option></select></div>', true],
+    ['折り返す 札を 重ねた 選ぶ欄は 許す', '<div style="position:relative;width:120px"><span class="sel-show" style="display:block;font-size:16px">選んでいません（CR+LFで作ります）</span><select style="position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px"><option>選んでいません（CR+LFで作ります）</option></select></div>', false],
     ['ボタンが2行に割れる', '<button style="width:50px;font-size:14px;line-height:17px;padding:4px">ログアウト</button>', true],
     ['縦に割れる', '<div style="display:flex;width:60px"><b style="flex:1">ながい見出し</b><small style="width:13px;font-size:10px">使う人</small></div>', true],
     ['はみ出し', '<div style="width:283px;height:10px"></div>', true],

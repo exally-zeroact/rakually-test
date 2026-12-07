@@ -3011,9 +3011,9 @@
         +'<input class="finput num bx-val" data-bkv="'+e.id+':'+idx+'" inputmode="numeric" value="'+attr(fmtN(it.value))+'" placeholder="円">'
         +'<button class="btn-ghost bx-del" data-bkx="'+e.id+':'+idx+'" aria-label="この控除項目を削除">×</button></div>'; }).join('');
       var editor='<div class="sec-lb" style="font-size:11px;margin-top:10px">追加の支給項目<span class="hint2">賞与に上乗せ・任意</span></div>'+sItems
-        +'<div class="addcustom"><input class="finput ac-inp" data-bsaddl="'+e.id+'" list="dl-bonus-shikyu" placeholder="例：特別賞与"><button class="btn-ghost" data-bsadd="'+e.id+'" style="padding:9px 12px">＋支給</button></div>'
+        +'<div class="addcustom"><input class="finput ac-inp" data-bsaddl="'+e.id+'" list="dl-bonus-shikyu" placeholder="例：特別賞与・寸志"><button class="btn-ghost" data-bsadd="'+e.id+'" style="padding:9px 12px">＋支給</button></div>'
         +'<div class="sec-lb" style="font-size:11px">任意の控除項目<span class="hint2">法定は自動・これは任意分</span></div>'+kItems
-        +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
+        +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費・貸付金返済"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
       var addSLines=(c.addShikyu||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'追加支給')+(it.hikazei?'（非課税）':'')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       var addKLines=(c.addKojo||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'控除')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       return '<div class="acc icard'+(num(en.amount)>0?' open':'')+'">'
@@ -5155,11 +5155,15 @@
     var sel=String(cur||'');
     function opts(arr){ return arr.map(function(b){ return '<option value="'+attr(b.key)+'"'+(b.key===sel?' selected':'')+'>'+esc(b.name)+'</option>'; }).join(''); }
     var ok=list.filter(function(b){return b.confirmed;}), ng=list.filter(function(b){return !b.confirmed;});
-    return '<option value=""'+(sel?'':' selected')+'>未選択（CR+LF）</option>'
+    return '<option value=""'+(sel?'':' selected')+'>選んでいません（CR+LFで作ります）</option>'   /* ★字は 削らない★（選ぶ前に 分かる・integration の 守り）。280px は 上に 重ねた 札（.sel-wrap）で 折り返して 見せる（12-08 MIKIRE） */
       +(ok.length?'<optgroup label="確認済み（公式仕様で確かめた）">'+opts(ok)+'</optgroup>':'')
       +(ng.length?'<optgroup label="未確認（公式仕様に記載なし）">'+opts(ng)+'</optgroup>':'')
-      +'<option value="__other"'+(sel==='__other'?' selected':'')+'>その他（一覧にない）</option>';
+      +'<option value="__other"'+(sel==='__other'?' selected':'')+'>その他の銀行（一覧にない）</option>';
   }
+  /* ★選ぶ欄の 字を 折り返して 見せる 札（.sel-wrap > .sel-show）★（12-08 MIKIRE taiketsu）
+     選ぶ欄（select）は 字を 折れない＝280px で「選んでいません（CR+LFで作ります）」が 切れる。字は 削れない（選ぶ前に 分かる）。
+     ⇒ 細い時（〜340px・css）だけ 選ぶ欄を 透明にして 札の 上に 重ね、札に 選んだ 字を 写す（押すと 今まで通り 選ぶ欄が 開く）。 */
+  function selShowSync(root){ Array.prototype.forEach.call((root||document).querySelectorAll('.sel-wrap'),function(w){ var s=w.querySelector('select'), t=w.querySelector('.sel-show'); if(s&&t){ var o=s.options[s.selectedIndex]; t.textContent=o?o.text:''; } }); }
   // 選んだ銀行についての1行。★未確認は「未確認」と正直に出し、改行は動かさない★
   function furiBankNote(cur){
     var b=(typeof Zengin!=='undefined'&&Zengin.bankOf)?Zengin.bankOf(cur):null;
@@ -5303,10 +5307,12 @@
        ★71/72 も 規定には 在るが 使わない★＝SMBC の 資料は 11/12 しか 書いていない＝★広く 通る方★。 */
     var keiyakuNow=String((c.furiKeiyaku||'sogo'));
     var keiyaku='<div class="sec-lb" style="margin-top:0">銀行とは どちらの 契約ですか？</div>'
-      +'<div class="frow"><select class="finput" data-fc="furiKeiyaku">'
-      +'<option value="sogo"'+(keiyakuNow!=='kyuyo'?' selected':'')+'>総合振込（ふつう）</option>'
-      +'<option value="kyuyo"'+(keiyakuNow==='kyuyo'?' selected':'')+'>給与・賞与振込</option>'
-      +'</select>'
+      /* ★選ぶ欄（select）を やめて 縦に 並ぶ 丸★（12-08 MIKIRE taiketsu S1）＝選ぶ欄は 字を 折れず 280px で「給与振込・賞与振込の契約をしている」が 切れる／
+       縮めると「どの 契約か」が 読めず 種別 11/12 と 21 を 取り違える（銀行に 弾かれ 払いが 遅れる）。★字は 1字も 削らない★ */
+      +'<div class="frow"><div class="rad-col" role="radiogroup" aria-label="銀行とは どちらの 契約ですか？">'
+      +'<label class="rad"><input type="radio" name="furiKeiyaku" data-fc="furiKeiyaku" value="sogo"'+(keiyakuNow!=='kyuyo'?' checked':'')+'><span>総合振込（ふつうはこちら）</span></label>'
+      +'<label class="rad"><input type="radio" name="furiKeiyaku" data-fc="furiKeiyaku" value="kyuyo"'+(keiyakuNow==='kyuyo'?' checked':'')+'><span>給与振込・賞与振込の契約をしている</span></label>'
+      +'</div>'
       +'<p class="hint" style="margin:4px 0 0">分からなければ そのままで大丈夫です。'
       +'銀行に「給与振込」の契約をしている会社だけ 下を選んでください（ファイルの中の 種別が 変わります）。</p></div>';
     var committer=keiyaku+'<div class="sec-lb" style="margin-top:0">委託者情報（自社・銀行から通知される値）</div>'
@@ -5386,13 +5392,14 @@
       +'銀行に取り込めなかった時<span class="mco-cv" style="margin-left:auto'+(furiFoldOpen?';transform:rotate(180deg)':'')+'">▾</span></div>'
       +'<div id="furi-foldbody"'+(furiFoldOpen?'':' style="display:none"')+'>'
         +'<p class="hint" style="margin:0 0 8px">銀行によって、行の終わりの形が違います。取り込めなかった時だけ変えてください。</p>'
-        +'<div class="frow"><div class="flabel">銀行</div><select class="finput" data-fc="furiBank">'+furiBankOptions(c.furiBank)+'</select></div>'
+        +'<div class="frow"><div class="flabel">銀行</div><div class="sel-wrap"><span class="finput sel-show" aria-hidden="true"></span><select class="finput" data-fc="furiBank" aria-label="銀行">'+furiBankOptions(c.furiBank)+'</select></div></div>'
         +'<p class="hint" id="furi-banknote" style="margin:4px 0 0">'+furiBankNote(c.furiBank)+'</p>'
         +'<div class="frow" style="margin-top:8px"><div class="flabel">行の終わり</div>'
           +'<select class="finput" data-fc="furiNewline">'+furiNewlineOptions(c.furiNewline)+'</select></div>'
         +'<p class="hint" style="margin:8px 0 0">全銀ファイル=銀行の「総合振込」に取り込む固定長データ（Shift-JIS）。銀行/支店コードは通帳や銀行サイトで確認してください。</p>'
       +'</div>';
     box.innerHTML=lead+committer+listHTML+btns+fold;
+    selShowSync(box);
   }
   // ★ファイルの渡し口は js/file-out.js の1本だけ。種類は拡張子から必ず決まる（octet-stream にしない）。
   //   iPhone では共有シートが出て「Excelで開く」が並ぶ。PC等は今までどおり落ちる。
@@ -6681,7 +6688,7 @@
     (function(){ var fb=$('#furi-box'); if(!fb) return;
       function setFc(ev){ var el=ev.target.closest&&ev.target.closest('[data-fc]'); if(el){ state.company[el.getAttribute('data-fc')]=el.value; persistSaveDebounced();
         // 銀行を選び直したら、その銀行についての1行を出し直す（選んで初めて分かる、を作らない）
-        if(el.getAttribute('data-fc')==='furiBank'){ var n=$('#furi-banknote'); if(n) n.innerHTML=furiBankNote(el.value); }
+        if(el.getAttribute('data-fc')==='furiBank'){ var n=$('#furi-banknote'); if(n) n.innerHTML=furiBankNote(el.value); selShowSync(fb); }
         /* ★寄せ方を変えたら その場で日付を出し直す★（選んで初めて分かる、を作らない） */
         if(el.getAttribute('data-fc')==='paydayShift'){ renderFuri(); } } }
       fb.addEventListener('input', setFc); fb.addEventListener('change', setFc);

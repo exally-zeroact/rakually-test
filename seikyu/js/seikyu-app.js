@@ -5858,7 +5858,9 @@
          外した5つ（¥記号・（税込）・件名を紙に出す・控除の見出し・控除の合計の呼び名）は
          ★倉庫に 残っている 値は 消していません★＝すでに 入れた 会社の 紙は そのまま。
          画面から 触れなくなるだけ（司さん「設定で 詳細いじるのは 少しにしろ」）。 */
-      $('s-sumsorder').value = (st.sumsOrder === 'B') ? 'B' : '';
+      /* 締めの並びは 丸（radio）2つ（12-08 MIKIRE）＝選ぶ欄の .value ではなく 丸を 入れる */
+      var smB = (st.sumsOrder === 'B');
+      document.querySelectorAll('input[name="s-sumsorder"]').forEach(function (r) { r.checked = (r.value === (smB ? 'B' : '')); });
       if ($('s-no')) $('s-no').value = (st.noOn === false) ? 'off' : '';
       $('s-taxnote').value = st.taxNote || '';
       /* ★率は lib が唯一の正★＝画面の見本の文にも 数字を直書きしない
@@ -7277,7 +7279,8 @@
       invoiceStyle: (function () {
         var o = {};
         var st0 = (settings().paperStyle) || {};      /* ★今 倉庫に 入っている 決め★ */
-        if ($('s-sumsorder').value === 'B') o.sumsOrder = 'B';
+        var smOn = document.querySelector('input[name="s-sumsorder"]:checked');
+        if (smOn && smOn.value === 'B') o.sumsOrder = 'B';
         /* ★外した 5つは 倉庫の 値を そのまま 引き継ぐ★
            ＝保存を 押した とたんに ★前に 入れた 決めが 消える★のを 止める
              （画面から 外した＝その人の 紙を 変えてよい、では ない）。 */
