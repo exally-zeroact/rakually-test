@@ -1425,7 +1425,7 @@
         + (DOC.statusOf(v) === 'issued' && !v.sent_at ? '　<b class="iv-mada">まだ渡していません</b>' : '')
         + '</div>'
         + '<div class="iv-line">'
-        + '<span class="iv-name">' + esc(partnerName(v)) + '</span>' + migi + '</div>'
+        + '<span class="iv-name" title="' + esc(partnerName(v)) + '">' + esc(partnerName(v)) + '</span>' + migi + '</div>'
         /* ★ボタンは 控えめに★（2026-10-23 司さん「もっと スタイリッシュに」）
            ＝太い 枠を やめ、カードの 下に 線で 区切った 1列（代行請求の 行の 操作は 控えめ）。
            ★指で 押せる 高さ（44px）と 削除の 赤★は 守る。 */
@@ -3085,7 +3085,9 @@
     var b = $('b-pay-add'); if (!b) return;
     var why = payBlockReason();
     b.disabled = !!why;
-    b.textContent = why ? ('入金を記録（' + why + '）') : '入金を記録';
+    /* ★訳は 決めた所で 2行目へ★（280px で 割れ方が 読めなかった・12-08 MIKIRE-ALL）。字は 今までと 同じ */
+    b.textContent = '入金を記録';
+    if (why) { var ku = document.createElement('span'); ku.className = 'kugiri'; ku.textContent = '（' + why + '）'; b.appendChild(ku); }
     b.title = why || '';
   }
 
@@ -4205,7 +4207,7 @@
     if (pdfChu) return false;
     pdfChu = PDF_CHU_BTNS.map(function (id) {
       var b = $(id); if (!b) return null;
-      var moto = { b: b, d: b.disabled, t: b.textContent };
+      var moto = { b: b, d: b.disabled, t: b.innerHTML };   /* ★innerHTML で 戻す★＝<wbr>（決めた 折り所）を 落とさない（12-08 MIKIRE-ALL：戻した後 280px で 字の 途中で 割れた） */
       b.disabled = true; b.textContent = 'PDF作成中…';
       return moto;
     }).filter(function (x) { return x; });
@@ -4213,7 +4215,7 @@
   }
   function pdfChuOwari() {
     var m = pdfChu; pdfChu = null;
-    (m || []).forEach(function (x) { x.b.disabled = x.d; x.b.textContent = x.t; });
+    (m || []).forEach(function (x) { x.b.disabled = x.d; x.b.innerHTML = x.t; });
     try { applyPaperGate(); } catch (e) { /* 門は 次の 打鍵で 掛け直る */ }
   }
   function pdfDase(html, name, how, yobi, okId, errId, okuriJi, sumi, miruJi, toriKeshi) {
@@ -5786,7 +5788,7 @@
         + '</select></div>'
         + ran('口座番号', 'bango', '1234567', ' inputmode="numeric"')
         + '</div>'
-        + ran('口座名義', 'meigi', '例：カ）サンプル（カタカナ）')
+        + ran('口座名義', 'meigi', 'カ）サンプル（カナ）')
         + '</div>';
     }).join('');
     /* ★打たれた 字は 属性でなく value に 入れる★＝エスケープの 事故を 作らない */
@@ -5838,7 +5840,7 @@
     var s = settings();
     drawOrgView();
     fillSelect($('s-format'), DOC.NUMBER_FORMATS.map(function (f) {
-      return { v: f.key, t: f.label + '（' + f.sample + '）' };
+      return { v: f.key, t: f.label };   /* ★見本の 番号は 欄の 下の 一言へ★（欄の 中だと 280px で 切れた・12-08） */
     }), s.format);
     $('s-reset').checked = s.resetYearly;
     $('s-taxmode').value = s.taxMode;
@@ -5864,7 +5866,7 @@
       (function () {
         var rs = (TAX.rates ? TAX.rates() : []) || [];
         var top = rs.length ? Math.max.apply(null, rs.map(Number)) : null;
-        $('s-taxnote').placeholder = top ? ('例：消費税は' + top + '%となっております。') : '例：消費税について ひとこと';
+        $('s-taxnote').placeholder = top ? ('例：消費税は' + top + '%です。') : '例：消費税について ひとこと';
         /* ★聞いてあげる。埋めさせない★（司さん 2026-08-16／08-28 ④の指摘）
            空の欄に 打たせず ★札を 押すだけ★にする。打ちたい人は 下の欄に そのまま 打てる。
            ★実物45枚（16社）は 45枚とも この一言が 在った★
@@ -6026,8 +6028,9 @@
   function settingsHint() {
     var f = $('s-format').value, reset = $('s-reset').checked;
     var errs = DOC.validateNumbering({ format: f, resetYearly: reset, partnerCode: 'A001' });
+    var fd = DOC.NUMBER_FORMATS.filter(function (x) { return x.key === f; })[0];
     setText('s-format-hint', errs.length ? errs.join(' ')
-      : '「取引先＋年月＋連番」を選ぶ時は、下の欄で取引先コードを入れてください（空のままだと番号を作りません）。');
+      : (fd ? fd.label + '＝' + fd.sample + '。' : '') + '「取引先＋年月＋連番」を選ぶ時は、下の欄で取引先コードを入れてください（空のままだと番号を作りません）。');
   }
 
   /* ═══ ★取引先を1問ずつ聞く★（司さん 2026-08-16「聞いてあげる。埋めさせない。」）═══
@@ -6644,7 +6647,9 @@
     var pp = SCOPE.partnerPaper(p);
     var st = settings();
     var defLabel = (TPL.getOrDefault(st.template).label || st.template);
-    sel.innerHTML = '<option value="">会社の既定のまま（' + esc(defLabel) + '）</option>'
+    /* ★様式の 名前は 選ぶ欄の 外（上の 一言）に 出す★＝欄の 中に 入れると 280px〜横向きで 字が 切れた（12-08 MIKIRE-ALL） */
+    setText('s-ptpl-def', '（' + defLabel + '）');
+    sel.innerHTML = '<option value="">会社の既定のまま</option>'
       + TPL.list().map(function (t) {
         return '<option value="' + esc(t.id) + '">' + esc(t.label) + '</option>';
       }).join('');

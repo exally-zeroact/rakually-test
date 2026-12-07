@@ -2060,7 +2060,7 @@
         var isGB = (it.genbutsu===true);
         hz += '<label class="row-gb" title="社宅・食事など 現物で 渡した物（算定基礎届の ⑫に 入ります／お金で 渡した物は 付けない）" style="font-size:10px;color:'+(isGB?'#7A5B00':'#6E6E6E')+';font-weight:'+(isGB?'700':'400')+';white-space:nowrap;display:inline-flex;align-items:center;gap:2px;margin-left:6px"><input type="checkbox" class="ck-gb" data-g="shikyu" data-ri="'+ri+'"'+(isGB?' checked':'')+'>現物</label>';
       }
-      return '<div class="row" style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input class="finput" data-g="'+g+'" data-ri="'+ri+'" data-f="label" value="'+attr(it.label)+'" style="flex:1.3" placeholder="項目"><input class="finput num"'+(g==='shikyu'&&jidouGyou(it.label)?' aria-describedby="'+jidouNoteId(e,g,ri)+'"':'')+' data-g="'+g+'" data-ri="'+ri+'" data-f="value" value="'+attr(it.value)+'" style="flex:1" placeholder="'+(g==='kintai'?'値':'金額')+'">'+hz+'<button class="b-del m-del" data-g="'+g+'" data-ri="'+ri+'" aria-label="この項目を削除">×</button></div>'
+      return '<div class="row it-row" style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input class="finput" data-g="'+g+'" data-ri="'+ri+'" data-f="label" value="'+attr(it.label)+'" style="flex:1.3" placeholder="項目"><input class="finput num"'+(g==='shikyu'&&jidouGyou(it.label)?' aria-describedby="'+jidouNoteId(e,g,ri)+'"':'')+' data-g="'+g+'" data-ri="'+ri+'" data-f="value" value="'+attr(it.value)+'" style="flex:1" placeholder="'+(g==='kintai'?'値':'金額')+'">'+hz+'<button class="b-del m-del" data-g="'+g+'" data-ri="'+ri+'" aria-label="この項目を削除">×</button></div>'
         + (g==='shikyu' && jidouGyou(it.label)
         /* ★★場所を 先に 空ける★★（2026-09-20）
            ★訳★ … 欄の下に 後から 足すと ★画面が 動く★（実測＝★35px 動いて 指の下から 逃げる★／app.js の
@@ -2189,7 +2189,7 @@
   function otherKinRows(e){
     return (e.kintai||[]).map(function(it,ri){
       if(/出勤|欠勤|有給|代休取得|振替休日/.test(it.label||'')) return '';
-      return '<div class="row" style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input class="finput" data-g="kintai" data-ri="'+ri+'" data-f="label" value="'+attr(it.label)+'" style="flex:1.3" placeholder="項目"><input class="finput num" data-g="kintai" data-ri="'+ri+'" data-f="value" value="'+attr(it.value)+'" style="flex:1" placeholder="値"><button class="b-del m-del" data-g="kintai" data-ri="'+ri+'" aria-label="この勤怠項目を削除">×</button></div>';
+      return '<div class="row it-row" style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input class="finput" data-g="kintai" data-ri="'+ri+'" data-f="label" value="'+attr(it.label)+'" style="flex:1.3" placeholder="項目"><input class="finput num" data-g="kintai" data-ri="'+ri+'" data-f="value" value="'+attr(it.value)+'" style="flex:1" placeholder="値"><button class="b-del m-del" data-g="kintai" data-ri="'+ri+'" aria-label="この勤怠項目を削除">×</button></div>';
     }).join('');
   }
   // 前月比/差分: 先月の保存値(pay_payslips)と今月の計算(手取り)を比較
@@ -2679,8 +2679,8 @@
              ・「勤怠CSVを…」 … 字が ★#3D6B53★＝★台帳に 無い 顔★
            ⇒ ★`btn-ghost` に 寄せる★＝★決まりの 表を 素通りする 直書きを 消す★
            ★残す 直書きは 並べ方だけ★（`margin-left:auto`）＝★色・枠・角丸・字の 大きさは class に 任せる★ */
-        +'<button class="btn-ghost" data-fillsche="'+sche+'" style="margin-left:auto">全員の出勤を所定('+sche+'日)で埋める</button>'
-        +'<button class="btn-ghost" data-csvimport="1" title="他社勤怠システム/Excelの勤怠CSVを取り込む">📄 勤怠CSVを取り込む（出勤・労働時間）</button>'
+        +'<button class="btn-ghost" data-fillsche="'+sche+'" style="margin-left:auto">全員の出勤を<span class="kugiri">所定('+sche+'日)で埋める</span></button>'
+        +'<button class="btn-ghost" data-csvimport="1" title="他社勤怠システム/Excelの勤怠CSVを取り込む">📄 勤怠CSVを取り込む<span class="kugiri">（出勤・労働時間）</span></button>'
       +'</div>'
       +'<div style="font-size:10.5px;color:#555555;margin-top:5px">祝日: '+esc(holStr)+'</div>'
       +'<div style="font-size:10px;color:#555555;margin-top:3px">出勤日数は所定を初期表示。各自で手修正できます（赤で止めません）。会社独自の休みは「設定▸会社の決まり」で追加できます。</div>'
@@ -3011,9 +3011,9 @@
         +'<input class="finput num bx-val" data-bkv="'+e.id+':'+idx+'" inputmode="numeric" value="'+attr(fmtN(it.value))+'" placeholder="円">'
         +'<button class="btn-ghost bx-del" data-bkx="'+e.id+':'+idx+'" aria-label="この控除項目を削除">×</button></div>'; }).join('');
       var editor='<div class="sec-lb" style="font-size:11px;margin-top:10px">追加の支給項目<span class="hint2">賞与に上乗せ・任意</span></div>'+sItems
-        +'<div class="addcustom"><input class="finput ac-inp" data-bsaddl="'+e.id+'" list="dl-bonus-shikyu" placeholder="例：特別賞与・寸志"><button class="btn-ghost" data-bsadd="'+e.id+'" style="padding:9px 12px">＋支給</button></div>'
+        +'<div class="addcustom"><input class="finput ac-inp" data-bsaddl="'+e.id+'" list="dl-bonus-shikyu" placeholder="例：特別賞与"><button class="btn-ghost" data-bsadd="'+e.id+'" style="padding:9px 12px">＋支給</button></div>'
         +'<div class="sec-lb" style="font-size:11px">任意の控除項目<span class="hint2">法定は自動・これは任意分</span></div>'+kItems
-        +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費・貸付金返済"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
+        +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
       var addSLines=(c.addShikyu||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'追加支給')+(it.hikazei?'（非課税）':'')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       var addKLines=(c.addKojo||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'控除')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       return '<div class="acc icard'+(num(en.amount)>0?' open':'')+'">'
@@ -3069,9 +3069,10 @@
     var footer = anyBonus
       ? '<div class="card" style="padding:12px;margin-top:6px"><button class="btn-primary" data-confirm-bonus style="width:100%"'
         +((_machi||_soukoB)?' disabled':'')+'>'
-        +(_soukoB ? 'この賞与を確定（'+_soukoB+'）' : _machi
-          ? 'この賞与を確定（'+_machi+'名の 源泉が 決まっていません）'
-          : 'この賞与を確定（年調・台帳に反映）')+'</button>'
+        +'この賞与を確定<span class="kugiri">'
+        +(_soukoB ? '（'+_soukoB+'）' : _machi
+          ? '（'+_machi+'名の 源泉が 決まっていません）'
+          : '（年調・台帳に反映）')+'</span></button>'
         +(_machi
           ? '<div class="cr-warn" style="margin:8px 0 0">⚠ <b>'+_machi+'名</b>は 前月の給与（社保を引いた後）が 無いので'
             +' <b>源泉所得税が 決まりません</b>（賞与の 源泉は 前月給与で 率が 決まります／特例は 月額表）。'
@@ -4445,10 +4446,10 @@
             +'</div></div>';
         })()
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
-      +'<button class="btn-ghost" data-nxlsx="1" style="padding:8px 12px;font-size:12px">年末調整一覧（源泉徴収簿）をExcel出力</button><span class="help-i" data-help="genzenbo">💡</span>'
+      +'<button class="btn-ghost" data-nxlsx="1" style="padding:8px 12px;font-size:12px">年末調整一覧<span class="kugiri">（源泉徴収簿）をExcel出力</span></button><span class="help-i" data-help="genzenbo">💡</span>'
       +'<button class="btn-ghost" data-ngensen="1" style="padding:8px 12px;font-size:12px">源泉徴収票を印刷 / PDF保存</button>'
       +'<button class="btn-ghost" data-ngensenweb="1" style="padding:8px 12px;font-size:12px">源泉徴収票を従業員へWeb交付</button>'
-      +'<button class="btn-ghost" data-ngyoyo="1" style="padding:8px 12px;font-size:12px">給与支払報告書（市区町村提出）をExcel出力</button></div></div>';
+      +'<button class="btn-ghost" data-ngyoyo="1" style="padding:8px 12px;font-size:12px">給与支払報告書<span class="kugiri">（市区町村提出）をExcel出力</span></button></div></div>';
     if(!emps.length) return head+'<div class="card"><p class="hint">対象の従業員がいません。</p></div>';
     return head+emps.map(function(e){ return nenEmpHTML(e, recs); }).join('');
   }
@@ -5154,10 +5155,10 @@
     var sel=String(cur||'');
     function opts(arr){ return arr.map(function(b){ return '<option value="'+attr(b.key)+'"'+(b.key===sel?' selected':'')+'>'+esc(b.name)+'</option>'; }).join(''); }
     var ok=list.filter(function(b){return b.confirmed;}), ng=list.filter(function(b){return !b.confirmed;});
-    return '<option value=""'+(sel?'':' selected')+'>選んでいません（CR+LFで作ります）</option>'
+    return '<option value=""'+(sel?'':' selected')+'>未選択（CR+LF）</option>'
       +(ok.length?'<optgroup label="確認済み（公式仕様で確かめた）">'+opts(ok)+'</optgroup>':'')
       +(ng.length?'<optgroup label="未確認（公式仕様に記載なし）">'+opts(ng)+'</optgroup>':'')
-      +'<option value="__other"'+(sel==='__other'?' selected':'')+'>その他の銀行（一覧にない）</option>';
+      +'<option value="__other"'+(sel==='__other'?' selected':'')+'>その他（一覧にない）</option>';
   }
   // 選んだ銀行についての1行。★未確認は「未確認」と正直に出し、改行は動かさない★
   function furiBankNote(cur){
@@ -5303,8 +5304,8 @@
     var keiyakuNow=String((c.furiKeiyaku||'sogo'));
     var keiyaku='<div class="sec-lb" style="margin-top:0">銀行とは どちらの 契約ですか？</div>'
       +'<div class="frow"><select class="finput" data-fc="furiKeiyaku">'
-      +'<option value="sogo"'+(keiyakuNow!=='kyuyo'?' selected':'')+'>総合振込（ふつうはこちら）</option>'
-      +'<option value="kyuyo"'+(keiyakuNow==='kyuyo'?' selected':'')+'>給与振込・賞与振込の契約をしている</option>'
+      +'<option value="sogo"'+(keiyakuNow!=='kyuyo'?' selected':'')+'>総合振込（ふつう）</option>'
+      +'<option value="kyuyo"'+(keiyakuNow==='kyuyo'?' selected':'')+'>給与・賞与振込</option>'
       +'</select>'
       +'<p class="hint" style="margin:4px 0 0">分からなければ そのままで大丈夫です。'
       +'銀行に「給与振込」の契約をしている会社だけ 下を選んでください（ファイルの中の 種別が 変わります）。</p></div>';
@@ -6863,7 +6864,7 @@
       buttons:[{label:'閉じる',val:false},{label:'印刷する',val:true,primary:true}]
     }).then(function(v){ if(!v) return;
       var st=document.createElement('style'); st.id='qrprint-style';
-      st.textContent='@media print{body>*{visibility:hidden!important}#qrprint-print,#qrprint-print *{visibility:visible!important}#qrprint-print{position:absolute;left:0;top:0;width:100%;padding:14px;box-sizing:border-box}'+css+'}';
+      st.textContent='#qrprint-print{display:none}@media print{body>*{visibility:hidden!important}#qrprint-print,#qrprint-print *{visibility:visible!important}#qrprint-print{display:block!important;position:absolute;left:0;top:0;width:100%;padding:14px;box-sizing:border-box}'+css+'}';
       var pc=document.createElement('div'); pc.id='qrprint-print';
       pc.innerHTML='<h1 style="font-size:15px;margin:0 0 10px;color:#2E7D54">Web給与明細 アクセス用QRコード</h1><div style="display:flex;flex-wrap:wrap;gap:12px">'+cards+'</div>';
       document.head.appendChild(st); document.body.appendChild(pc);
@@ -6928,7 +6929,7 @@
           var handoutUrl = origin+p.link + ((!p.hasPassword && p.initCode) ? ('&c='+encodeURIComponent(p.initCode)) : '');
           return '<div style="border:1px solid #d4eae0;border-radius:10px;padding:9px 11px;margin-bottom:7px">'
             +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px">'+esc(p.name||'(氏名未取得)')+'</b><span>'+pwState+consentState+'</span></div>'
-            +'<div style="display:flex;gap:6px;align-items:center;margin-top:5px"><span style="font-size:11px;color:#555555;min-width:52px">リンク</span><input class="finput" readonly value="'+attr(handoutUrl)+'" style="flex:1;font-size:11px;padding:7px 9px" onclick="this.select()"><button class="btn-ghost wm-copy" data-link="'+attr(handoutUrl)+'" style="padding:7px 10px;font-size:11px">コピー</button><button class="btn-ghost wm-qr" data-qr-url="'+attr(handoutUrl)+'" data-qr-name="'+attr(p.name||'')+'" style="padding:7px 10px;font-size:11px">QR</button></div>'
+            +'<div class="wm-link" style="display:flex;gap:6px;align-items:center;margin-top:5px"><span style="font-size:11px;color:#555555;min-width:52px">リンク</span><input class="finput" readonly value="'+attr(handoutUrl)+'" style="flex:1;font-size:11px;padding:7px 9px" onclick="this.select()"><button class="btn-ghost wm-copy" data-link="'+attr(handoutUrl)+'" style="padding:7px 10px;font-size:11px">コピー</button><button class="btn-ghost wm-qr" data-qr-url="'+attr(handoutUrl)+'" data-qr-name="'+attr(p.name||'')+'" style="padding:7px 10px;font-size:11px">QR</button></div>'
             +codeRow
             +'<div style="font-size:10.5px;color:#555555;margin-top:5px">公開: '+openedTxt+'</div></div>';
         }).join('');

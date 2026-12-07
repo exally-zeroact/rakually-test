@@ -54,6 +54,10 @@
     ".login-forgot{background:none;border:0;padding:8px 4px 0;margin-top:12px;font-family:inherit;",
     "font-size:12px;color:#2f8f5b;text-decoration:underline;cursor:pointer;}",
     ".login-forgot:disabled{opacity:.55;}",
+    /* ★細いスマホ（〜340px）★ 280px で「パスワード（6文字以上）」の見本の字が欄から はみ出していた（12-08 MIKIRE-ALL）
+       ＝麻雀で通った形と同じ：外の余白と札の余白だけ詰める（字は 16px のまま） */
+    "@media (max-width:340px){.login-ov{padding-left:10px;padding-right:10px;}",
+    ".login-card{padding-left:14px;padding-right:14px;}}",
   ].join("");
 
   function injectCss() {

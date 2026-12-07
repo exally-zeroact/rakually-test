@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>給与明細 — Web交付</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="css/fonts-google.css?v=c89ac2eb">
+<link rel="stylesheet" href="css/fonts-google.css?v=8a1090b1">
 <!-- PWA: 「ホーム画面に追加」でアプリ風(全画面・アイコン)。App Storeインストールではない。アイコンは緑地に白「給」のinline SVG。 -->
 <meta name="theme-color" content="#3D9E72">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -72,7 +72,10 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
   @page{size:A4 portrait;margin:0;}
 }
 .topbar{display:flex;gap:8px;margin-bottom:10px;}
-.topbar .btn{margin-top:0;}
+.topbar .btn{margin-top:0;flex:1 1 0%;}
+/* ★細いスマホ（〜360px）で「PDFで保存 / 印刷」が 2行に 割れていた（2026-12-08 MIKIRE-ALL）★＝入らなければ 1つずつの 行に */
+@media (max-width:360px){ .topbar{flex-wrap:wrap;} .topbar .btn{flex:1 1 auto;white-space:nowrap;} }
+.kugiri{display:inline-block;}
 .hidden{display:none;}
 .hint{font-size:11px;color:#333333;margin-top:8px;line-height:1.7;}
 /* 年末調整の申告ウィザード(app.cssのnw-*と同じ見た目) */
@@ -90,7 +93,7 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
 .nw-yn .ynb.on{background:#3D9E72;color:#fff;}
 .nen-done{background:#EAF7F0;border:1.5px solid #C8ECD8;border-radius:10px;padding:10px 12px;font-size:12px;color:#333333;margin-bottom:10px;line-height:1.6;}
 </style>
-<link rel="stylesheet" href="../css/botan-takasa.css?v=c89ac2eb">
+<link rel="stylesheet" href="../css/botan-takasa.css?v=8a1090b1">
 </head>
 <body>
 <header class="mhead"><span class="logo">給与明細</span><span class="sub">スマホで見る</span></header>
@@ -149,7 +152,7 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
     <div class="dlist" id="dlist"></div>
     <p class="hint">明細をタップすると内容が表示され、PDFで保存できます。</p>
     <button class="btn ghost" id="to-nencho" style="margin-top:14px">📝 年末調整の申告（<span id="nencho-year">今年</span>分）</button>
-    <button class="btn ghost" id="to-furikomi" style="margin-top:8px">🏦 自分の情報（住所・振込先）を登録</button>
+    <button class="btn ghost" id="to-furikomi" style="margin-top:8px">🏦 自分の情報<span class="kugiri">（住所・振込先）を登録</span></button>
     <div class="hint" id="nencho-status"></div>
   </div>
 
@@ -178,8 +181,8 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
   <!-- ⑤ 明細ビュー -->
   <div class="card hidden" id="sc-view">
     <div class="topbar">
-      <button class="btn ghost" id="v-back" style="flex:1">← 一覧へ</button>
-      <button class="btn" id="v-pdf" style="flex:1">PDFで保存 / 印刷</button>
+      <button class="btn ghost" id="v-back">← 一覧へ</button>
+      <button class="btn" id="v-pdf">PDFで保存 / 印刷</button>
     </div>
     <p class="hint" style="margin:6px 2px 0;text-align:center">指で広げると拡大して読めます。「PDFで保存 / 印刷」でA4のPDF保存・印刷ができます。</p>
     <div class="preview-wrap"><iframe id="frame" title="給与明細" style="width:794px;height:1123px;"></iframe><div id="ps-loading" class="hint" style="position:absolute;top:40px;left:0;right:0">明細を読み込み中…</div></div>
@@ -188,20 +191,20 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
 </div>
 
 <!-- ★既存Service Worker/キャッシュを削除して常に最新に(古い版が居座る問題の根絶) --><script>try{if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}}catch(e){}</script>
-<script src="js/render.js?v=c89ac2eb"></script>
+<script src="js/render.js?v=8a1090b1"></script>
 <!-- ★PDF を 送る 口（FileOut.sharePdf）★＝iPhone・iPad は 共有に PDF と 字1行（司さん 11-06「B」）。他の 端末は meisai.js の 今の 開き方 -->
-<script src="../js/file-out.js?v=c89ac2eb"></script>
-<script src="lib/nencho-declaration.js?v=c89ac2eb"></script>
+<script src="../js/file-out.js?v=8a1090b1"></script>
+<script src="lib/nencho-declaration.js?v=8a1090b1"></script>
 <!-- PDF保存=jsPDFで自前生成(A4ぴったり1ページ・ブラウザのフッター無し)。iOSのwebページ印刷は必ずURL/日付フッターが付き余白で2ページ化するため不使用。 -->
-<script src="../lib/html2canvas-1.4.1.min.js?v=c89ac2eb"></script>
-<script src="../lib/jspdf-2.5.1.umd.min.js?v=c89ac2eb"></script>
+<script src="../lib/html2canvas-1.4.1.min.js?v=8a1090b1"></script>
+<script src="../lib/jspdf-2.5.1.umd.min.js?v=8a1090b1"></script>
 <!-- 本番はSupabase(RPC)。window.SUPA/supabase未読込ならstore.jsはlocalStorage層にフォールバック。 -->
-<script src="../lib/supabase-js-2.112.4.min.js?v=c89ac2eb"></script>
-<script src="../js/supa-config.js?v=c89ac2eb"></script>
-<script src="js/store.js?v=c89ac2eb"></script>
-<script src="js/meisai.js?v=c89ac2eb"></script>
+<script src="../lib/supabase-js-2.112.4.min.js?v=8a1090b1"></script>
+<script src="../js/supa-config.js?v=8a1090b1"></script>
+<script src="js/store.js?v=8a1090b1"></script>
+<script src="js/meisai.js?v=8a1090b1"></script>
 <!-- ★テスト環境の帯★ 本番の倉庫では出ない。今どの倉庫かは js/supa-config.js が唯一の正。
      ホスト名では決めない（配り方は変わるが「本番のデータか」は変わらないため）。 -->
-<script src="../js/env-badge.js?v=c89ac2eb"></script>
+<script src="../js/env-badge.js?v=8a1090b1"></script>
 </body>
 </html>

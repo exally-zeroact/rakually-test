@@ -278,3 +278,12 @@ input, select, textarea { color: #333333; }   /* ★打った値は読ませる�
 @media (min-width: 720px) {
   .tiles { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* ★細いスマホ（340px以下）で 入力欄の 見本の字を 切らない★（2026-12-08 MIKIRE-ALL）
+   共通の 作り物「例：東京都架空区見本台1-2-3」（全アプリ 同じ1組・字は 削らない）が 280px で 欄に 収まる様に、
+   外の 余白だけ 詰める（字は 16px のまま）。守り＝tests/mikire-zen.mjs */
+@media (max-width: 340px) {
+  .scr { padding-left: 10px; padding-right: 10px; }
+  .card { padding-left: 10px; padding-right: 10px; }
+  .fld input, .fld select { padding-left: 8px; padding-right: 8px; }
+}

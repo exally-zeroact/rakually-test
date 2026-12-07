@@ -860,3 +860,38 @@
 .bk-n { font-family: 'DM Mono', ui-monospace, monospace; text-align: right; white-space: normal; word-break: keep-all; overflow-wrap: normal; }
 .bk-rem { color: #C0392B; }
 .bk-tbl tfoot td { border-top: 1.5px solid #C8ECD8; border-bottom: none; font-weight: 700; padding-top: 10px; }
+
+/* ═══ ★細いスマホ（280〜340px）で 見切れを 出さない★（2026-12-08 MIKIRE-ALL・司さん「見切れはどんなサイズのスマホでも」）
+   ★字は 減らさない・入力の字は 16px のまま★＝並べ方（余白・折り返し・2列→1列）だけで 収める。
+   守り＝tests/mikire-zen.mjs（280・320・横向きで 数えて 0）。 */
+/* 長い文の ボタンは ★決めた所で 2行に 折る★（漢字の 途中で 割らない）。広い画面では 1行のまま */
+.kugiri { display: inline-block; }
+/* 取引先の 札＝名前は 削らない（長ければ 2行に）。押す帯の 外へ 字を 出さない */
+.pt-co-name, .pt-co-sub { white-space: normal; overflow-wrap: anywhere; }
+/* 一言（敬称など）は 縮めない（長い 名前に 押されて「御中」が 1字ずつ 割れた）。上限は 今まで通り 45% */
+.pt-co-sub { flex-shrink: 0; }
+/* 開いた 札では 払う「削除」は 使わない（払いは 閉じた 札だけ）＝札の 高さに 伸びた 隠れ釦を 出さない */
+.pt-co.open .swipe-action { display: none; }
+/* 払う「削除」は 札の 高さに 伸ばさない（名前が 2行の 札で 縦長に なった）＝真ん中に 置く */
+.pt-co .swipe-action { align-items: center; }
+@media (max-width: 360px) {
+  /* 明細の 品名＝右上の ▼× の 行は 見出しだけ・欄は その下で 幅いっぱい（280px で 品名が 100px に 潰れていた） */
+  .lines td.l-c-name { padding-right: 0; }
+  .lines td.l-c-name::before { min-height: 30px; margin-right: 100px; }
+}
+@media (max-width: 340px) {
+  .main { padding-left: 12px; padding-right: 12px; }
+  .iv-line { gap: 8px; }
+  /* 設定の 3つの 切り替え＝字の 長さで 分ける（等分だと「テンプレート」が 切れた） */
+  .set-seg { gap: 2px; }
+  .set-seg-b { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
+  /* 口座の 2つ並び（銀行名・支店／種類・番号）は 1列に */
+  .bank-2 { grid-template-columns: 1fr; }
+}
+/* ★取引先の 住所の 見本「例：東京都架空区見本台1-1」（共通の 作り物・字は 削らない）を 280px で 切らない★＝余白だけ 詰める */
+@media (max-width: 340px) {
+  .main { padding-left: 10px; padding-right: 10px; }
+  .card:not(.iv-card) { padding-left: 10px; padding-right: 10px; }   /* ★一覧の カード（.iv-card）は 外す★＝釦の 列が -14px で 縁まで 伸びる（詰めると 4px はみ出した） */
+  .pt-co-body { padding-left: 6px; padding-right: 6px; }
+  .finput { padding-left: 8px; padding-right: 8px; }
+}

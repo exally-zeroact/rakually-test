@@ -1068,6 +1068,14 @@ jobs:
         run: node tests/sumaho-haba.mjs --bu=3
       - name: ★スマホ幅（段4＝入口の中 ホーム・データ×4幅）
         run: node tests/sumaho-haba.mjs --bu=4
+      - name: ★細いスマホで見切れ0（段1＝ログインの札×280・320・横向き／12-08 MIKIRE-ALL で直した所を名前で開く）
+        run: node tests/mikire-zen.mjs --self-test && node tests/mikire-zen.mjs --bu=1
+      - name: ★細いスマホで見切れ0（段2＝給与の中）
+        run: node tests/mikire-zen.mjs --bu=2
+      - name: ★細いスマホで見切れ0（段3＝請求書の中）
+        run: node tests/mikire-zen.mjs --bu=3
+      - name: ★細いスマホで見切れ0（段4＝ホームの中）
+        run: node tests/mikire-zen.mjs --bu=4
       - name: ★真ん中を突いて本当に押せるか（段1＝①ログイン前と入った後の5画面・ダイコメの物差しを借用）
         run: node tests/oseru-ka.mjs --self-test && node tests/oseru-ka.mjs --bu=1
       - name: ★出た時に下の物がずれないか（段2＝②Ａ／Ｂ・実測129px）／1段だと押す前の網の上限180秒を越える回が出たので2段に分けた（2026-10-02）
