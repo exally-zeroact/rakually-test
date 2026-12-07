@@ -68,9 +68,25 @@
     });
   }
 
+  /* ★パスワードの再設定の最中は 中へ入れない★（2026-12-07 PWRESET・js/auth.js:113-135 と同じ形）
+       メールのリンクは ★開いた瞬間に セッションを作る★ ので、getSession が「入っている」と答え、
+       afterLogin → hide() で ★再設定の札ごと 隠していた★（12-07 試験の倉庫で実測＝欄は在るのに見えない）。 */
+  function inRecovery() {
+    try { return !!(LOGIN && LOGIN.isRecovery && LOGIN.isRecovery()); } catch (e) { return false; }
+  }
+  /* ★目印は在るのにセッションが無い＝このリンクではもう決められない★（2026-12-07 PWRESET・設計前の叩きの止め）
+       履歴から ?pwreset=1# を開いた・1時間過ぎた・電波で読めなかった 等。再設定の札のままだと
+       打っても通らず出られない＝★ログインの札へ戻して1文を出す★。判じは URL の字でなくセッションの有無。 */
+  function noSessionInRecovery() { if (LOGIN && LOGIN.expired) LOGIN.expired(); else show(); }
+
   sb.auth.getSession().then(function (r) {
     var s = r && r.data && r.data.session;
+    if (inRecovery() && !s) { noSessionInRecovery(); return; }
+    if (inRecovery()) { show(); return; }            /* ★再設定が終わるまで 中へ入れない★ */
     if (s) afterLogin((s.user && s.user.email) || ''); else show();
-  }).catch(function () { show(); });
-  sb.auth.onAuthStateChange(function (_e, s) { if (!s) show(); });
+  }).catch(function () { if (inRecovery()) noSessionInRecovery(); else show(); });
+  sb.auth.onAuthStateChange(function (_e, s) {
+    if (!s) { show(); return; }
+    if (inRecovery()) show();                        /* 再設定の最中に 入られない様に */
+  });
 })(window);

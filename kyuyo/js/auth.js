@@ -13,7 +13,12 @@
     // Store.auth を supabase と同じ形にして渡す
     sb: { auth: {
       signInWithPassword: function(c){ return A.signIn(c.email, c.password); },
-      signUp: function(c){ return A.signUp(c.email, c.password); }
+      signUp: function(c){ return A.signUp(c.email, c.password); },
+      /* ★パスワードの再設定（2026-12-07 PWRESET）★＝これが無いと［パスワードを忘れた］が出ず、
+         メールのリンクで戻っても 新しいパスワードを決められない（updateUser が無い）。 */
+      resetPasswordForEmail: A.resetPassword ? function(email,opt){ return A.resetPassword(email,opt); } : undefined,
+      updateUser: A.updatePassword ? function(attrs){ return A.updatePassword(attrs); } : undefined,
+      onAuthStateChange: A.onEvent ? function(cb){ return A.onEvent(cb); } : undefined
     } },
     note: 'ログインすると、どの端末でも同じ内容で使えます。',
     onLogin: function(user){ afterLogin((user && user.email) || ''); }
@@ -82,6 +87,16 @@
   // 起動時: セッションがあればそのまま、無ければログイン画面
   // ★初回のセッション復元(setSessionを含む)が終わるまで onChange の null で早まってログイン画面を出さない。
   var _authChecked = false;
-  A.session().then(function(s){ _authChecked = true; if(s){ var em=(s.user&&s.user.email)||''; afterLogin(em); } else { show(); } });
-  A.onChange(function(s){ if(_authChecked && !s){ show(); } });
+  /* ★パスワードの再設定の最中は 中へ入れない★（2026-12-07 PWRESET・js/auth.js:113-135 と同じ形）
+       メールのリンクは ★開いた瞬間に セッションを作る★ ので、セッションが在るだけで afterLogin → hide() し
+       ★再設定の札ごと 隠していた★（12-07 試験の倉庫で実測）。 */
+  function inRecovery(){ try{ return !!(LOGIN && LOGIN.isRecovery && LOGIN.isRecovery()); }catch(e){ return false; } }
+  /* ★目印は在るのにセッションが無い＝このリンクではもう決められない★（2026-12-07 PWRESET・設計前の叩きの止め）
+       履歴から ?pwreset=1# を開いた・1時間過ぎた・電波で読めなかった 等。再設定の札のままだと
+       打っても通らず出られない＝★ログインの札へ戻して1文を出す★。判じは URL の字でなくセッションの有無。 */
+  A.session().then(function(s){ _authChecked = true;
+    if(inRecovery() && !s){ if(LOGIN.expired) LOGIN.expired(); else show(); return; }
+    if(inRecovery()){ show(); return; }               /* ★再設定が終わるまで 中へ入れない★ */
+    if(s){ var em=(s.user&&s.user.email)||''; afterLogin(em); } else { show(); } });
+  A.onChange(function(s){ if(_authChecked && !s){ show(); return; } if(s && inRecovery()){ show(); } });
 })();

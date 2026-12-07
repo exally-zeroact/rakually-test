@@ -124,11 +124,16 @@
   }
 
   // 起動時: セッションがあればそのまま、無ければログイン画面
+  /* ★目印は在るのにセッションが無い＝このリンクではもう決められない★（2026-12-07 PWRESET・設計前の叩きの止め）
+       履歴から ?pwreset=1# を開いた・1時間過ぎた・電波で読めなかった 等。再設定の札のままだと
+       打っても通らず出られない＝★ログインの札へ戻して1文を出す★。判じは URL の字でなくセッションの有無。 */
+  function noSessionInRecovery() { if (LOGIN && LOGIN.expired) LOGIN.expired(); else show(); }
   sb.auth.getSession().then(function (r) {
     var s = r && r.data && r.data.session;
+    if (inRecovery() && !s) { noSessionInRecovery(); return; }
     if (inRecovery()) { show(); return; }            /* ★再設定が終わるまで 中へ入れない★ */
     if (s) afterLogin((s.user && s.user.email) || ''); else show();
-  }).catch(function () { show(); });
+  }).catch(function () { if (inRecovery()) noSessionInRecovery(); else show(); });
   sb.auth.onAuthStateChange(function (_e, s) {
     if (!s) { show(); return; }
     if (inRecovery()) show();                        /* 再設定の最中に 入られない様に */

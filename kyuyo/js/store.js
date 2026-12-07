@@ -128,7 +128,12 @@
       signIn:  function(email,pw){ return sb.auth.signInWithPassword({email:email,password:pw}); },
       signUp:  function(email,pw){ return sb.auth.signUp({email:email,password:pw}); },
       signOut: function(){ try{ localStorage.removeItem(BK); }catch(e){} return sb.auth.signOut(); },
-      onChange:function(cb){ sb.auth.onAuthStateChange(function(_e,s){ cb(s); }); }
+      onChange:function(cb){ sb.auth.onAuthStateChange(function(_e,s){ cb(s); }); },
+      /* ★パスワードを忘れた人の逃げ道★（2026-12-07 PWRESET）＝ログインの部品が supabase と同じ名前で呼ぶ口。
+         onEvent は (ev,s) をそのまま渡す＝PASSWORD_RECOVERY の合図を落とさない（onChange は s だけ）。 */
+      resetPassword:function(email,opt){ return sb.auth.resetPasswordForEmail(email,opt); },
+      updatePassword:function(attrs){ return sb.auth.updateUser(attrs); },
+      onEvent:function(cb){ return sb.auth.onAuthStateChange(cb); }
     };
   }
   /* ★★ロード側 newer-wins の 判じ（純関数・副作用0・★supabase 有無に関わらず 常に定義★・2026-10-07 棚(d)）★★

@@ -71,8 +71,12 @@
   }
 
   // 出す言葉は全アプリ共通。生のエラー文をそのまま見せない。
+  /* ★使えないリンクで来た人への1文★（2026-12-07 PWRESET）＝打っても通らない窓に閉じ込めない */
+  var EXPIRED_MSG = "このリンクは使えません（期限切れか使用済み）。もう一度［パスワードを忘れた］から送ってください";
   function friendly(e) {
     var m = String((e && e.message) || e || "");
+    if (/Auth session missing/i.test(m)) return EXPIRED_MSG;
+    if (/should be different/i.test(m)) return "前と違うパスワードにしてください";
     if (/Invalid login credentials/i.test(m)) return "メールかパスワードが違います";
     if (/User already registered/i.test(m))
       return "そのメールはもう登録されています。ログインしてください";
@@ -102,13 +106,22 @@
     }
   }
   // 決め終わったら目印を消す（再読み込みで また再設定画面が出るのを防ぐ）
+  //   ★# も一緒に消す★（使えないリンクの #error=… や 空の # を残さない）
   function cleanUrl() {
     try {
       if (!history || !history.replaceState) return;
-      var q = String(location.search || "").replace(RESET_MARK, "").replace(/[?&]+$/, "");
+      var q = String(location.search || "").replace(RESET_MARK, "").replace(/\?&+/, "?").replace(/&&+/g, "&").replace(/[?&]+$/, "");
       if (q === "?") q = "";
       history.replaceState(null, "", location.pathname + q);
     } catch (e) { /* 消せなくても 動きは止めない */ }
+  }
+  /* ★Supabase が「このリンクは使えない」と返した印★（12-07 試験の倉庫で実測：
+       使用済み＝?pwreset=1#error=access_denied&error_code=otp_expired&…） */
+  function linkError() {
+    try {
+      var h = String(location.hash || "") + "&" + String(location.search || "");
+      return /(^|[#&?])error_code=/.test(h) || /(^|[#&?])error=access_denied(&|$)/.test(h);
+    } catch (e) { return false; }
   }
 
   function mount(opt) {
@@ -191,6 +204,8 @@
       + 'autocomplete="new-password" placeholder="新しいパスワード">'
       + '<div class="login-err" id="loginResetErr"></div>'
       + '<button class="login-btn login-btn-main" type="button" id="btnSetPass">これにする</button>'
+      /* ★戻る道を必ず置く★（12-07 PWRESET）＝何が起きても この札に閉じ込めない */
+      + '<button class="login-btn login-btn-sub" type="button" id="btnResetBack">ログイン画面へ戻る</button>'
       + '</div>'; }
 
     function showLoginForm(){ ov.innerHTML = cardHTML(); bindCard(); }
@@ -326,14 +341,25 @@
         if (ev.key === "Enter") login();
       };
     }
+    /* ★再設定をやめてログインの札へ★（使えないリンク・セッションが無い・自分で戻る）
+       ＝目印も # も消す＝再読み込みでまた再設定の札にならない。msg が在れば札に出す。 */
+    function expired(msg) {
+      recoveryOn = false;
+      cleanUrl();
+      showLoginForm();
+      show();
+      if (msg) err(msg);
+    }
     function bindReset() {
       $("btnSetPass").onclick = setNewPass;
+      if ($("btnResetBack")) $("btnResetBack").onclick = function () { expired(""); };
       $("loginNew").onkeydown = function (ev) {
         if (ev.key === "Enter") setNewPass();
       };
     }
 
-    if (isRecovery()) showResetForm();
+    if (isRecovery() && linkError()) expired(EXPIRED_MSG);
+    else if (isRecovery()) showResetForm();
     else showLoginForm();
     /* ★Supabase 側からの合図でも受ける★＝目印が消えても袋小路にしない */
     try {
@@ -344,7 +370,9 @@
       }
     } catch (e) { /* 合図が無い版でも 目印で拾えるので止めない */ }
 
-    return { show: show, hide: hide, error: err, el: ov, isRecovery: isRecovery };
+    /* expired()＝auth.js が「目印は在るのにセッションが無い」と分かった時に呼ぶ（12-07 PWRESET） */
+    return { show: show, hide: hide, error: err, el: ov, isRecovery: isRecovery,
+             expired: function () { expired(EXPIRED_MSG); } };
   }
 
   root.RakunallyLogin = { mount: mount, friendly: friendly };

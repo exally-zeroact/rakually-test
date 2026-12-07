@@ -118,12 +118,131 @@ T('★② 合図が あとから来ても 入られない（onAuthStateChange �
   T('★⑩ ふつうの入口には 入るボタンが 出ている', !!doc.getElementById('btnLogin'), '入るボタンが 無い');
 }
 
+/* ── ⑥ 3枚の入口（ホーム・請求書・給与）を ★本物の auth.js で 動かして★ 見る（2026-12-07 PWRESET）──
+ *   12-07 試験の倉庫で実測：請求書・給与は 本物のリンクで ★再設定の欄が 隠れたまま★（ホームだけ 08-31 に直っていた）。
+ *   使用済みのリンク（#error=access_denied&error_code=otp_expired）と 目印だけ残った ?pwreset=1#（セッション無し）は
+ *   ★3枚とも 打っても通らない 再設定の札★だった。字ではなく 動かした姿で 見る。 */
+const PAGES = { root: 'js/auth.js', seikyu: 'seikyu/js/auth.js', kyuyo: 'kyuyo/js/auth.js' };
+const SRC0 = { login: fs.readFileSync(path.join(ROOT, 'js/rakunally-login.js'), 'utf8') };
+for (const k of Object.keys(PAGES)) SRC0[k] = fs.readFileSync(path.join(ROOT, PAGES[k]), 'utf8');
+
+async function bootPage(kind, url, session, SRC) {
+  const dom = new JSDOM('<!doctype html><html><head></head><body><div id="app" hidden></div></body></html>',
+    { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost' + url });
+  const win = dom.window, doc = win.document;
+  win.fetch = () => Promise.reject(new Error('no net'));
+  const sb = fakeSb({ session });
+  if (kind === 'kyuyo') {
+    win.Store = { auth: {
+      session: () => Promise.resolve(session),
+      onChange: (cb) => sb.auth.onAuthStateChange((_e, s) => cb(s)),
+      signIn: () => Promise.resolve({ data: {}, error: null }),
+      signUp: () => Promise.resolve({ data: {}, error: null }),
+      signOut: () => Promise.resolve({}),
+      resetPassword: (e, o) => sb.auth.resetPasswordForEmail(e, o),
+      updatePassword: (a) => sb.auth.updateUser(a),
+      onEvent: (cb) => sb.auth.onAuthStateChange(cb),
+    } };
+  } else {
+    win.SUPA = { url: 'https://x.supabase.co', key: 'k' };
+    win.supabase = { createClient: () => sb };
+  }
+  for (const src of [SRC.login, SRC[kind]]) {
+    const el = doc.createElement('script'); el.textContent = src; doc.body.appendChild(el);
+  }
+  await new Promise((r) => setTimeout(r, 60));
+  const ov = doc.getElementById('loginOv');
+  return {
+    win, doc, sb,
+    st: () => ({
+      open: !!(ov && ov.classList.contains('open')),
+      newPw: !!doc.getElementById('loginNew'),
+      loginBtn: !!doc.getElementById('btnLogin'),
+      forgot: !!doc.getElementById('btnForgot'),
+      err: (doc.getElementById('loginErr') || {}).textContent || '',
+      href: win.location.pathname + win.location.search + win.location.hash,
+    }),
+  };
+}
+
+const SESS = { user: { email: 'a@example.com' } };
+const EXP = 'このリンクは使えません';
+async function pageCases(SRC, TT) {
+  for (const kind of Object.keys(PAGES)) {
+    const base = kind === 'root' ? '/' : '/' + kind + '/';
+    { // 本物のリンク（セッションが その場で出来る）
+      const p = await bootPage(kind, base + '?pwreset=1#access_token=x&type=recovery', SESS, SRC);
+      const s = p.st();
+      TT(`★[${kind}] 本物のリンク＋セッション在り＝再設定の札が 見えている`, s.open && s.newPw, JSON.stringify(s));
+      const inp = p.doc.getElementById('loginNew');
+      if (inp) { inp.value = 'newpass123'; p.doc.getElementById('btnSetPass').click(); }
+      await new Promise((r) => setTimeout(r, 80));
+      const s2 = p.st();
+      TT(`★[${kind}] 決めたら 打った物が渡り・札が閉じ・目印が消える`,
+        p.sb.auth._pw === 'newpass123' && !s2.open && !/pwreset/.test(s2.href), JSON.stringify(s2) + ' pw=' + p.sb.auth._pw);
+    }
+    { // ふつうの入口（セッション在り）＝今まで通り 中へ
+      const s = (await bootPage(kind, base, SESS, SRC)).st();
+      TT(`★[${kind}] ふつうの入口＋セッション在り＝中へ入る（札を出さない）`, !s.open && !s.newPw, JSON.stringify(s));
+    }
+    { // 使用済みのリンク（セッション無し）
+      const s = (await bootPage(kind, base + '?pwreset=1#error=access_denied&error_code=otp_expired&error_description=x', null, SRC)).st();
+      TT(`★[${kind}] 使用済みのリンク＝ログインの札＋1文・再設定の欄なし・目印と#が消える`,
+        s.open && s.loginBtn && !s.newPw && s.err.indexOf(EXP) >= 0 && !/pwreset|#/.test(s.href), JSON.stringify(s));
+    }
+    { // 使用済みのリンク＋この端末は 入ったまま＝そのまま中へ（締め出さない）
+      const s = (await bootPage(kind, base + '?pwreset=1#error=access_denied&error_code=otp_expired', SESS, SRC)).st();
+      TT(`★[${kind}] 使用済みのリンク＋入ったまま＝中へ入る・再設定の欄なし`, !s.open && !s.newPw, JSON.stringify(s));
+    }
+    { // 目印だけ残った（履歴の ?pwreset=1# ・期限切れのトークン）＋セッション無し
+      const s = (await bootPage(kind, base + '?pwreset=1#', null, SRC)).st();
+      TT(`★[${kind}] 目印あり・セッション無し・エラー印なし＝ログインの札＋1文`,
+        s.open && s.loginBtn && !s.newPw && s.err.indexOf(EXP) >= 0, JSON.stringify(s));
+    }
+    { // 再設定の札から 戻る道
+      const p = await bootPage(kind, base + '?pwreset=1#access_token=x&type=recovery', SESS, SRC);
+      const b = p.doc.getElementById('btnResetBack');
+      if (b) b.click();
+      const s = p.st();
+      TT(`★[${kind}] 再設定の札に［ログイン画面へ戻る］が在り・押すとログインの札・目印が消える`,
+        !!b && s.loginBtn && !s.newPw && !/pwreset/.test(s.href), JSON.stringify(s));
+    }
+    { // ［パスワードを忘れた］が どの入口にも在る（給与は 12-07 まで無かった）
+      const s = (await bootPage(kind, base, null, SRC)).st();
+      TT(`★[${kind}] ログインの札に［パスワードを忘れた］が在る`, s.open && s.forgot, JSON.stringify(s));
+    }
+  }
+}
+await pageCases(SRC0, T);
+
 if (SELF) {
   console.log('\n★自己確認★ 蓋を外した姿にすると 赤になるか');
   const broken = authSrc.replace(/if \(inRecovery\(\)\) \{ show\(\); return; \}/, '');
   const ok = !/if \(inRecovery\(\)\) \{ show\(\); return; \}/.test(broken);
   if (!ok) { console.log('  NG ★外しても 見つからない＝見張りが 効いていない★'); process.exit(1); }
   console.log('  ok  蓋の1行を 外すと ①が 赤になる形');
+  /* ⑥ の見張りが 効いているか＝本物の auth.js／部品から 蓋を1つずつ外して 動かし、赤が出るかを数える */
+  const MUT = [
+    ['seikyu: 再設定中の蓋', 'seikyu', /    if \(inRecovery\(\)\) \{ show\(\); return; \}[^\n]*\n/],
+    ['kyuyo: 再設定中の蓋', 'kyuyo', /    if\(inRecovery\(\)\)\{ show\(\); return; \}[^\n]*\n/],
+    ['root: セッション無しの蓋', 'root', /    if \(inRecovery\(\) && !s\) \{ noSessionInRecovery\(\); return; \}\n/],
+    ['seikyu: セッション無しの蓋', 'seikyu', /    if \(inRecovery\(\) && !s\) \{ noSessionInRecovery\(\); return; \}\n/],
+    ['kyuyo: セッション無しの蓋', 'kyuyo', /    if\(inRecovery\(\) && !s\)\{[^\n]*\n/],
+    ['部品: 使用済みリンクの判じ', 'login', /if \(isRecovery\(\) && linkError\(\)\) expired\(EXPIRED_MSG\);\n\s*else /],
+    ['部品: 戻るボタン', 'login', /\n\s*\+ '<button[^\n]*btnResetBack[^\n]*/],
+    ['給与: 忘れた口', 'kyuyo', /\n\s*resetPasswordForEmail: A\.resetPassword[^\n]*/],
+  ];
+  let dead = 0;
+  for (const [name, key, re] of MUT) {
+    if (!re.test(SRC0[key])) { console.log('  NG ' + name + '：外す所が 見つからない（見張りの形が古い）'); dead++; continue; }
+    const S = Object.assign({}, SRC0, { [key]: SRC0[key].replace(re, '\n') });
+    let red = 0;
+    const quiet = console.log; console.log = () => {};
+    try { await pageCases(S, (n, c) => { if (!c) red++; }); } finally { console.log = quiet; }
+    if (red) console.log('  ok  ' + name + ' を外すと 赤 ' + red);
+    else { console.log('  NG ' + name + ' を外しても 赤0＝見張りが 効いていない'); dead++; }
+  }
+  if (dead) process.exit(1);
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
