@@ -47,6 +47,8 @@
     ".login-btn-main{background:#2f8f5b;color:#ffffff;}",
     ".login-btn-sub{background:#eef7f1;color:#2f8f5b;border-color:#d4eae0;}",
     ".login-btn:disabled{opacity:.55;}",
+    /* 再設定の札の［ログイン画面へ戻る］は［これにする］とくっつけない（12-07 絵で見て直した・釦の間に余白） */
+    "#btnResetBack{margin-top:10px;}",
     /* ★パスワードを忘れた人の逃げ道★（これが無いと、その人は二度と自分のデータに入れない）
        押せる物なので色を付ける。見た目は Rakunally の緑のまま＝他アプリから持ってこない。 */
     ".login-forgot{background:none;border:0;padding:8px 4px 0;margin-top:12px;font-family:inherit;",
