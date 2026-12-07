@@ -79,6 +79,7 @@ on:
       - 'tests/_shiken-kuchi.mjs'
       - 'tests/ooi-mon.mjs'
       - 'tests/button-uniform.test.mjs'
+      - 'tests/mikire-zen.mjs'
       - 'tests/repo-supa.mjs'
       - 'scripts/_borrow-playwright.mjs'
       - 'scripts/repo-env.mjs'
@@ -135,6 +136,7 @@ on:
       - 'tests/_shiken-kuchi.mjs'
       - 'tests/ooi-mon.mjs'
       - 'tests/button-uniform.test.mjs'
+      - 'tests/mikire-zen.mjs'
       - 'tests/repo-supa.mjs'
       - 'scripts/_borrow-playwright.mjs'
       - 'scripts/repo-env.mjs'
@@ -454,3 +456,17 @@ jobs:
       - name: ★わざと 早出しの受け手を外すと 500ms手前に出ないか（hidden-flush-ui の 空振り止め）★
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/hidden-flush-ui.mjs --waza
+      # ★細いスマホ（280・320・横向き）で 見切れ0 を ★WebKit で 本当に 測る★（2026-12-08 MIKIRE-ALL・司さん「見切れはどんなサイズのスマホでも」）
+      #   ci.yml の 4段は WebKit の 本体が 無く 未測定で 抜ける（sumaho-haba と 同じ）＝ここで 数える。見た 通りが 0 なら 赤。
+      - name: ★細いスマホで見切れ0（段1＝ログインの札）★
+        if: ${{ !cancelled() }}
+        run: node tests/mikire-zen.mjs --bu=1
+      - name: ★細いスマホで見切れ0（段2＝給与の中）★
+        if: ${{ !cancelled() }}
+        run: node tests/mikire-zen.mjs --bu=2
+      - name: ★細いスマホで見切れ0（段3＝請求書の中）★
+        if: ${{ !cancelled() }}
+        run: node tests/mikire-zen.mjs --bu=3
+      - name: ★細いスマホで見切れ0（段4＝ホームの中）★
+        if: ${{ !cancelled() }}
+        run: node tests/mikire-zen.mjs --bu=4
