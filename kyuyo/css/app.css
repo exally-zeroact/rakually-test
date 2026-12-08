@@ -649,6 +649,8 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 @media (max-width:340px){
   .sel-wrap>.sel-show{display:block;font-size:16px;line-height:1.4;min-height:44px;white-space:normal;overflow-wrap:anywhere;
     padding-right:30px;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" stroke="%237aa08c" stroke-width="2" fill="none"/></svg>');background-repeat:no-repeat;background-position:right 12px center;}
+  /* 透明の 選ぶ欄は 中の 字の 長さで 頁を 横に 広げる（WebKit 280px で +31px・12-08 押す前の網）＝箱で 切る。枠の 線は 内側に 描く */
+  .sel-wrap{overflow:hidden;border-radius:10px;}
   .sel-wrap>select{position:absolute;inset:0;width:100%;height:100%;opacity:0;}
-  .sel-wrap:focus-within>.sel-show{outline:2px solid #2E7D54;outline-offset:1px;border-color:#52B788;}
+  .sel-wrap:focus-within>.sel-show{outline:2px solid #2E7D54;outline-offset:-2px;border-color:#52B788;}
 }
