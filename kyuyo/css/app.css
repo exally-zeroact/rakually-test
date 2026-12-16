@@ -611,7 +611,9 @@ a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible
 }
 @media (max-width:340px){
   .main{padding-left:12px;padding-right:12px;}
-  .appbar{padding:0 10px;gap:6px;}
+  /* 字体が 届かない時（代わりの字は 幅が 広い）は 280px で 8px はみ出した（12-17 WebKit ［字体なし］）＝余白だけ 詰める */
+  .appbar{padding:0 6px;gap:4px;}
+  .back-exally{padding-left:6px;padding-right:6px;}
   /* 対象月は 見出しを 上・選ぶ欄を 下に（横に 並べると 280px で 3px はみ出した） */
   .appbar-month{flex-direction:column;align-items:flex-end;gap:0;}
   .appbar-month label{line-height:1.2;}

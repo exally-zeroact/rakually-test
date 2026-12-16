@@ -14,6 +14,9 @@
  *   ・長い 名前の …＝★title に 全部の 名前が 在る 時だけ★（請求書の 一覧 .iv-name）
  *   ・中に 部品（<span class="kugiri"> や <wbr>）を 持つ ボタン＝★決めた 所で 2行に 折る★ 長い 文の ボタン
  *
+ * ★字体は 2つの 形で 測る（12-17）★ 字体（Noto Sans JP・DM Mono）は display=optional＝客の 端末で ★届いた 形 と 届かない 形の どちらも 出る★。
+ *   前は どちらで 測るかが 走りごとに 揺れた（同じ 木で 赤3→赤9）。⇒ ［字体あり］（CSS の optional を block に 替えて 届くまで 待つ）と
+ *   ［字体なし］（fonts.gstatic.com を 断る）を ★毎回 両方★ 数える。字体が 届かなかった［字体あり］は 未測定。
  * ★段（--bu）★ 押す前の 網の 1段 180秒に 収める為に 4つに 分ける
  *   1＝ログインの 札（ホーム・請求書・給与）／2＝給与の 中／3＝請求書の 中／4＝ホームの 中
  * ★書かない★＝倉庫へ 書く 通信は 全部 その場で 偽の 返事（試験の 倉庫は ログインと 読むだけ）
@@ -186,11 +189,15 @@ const srv = http.createServer((rq, rs) => {
   if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
   if (!fs.existsSync(p)) { rs.writeHead(404); rs.end('x'); return; }
   rs.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' });
+  /* ［字体あり］＝optional のままだと 100ms で 諦めて 揺れる＝block に 替えて 必ず 届いた 形を 測る */
+  if (JI === 'ari' && /fonts-google\.css$/.test(p)) { rs.end(fs.readFileSync(p, 'utf8').replace(/font-display:\s*optional/g, 'font-display: block')); return; }
   rs.end(fs.readFileSync(p));
 });
 await new Promise((r) => srv.listen(0, r));
 const ORIGIN = 'http://localhost:' + srv.address().port;
 const b = await pwLaunch('mikire-zen', wk);
+let JI = 'ari';
+const JI_NA = { ari: '［字体あり］', nashi: '［字体なし］' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let akai = 0, mihakari = 0, mita = 0;
 
@@ -199,6 +206,7 @@ async function atarashii() {
   /* ★倉庫へ 書かない★＝読む（GET）・ログイン・get_ の 関数 以外は その場で 偽の 返事 */
   await ctx.route('**/*', async (route) => {
     const rq = route.request(), u = rq.url(), m = rq.method();
+    if (JI === 'nashi' && /^https:\/\/fonts\.gstatic\.com\//.test(u)) return route.abort();
     if (u.startsWith(ORIGIN) || m === 'GET' || m === 'HEAD' || m === 'OPTIONS' || /\/auth\/v1\/token/.test(u) || /\/rest\/v1\/rpc\/get_/.test(u)) return route.continue();
     return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': rq.headers()['origin'] || '*', 'access-control-allow-credentials': 'true', 'content-type': 'application/json' }, body: '[]' });
   });
@@ -206,7 +214,13 @@ async function atarashii() {
   const pg = await ctx.newPage(); pg.on('dialog', (d) => d.dismiss().catch(() => {}));
   return pg;
 }
-async function hakaru(pg, na) {
+async function hakaru(pg, na0) {
+  const na = JI_NA[JI] + na0;
+  await pg.evaluate(() => document.fonts.ready);
+  /* ★「例」の字の分を 先に 読ませてから 確かめる★（12-17 ログインの 札は「例」が 無く 分けた字体の その分が 読まれず 未測定2 だった）。
+     読めなければ 字体の 口に 届いていない＝未測定 のまま */
+  if (JI === 'ari') await pg.evaluate(() => document.fonts.load('16px "Noto Sans JP"', '例').catch(() => null));
+  if (JI === 'ari' && !(await pg.evaluate(() => document.fonts.check('16px "Noto Sans JP"', '例')))) { console.log('  🟡 ' + na + ' … ★未測定★（字体が 届かない）'); mihakari++; return; }
   for (const vp of HABA) {
     await pg.setViewportSize(vp); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await sleep(80);
     const r = await pg.evaluate(MIRU); mita++;
@@ -237,6 +251,8 @@ async function nagaiNamae(pg, sel) {
   return pg.evaluate(([s, L]) => { let n = 0; document.querySelectorAll(s).forEach((e) => { if (e.title && e.title === e.textContent) e.title = L; e.textContent = L; n++; }); return n; }, [sel, LONG]);
 }
 
+for (const ji of ['ari', 'nashi']) {
+JI = ji; console.log('\n  ── ' + JI_NA[JI] + ' ──');
 if (BU === 1) {
   for (const [na, url] of [['ホーム', '/index.html'], ['請求書', '/seikyu/index.html'], ['給与', '/kyuyo/index.html']]) {
     const pg = await atarashii();
@@ -314,6 +330,7 @@ if (BU === 4) {
   await pg.close();
 }
 
+}
 await b.close(); srv.close();
 console.log('\n  段 ' + BU + ' ／ 見た ' + mita + '通り ／ ★赤 ' + akai + '★ ／ 🟡未測定 ' + mihakari);
 if (mita === 0) { console.log('  ✗ ★見た 通りが 0＝何も 測って いない★'); akai++; }
