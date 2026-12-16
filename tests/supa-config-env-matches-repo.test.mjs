@@ -34,7 +34,11 @@ import { envOf } from '../scripts/repo-env.mjs';
 import { PROD_REF, TEST_REF } from '../scripts/_souko-ref.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SELF = process.argv.includes('--self-test');
+/* ★12-17 tools/honban-ci-mon.mjs が au・urlOf を 借りる＝直に 走らせた 時だけ 下を 動かす（借りた だけで 終わらせない）★ */
+/* ★実の 道で 比べる（リンク／junction 越しで 偽に なり 黙って 0 で 抜けない）★ */
+const jitsu = (p) => { try { return fs.realpathSync.native(p).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
+const IS_MAIN = !!process.argv[1] && jitsu(process.argv[1]) === jitsu(fileURLToPath(import.meta.url));
+const SELF = IS_MAIN && process.argv.includes('--self-test');
 
 /* ★★★`GIT_DIR` を 子に 渡さない★★★（2026-09-28・★実測で 割れた／下の `mk()` に 全文★）
    ★git は ★別の 作業場(worktree)からの 押し★の 時 hook に `GIT_DIR` を 渡します★
@@ -188,6 +192,7 @@ if (SELF) {
   process.exit(ng ? 1 : 0);
 }
 
+if (IS_MAIN) {
 const name = originName(ROOT);
 const src = fs.readFileSync(path.join(ROOT, 'js', 'supa-config.js'), 'utf8');
 const env = envOf(src);
@@ -203,3 +208,4 @@ console.log('  ✗ ' + r.naze);
 console.log('    ★直し方★ この repo の js/supa-config.js を この線の 値に 戻す。');
 console.log('    ★運ぶ時は scripts/ship-all.mjs を 通す★（js/supa-config.js は 運ばない 守りが 入っている）。');
 process.exit(1);
+}
