@@ -558,6 +558,11 @@ jobs:
         run: node seikyu/tests/aite-mada.mjs
       - name: ★相手の選びの先頭に今月まだの組 (組を出さない/門を外す/fillEditを呼ぶ 等を本当に壊すと赤かの自己確認)
         run: node seikyu/tests/aite-mada.mjs --self-test
+      # ★設定で 足した・消した 取引先が 入力に 戻った その場で「誰に」に 出る★（司さん 2026-12-20）
+      - name: ★足した取引先が入力に戻ってすぐ誰にに出る (消した相手は一覧の絞り込みからも消える・打ちかけの選びは残る)
+        run: node seikyu/tests/aite-ima.mjs
+      - name: ★足した取引先が入力に戻ってすぐ誰にに出る (描き直しを外すと本当に赤かの自己確認)
+        run: node seikyu/tests/aite-ima.mjs --self-test
 
   test-2:
     # ★CI を 60分から 20分以下へ 割った 1本★（2026-10-30・段の 中身と 順は 変えず 続きの 段を 4つの job に 分けた）

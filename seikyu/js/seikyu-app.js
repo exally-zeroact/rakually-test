@@ -156,7 +156,10 @@
     lookClose();
     /* ★入力に 入ったら 待たずに 紙を 描く★（外に 居た 間は 描いていない＝道1）・縮みも 合わせ直す（外で 描くと 幅 0 で 1倍に なる） */
     try { global.document.body.classList.toggle('kami-yoko', id === 'scr-edit'); } catch (e) { /* 端末差 */ }
-    if (id === 'scr-edit') { kamiIma(); fitPreview(); }
+    /* ★入力に 入る たびに「誰に」の 選びを 今の 取引先で 描き直す★（司さん 2026-12-20「設定から 取引先を 足しても、
+       タスクキルして 開き直さないと 誰にに 出てこない」）＝起動で 白紙の 1通が 出来ている 時、下の「入力」タブは
+       その 1通を そのまま 出すので、選びは 起動の 時の 一覧の まま だった。選んである 相手は そのまま 残す */
+    if (id === 'scr-edit') { aiteYomiNoAto(); kamiIma(); fitPreview(); }
     Array.prototype.forEach.call(document.querySelectorAll('.bn'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-scr') === hikaru);
     });
@@ -1921,6 +1924,15 @@
     if (!due.length) return null;
     return { label: Number(ym.slice(5, 7)) + '月ぶん まだ', ids: due.map(function (d) { return d.partnerId; }) };
   }
+  /* ★0社の 注意書きと 作る 欄★（fillEdit と 入力に 入る 時の 描き直しの 2か所から 呼ぶ・2026-12-20 taiketsu 止1
+     ＝0社で 始めて 設定で 1社目を 足して 戻ると、選びには 出るのに「まだ1社もありません」と 作る 欄が 残った） */
+  function aiteHintWoKaku() {
+    var noPartner = !S.partners.length;
+    show($('e-partner-hint'), noPartner);
+    if (noPartner) setText('e-partner-hint', '取引先がまだ1社もありません。下に会社名を入れると、その相手を作ってそのまま使えます。');
+    /* ★0社なら最初から開けておく★（1社でも在れば「＋」を選んだ時に開く） */
+    show($('pt-new'), (noPartner || S.ptNewOpen) && !locked());
+  }
   function aiteSelectWoKaku() {
     var v = S.cur, el = $('e-partner'); if (!v || !el) return;
     var opt = function (id, t) { return '<option value="' + esc(id) + '">' + esc(t) + '</option>'; };
@@ -1960,6 +1972,7 @@
       var el = $('e-partner'); if (!el) return;
       if (global.document.activeElement === el) { aiteBlurMachi = true; return; }
       aiteSelectWoKaku();
+      aiteHintWoKaku();
     } catch (e) { console.error('★相手の 選びの 描き直しに 失敗しました★', e); }
   }
 
@@ -1987,11 +2000,7 @@
          前は「Exally のハブで追加してください」＝★1通も出さないうちに 外へ出していた★。
          ＝★その場で作れる口を出す★（会社名だけ答えたら 相手が出来て そのまま選ばれる）。 */
     aiteSelectWoKaku();
-    var noPartner = !S.partners.length;
-    show($('e-partner-hint'), noPartner);
-    if (noPartner) setText('e-partner-hint', '取引先がまだ1社もありません。下に会社名を入れると、その相手を作ってそのまま使えます。');
-    /* ★0社なら最初から開けておく★（1社でも在れば「＋」を選んだ時に開く） */
-    show($('pt-new'), (noPartner || S.ptNewOpen) && !locked());
+    aiteHintWoKaku();
 
     $('e-issue').value = v.issue_ymd || '';
     var term = (v.data && v.data.term) || { kind: 'none', n: 0 };
@@ -6967,6 +6976,9 @@
         fillPtSelect(mae === id ? '' : mae);
         renderPtCards();
         ptOpen(mae === id ? '' : mae);
+        /* ★一覧の 絞り込みも その場で 描き直す★（足す・戻すと 同じ・2026-12-20＝消しても 開き直すまで 残っていた。
+           出した 請求書が 在る 相手は 絞り込みに 残る＝drawListPartners の 決まり どおり） */
+        try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }
         box('pt-list-ok', '「' + nm + '」を取引先から削除しました（出した請求書は残ります）。');
       });
     }).catch(function (e) {

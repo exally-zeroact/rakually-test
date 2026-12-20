@@ -34,7 +34,7 @@ const WAZA = {
   '表の load で 縮め直さない': ["if (this.id === 'pv') { fitPreview(); return; }", "if (this.id === 'pv') { return; }", '② load が 遅い'],
   /* taiketsu 本番前 件1 任2＝入れ替えの 直後の 縮め直し（load が すぐ だと 裏の 時に load が 済んでいて、表に なった 後の load は 来ない） */
   '入れ替えの 直後に 縮め直さない': ['    fitPreview();                    /* ★入れ替えの 直後にも 1回 縮め直す★', '    void 0;                          /* ★入れ替えの 直後にも 1回 縮め直す★', '① load が すぐ'],
-  '入力の 画面へ 戻っても 縮め直さない':["if (id === 'scr-edit') { kamiIma(); fitPreview(); }", "if (id === 'scr-edit') { kamiIma(); }", '③ 一覧へ 出て 戻った'],
+  '入力の 画面へ 戻っても 縮め直さない':["if (id === 'scr-edit') { aiteYomiNoAto(); kamiIma(); fitPreview(); }", "if (id === 'scr-edit') { aiteYomiNoAto(); kamiIma(); }", '③ 一覧へ 出て 戻った'],
 };
 if (process.argv.includes('--waza') || process.argv.includes('--self-test')) {
   console.log('\n[--waza 縮め直しを 外すと 赤に なるか]');
