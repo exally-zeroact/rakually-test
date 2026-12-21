@@ -248,8 +248,10 @@ if (process.argv.includes('--self-test')) {
 
   S('★畳みの中（開いていない details）は「まだ画面に出ていない」と数える', () => {
     hakkoNiModoru();                  // ★入力の 画面へ 戻る★（前の 確認は 入金の かぶせの 上で 終わる）
-    const d = $('out-box');           // 発行済みでも在る畳み
-    if (!d || d.tagName !== 'DETAILS') throw new Error('畳みが無い');
+    /* ★12-22 SLIM-A で 入力の 画面の 畳み（out-box）は 外した★＝畳みを 自分で 1つ 置いて 確かめる（数える 仕組み そのものを 見る） */
+    const d = doc.createElement('details');
+    d.id = 'star-probe-box';
+    $('scr-edit').appendChild(d);
     const probe = doc.createElement('p');
     probe.id = 'star-probe';
     probe.textContent = '★かくれている★';
@@ -266,6 +268,7 @@ if (process.argv.includes('--self-test')) {
     const opened = seen.filter((x) => x.id === 'star-probe').length;
     probe.remove();
     d.open = keepOpen;
+    d.remove();
     if (hidden) throw new Error('畳んだままの物を数えている（開いた時に数える）');
     if (!opened) throw new Error('★開いても見つけられない＝この確認が空振り★');
   });

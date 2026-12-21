@@ -340,11 +340,13 @@ const TPL_N = (function () {
     const open = btns.filter((id) => { const b = doc.getElementById(id); return b && !b.disabled; });
     ok(!open.length, '★相手が無いのに まだ押せる★ ' + open.join(' / '));
     /* ★画面に在る「紙から作る物」が 一覧から漏れていないか★（漏れたら 門が掛からない） */
-    const inBox = [...doc.getElementById('out-box').querySelectorAll('button')]
-      .map((b) => b.id).filter((id) => id && id !== 'b-save');
+    /* ★12-21 SLIM-A 畳み（out-box）は 消した★＝入力の 画面と 一覧の 確認の 箱の 中で、紙を 作る 字の 釦を ぜんぶ 拾う */
+    const inBox = [...doc.querySelectorAll('#scr-edit button, #lv-ov button')]
+      .filter((b) => b.id && /印刷|送る|納品書|Excel|PDF/.test(b.textContent || '')).map((b) => b.id);
+    ok(inBox.indexOf('b-e-okuru') >= 0, '★入力の［印刷 / 送る］が 拾えていない（空振り）★ ' + inBox.join(' / '));
     const miss = inBox.filter((id) => btns.indexOf(id) < 0);
     ok(!miss.length, '★門の一覧から 漏れている出し口★ ' + miss.join(' / '));
-    console.log('     門を掛けた ' + btns.join(' / ') + '（' + inBox.length + '個ぜんぶ）');
+    console.log('     門を掛けた ' + btns.join(' / ') + '（画面の 出し口 ' + inBox.join(' / ') + '）');
     const g = doc.getElementById('paper-gate');
     ok(g && g.style.display !== 'none' && /だれに/.test(g.textContent || ''),
       '★押せない理由が出ていない★ 出た字: ' + (g ? g.textContent : 'なし'));

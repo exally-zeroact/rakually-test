@@ -263,7 +263,7 @@ const JI = '請求書 2026年10月分 見本工業株式会社 御中';
   T('⑮ 「印刷 / 送る」は 押した 時に 掴んだ 1通（okuttaWo(S.cur)）を 渡す・okutta を 裸で 渡さない（2026-11-09 3つ→1つ）',
     (ap.match(/var te = okuttaWo\(S\.cur\);/g) || []).length === 1 && !/[,(]\s*okutta\s*\)/.test(ap)
     && ap.indexOf('doOkuru(n, te);') > 0, '掴んでいない');
-  T('⑮ 帯から 送れたら 1通の 箱の 字も「渡しました」に', app.indexOf("var tabiSumi = function () { if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };") > 0 && app.indexOf('OUT.pdfOpen(bytes, name, okuriJi, tabiSumi)') > 0, '直していない');
+  T('⑮ 帯から 送れたら 1通の 箱の 字も「渡しました」に', app.indexOf("var tabiSumi = function () { kyouyuModotta(); if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };") > 0 /* ★12-21 SLIM-A＝帯から 送れた 時も 共有から 戻った 印（1秒は 名前の 窓を 出さない）★ */ && app.indexOf('OUT.pdfOpen(bytes, name, okuriJi, tabiSumi)') > 0, '直していない');
   T('⑭ 取り消した 紙は「取り消した 見るだけの 紙」・送れない と 言う', app.indexOf("(DOC.statusOf(S.cur) === 'void') ? '取り消した 見るだけの 紙'") > 0 && app.indexOf("'取り消した 紙は 送れません。'") > 0, '字が 無い');
   const appCode = app.replace(/\/\*[\s\S]*?\*\//g, '');
   T('⑬ 押した 瞬間に okutta() を 呼ぶ 口が 無い（印刷 / 送る）', !/(doPdf|doOkuru)\([^)]*\);\s*okutta\(\)/.test(appCode) && appCode.indexOf('motoPrint') < 0

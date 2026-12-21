@@ -330,12 +330,15 @@ T('2-a. ★入力の画面で「毎回 聞く物」を出さない（設定で1�
     '設定から無くなっている（移したのではなく消してしまった）');
 });
 
-T('2-a. ★出すボタンは1つだけ大きく・ほかは畳む（7個 横並びをやめた）', () => {
+/* ★12-21 SLIM-A★ 紙が その場で 映るのを 待つ（帯の 待ち KAMI_MATSU 220＋入れ替え KAMI_KAE 260 より 長く） */
+const KAMI_MIERU = 800;
+/* ★PDF 作りの 偽物（下の jidoPdfNise と 同じ・あちらは 後で 定める＝ここからは 使えない）★ */
+const jidoPdfNiseS = () => { const mae = win.SeikyuPdf; win.SeikyuPdf = { build: () => Promise.resolve(new Uint8Array([0x25, 0x50, 0x44, 0x46])), lastMissing: () => [], lastBadImages: () => [] }; return () => { win.SeikyuPdf = mae; }; };
+
+T('2-a. ★入力の下は 下書き＝［発行する］［保存］だけ（畳み「ほかに出来る事」は 無い・12-21 SLIM-A）', () => {
   const big = $('b-issue');
   ok(big && /btn-big/.test(big.className), '本命のボタンが大きくない');
-  const box = $('out-box');
-  ok(box && box.tagName === 'DETAILS', 'ほかの出し方が畳まれていない');
-  ok(!box.open, '最初から開いている（画面が説明とボタンで埋まる）');
+  ok(!$('out-box'), '★畳み「ほかに出来る事」が 残っている（司さん「隠す必要あるか」）★');
   /* 畳みの外に「見えている」ボタンは、下書きの間は「発行する」だけ。
      ★DOMに在る＝見えている ではない★ので、隠れている箱の中は数えない
      （入金の箱は発行してから出る。下書きの画面には1つも出ていないことを、ここで併せて測る）。 */
@@ -360,7 +363,7 @@ T('2-a. ★出すボタンは1つだけ大きく・ほかは畳む（7個 横並
     /* ★帯「紙を見る」も 出す口ではない★（2026-11-06 入力したら 紙が その場で 映る）
        ＝下に 貼り付いた 1本の 帯で、押すと 今の 紙を 大きく 見せるだけ（ファイルは 作らない・並ばない）。 */
     && b.id !== 'kami-obi');
-  eq(outside.map((b) => b.id).join(','), 'b-issue', '畳みの外にボタンが多い: ' + outside.map((b) => b.id));
+  eq(outside.map((b) => b.id).join(','), 'b-issue,b-save', '下書きの 入力の 釦が［発行する］［保存］でない: ' + outside.map((b) => b.id));
   eq(shown($('b-pay-add')), false, '★下書きなのに「入金を記録」が出ている（まだ請求していない）★');
 });
 
@@ -392,32 +395,16 @@ async function ichiranOsu(attr, id) {
   b.click();
 }
 
-T('2-a. ★畳みの見出しに 中の出し口が ぜんぶ 書いてある（PDFを含む）', () => {
-  const sum = ($('out-sum').textContent || '');
-  /* 見出しの言葉 ← 中の押す物（id と 見出しの言葉の対応表。★増やしたら ここに1行★） */
-  /* ★2026-09-08 司さん「中身見るやら印刷やらここにいらんやろ」★
-     ＝出し口（下見・PDF・送る・印刷・納品書・Excel）は ★一覧の「確認」へ 移した★。
-     入力に 残るのは 下書き・複製・取り消し・削除 だけ。
-     ★見出しと 中身が 合っているか★という 決まりは そのまま（見る先だけ 移した）。 */
-  const WORD = { 'b-save': '下書き', 'b-preview': '下見', 'b-copy': '複製', 'b-void': '取り消し', 'b-delete': '削除' };
-  const shown = (el) => { for (let e = el; e && e !== doc.body; e = e.parentElement) { if (e.style && e.style.display === 'none') return false; } return true; };
-  const inside = [...$('out-box').querySelectorAll('button')].filter((b) => shown(b) && b.id);
-  const miss = [], unknown = [];
-  inside.forEach((b) => {
-    const w = WORD[b.id];
-    if (!w) { unknown.push(b.id + '（' + (b.textContent || '').trim() + '）'); return; }
-    if (sum.indexOf(w) < 0) miss.push(w + '（' + b.id + '）');
-  });
-  ok(!unknown.length, '★対応表に無い出し口が 増えている＝見出しに書けているか 分からない★ ' + unknown.join(' / '));
-  ok(!miss.length, '★中に在るのに 見出しに書いていない★ ' + miss.join(' / ') + ' … 見出し「' + sum + '」');
-  ok(inside.length >= 1, '★中の出し口が ' + inside.length + '個＝数えられていない（空振り）★');
-  /* ★移した先に 本当に 在るか★＝移した と 言って 消えていたら 一番 悪い */
-  const UTSUSHITA = ['b-pdfopen', 'b-delivery', 'b-xlsx'];   /* ★11-09 PDFで保存・印刷は「印刷 / 送る」(b-pdfopen) 1つに★ */   /* ★中身を見る は 入力に 残した★ */
+T('2-a. ★出し口は 一覧の「確認」に 在る／入力の 畳み・中身を見る・出来た紙を見る・倍率の注意は 無い（12-21 SLIM-A A4）', () => {
+  const UTSUSHITA = ['b-pdfopen', 'b-delivery', 'b-xlsx'];
   const nai = UTSUSHITA.filter((id) => !$(id));
-  ok(!nai.length, '★入力から 移した 出し口が どこにも 無い★ ' + nai.join(' / '));
-  const soto = UTSUSHITA.filter((id) => $('out-box').contains($(id)));
-  ok(!soto.length, '★移したはずの 出し口が まだ 入力の 畳みの 中に 在る★ ' + soto.join(' / '));
-  console.log('     見出し「' + sum + '」 ／ 中の出し口 ' + inside.length + '個 ぜんぶ 書いてある');
+  ok(!nai.length, '★確認の 箱の 出し口が どこにも 無い★ ' + nai.join(' / '));
+  const soto = UTSUSHITA.filter((id) => $('scr-edit').contains($(id)));
+  ok(!soto.length, '★確認の 箱の 出し口が 入力の 画面に 在る★ ' + soto.join(' / '));
+  const KESHITA = ['out-box', 'out-sum', 'b-preview', 'after-issue', 'b-after-look', 'print-scale-note'];
+  const nokori = KESHITA.filter((id) => $(id));
+  eq(nokori.join(','), '', '★消した 物が 残っている★');
+  ok(!/中身を見る|一覧の確認から出来ます|ほかに 出来る事/.test($('scr-edit').textContent.replace(/\s+/g, ' ')), '★消した 字が 入力に 残っている★');
 });
 
 T('2-a. ★タブの順と動詞を給与にそろえた（設定→入力→一覧・「作る」ではなく「入力」）', () => {
@@ -935,7 +922,7 @@ await TA('2-1c. ★打って すぐ 下書きを 削除＝消した 後に そ�
   hiraku(aId); await sleep(20);
 });
 
-await TA('2-1d. ★件名だけ 直して 一覧へ＝しまう（s5）／「出来た紙を見る」の 後も 自動で しまう（s7）', async () => {
+await TA('2-1d. ★件名だけ 直して 一覧へ＝しまう（s5）／入力の［印刷 / 送る］は 押した その場で しまう（s7・12-21 SLIM-A）', async () => {
   const { st, row, app } = betsu;
   const aId = st.cur.id;
   $('e-subject').value = '件名だけ 直した'; $('e-subject').dispatchEvent(new win.Event('input'));
@@ -944,13 +931,17 @@ await TA('2-1d. ★件名だけ 直して 一覧へ＝しまう（s5）／「出
   hiraku(aId); await sleep(20);
   const amt0 = $('lines-body').querySelector('[data-f="amount"]');
   amt0.value = '5555'; amt0.dispatchEvent(new win.Event('input'));
-  $('b-after-look').click(); await sleep(20);
-  ok(/5,555/.test($('lv').srcdoc || ''), '★「出来た紙を見る」が 打った 値でなく 前の 値の 紙を 出した★');
-  $('b-lv-back').click(); await sleep(10);
+  {
+    const outMae = win.SeikyuOut.pdfOpen; const modosu = jidoPdfNiseS();
+    win.SeikyuOut.pdfOpen = () => Promise.resolve({ cancelled: true, how: 'share' });
+    $('b-e-okuru').click(); await sleep(60);
+    eq(String(row(aId).lines[0].amount), '5555', '★［印刷 / 送る］を 押しても 打った 値が しまわれない★');
+    await sleep(400); win.SeikyuOut.pdfOpen = outMae; modosu(); win.SeikyuApp._pdfChuOwariForTest();
+  }
   const amt = $('lines-body').querySelector('[data-f="amount"]');
   amt.value = '4444'; amt.dispatchEvent(new win.Event('input'));
   await sleep(1700);
-  eq(String(row(aId).lines[0].amount), '4444', '★「出来た紙を見る」の 後は 自動で しまわれない★');
+  eq(String(row(aId).lines[0].amount), '4444', '★［印刷 / 送る］の 後は 自動で しまわれない★');
 });
 
 await TA('2-1e. ★直しかけの まま 一覧で 別の 下書きを「消す」→ 入力へ 戻って 打つ＝消した 1通へ 書かない（s8）', async () => {
@@ -1291,8 +1282,7 @@ await TA('2-b. ★列を1本足すと、入力の表にも紙にも出る／金�
   x.value = '今治→松山';
   x.dispatchEvent(new win.Event('input'));
   await sleep(20);
-  $('b-preview').click();
-  await sleep(400);
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A［中身を見る］は 消した＝紙は 打てば その場で 映る★ */
   const src = $('pv').srcdoc || '';
   ok(/行き先/.test(src), '紙に足した列の見出しが無い');
   ok(/今治→松山/.test(src), '紙に足した列の中身が無い');
@@ -1348,8 +1338,7 @@ await TA('2-b. ★様式を替えても金額が1円も動かない（見た目�
   $('list-body').querySelector('[data-open]').click();
   await sleep(30);
   const g0 = win.SeikyuApp._state.cur.totals.grandTotal;
-  $('b-preview').click();
-  await sleep(400);
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A［中身を見る］は 消した＝紙は 打てば その場で 映る★ */
   const a = $('pv').srcdoc || '';
   // 発行済みは様式を選べない（写しで固まっている）
   ok([...doc.querySelectorAll('#e-tpl .seg-b')].every((b) => b.disabled), '発行済みなのに様式を変えられる');
@@ -1363,9 +1352,8 @@ await TA('2-b. ★様式を替えても金額が1円も動かない（見た目�
 });
 
 /* ═══ 3. 出す（紙・Excel） ═══ */
-await TA('3. ★「中身を見る」で紙の下見が出る（アプリの画面は入らない）', async () => {
-  $('b-preview').click();
-  await sleep(400);
+await TA('3. ★入力の下に 紙が その場で 映る（アプリの画面は入らない・12-21 SLIM-A［中身を見る］は 無い）', async () => {
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A［中身を見る］は 消した＝紙は 打てば その場で 映る★ */
   const src = $('pv').srcdoc || '';
   ok(/請　求　書/.test(src), '紙になっていない');
   ok(/標様建設株式会社/.test(src), '宛先が出ていない');
@@ -1672,8 +1660,7 @@ await TA('6-c. ★角印を入れると紙に出る／大きさを変えられ�
   tr.querySelector('[data-f="amount"]').value = '1000';
   tr.querySelector('[data-f="amount"]').dispatchEvent(new win.Event('input'));
   await sleep(20);
-  $('b-preview').click();
-  await sleep(400);
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A［中身を見る］は 消した＝紙は 打てば その場で 映る★ */
   const src = $('pv').srcdoc || '';
   ok(/class="seal"/.test(src), '紙に印が出ていない');
   ok(/width:30mm/.test(src), '紙の印の大きさが効いていない');
@@ -1741,8 +1728,7 @@ await TA('6-b. ★写しに列が無い古い請求書は、会社の「今の�
   ok(row, '作った古い1通が一覧に無い');
   row.click();
   await sleep(30);
-  $('b-preview').click();
-  await sleep(400);
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A［中身を見る］は 消した＝紙は 打てば その場で 映る★ */
   const heads = [...($('pv').srcdoc || '').matchAll(/<th class="c-col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
   eq(heads.join('/'), '#/品名・内容/数量/単位/単価/金額/消費税', '古い紙に、あとから足した列が入り込んだ: ' + heads.join('/'));
   ok(heads.indexOf('行き先') < 0, '★出した紙が、列を足した日に変わってしまっている★');
@@ -3239,7 +3225,7 @@ await TA('13-b. ★「◯年◯月分」は請求日の前月（実物32枚と�
   ok(/2025年12月分/.test($('e-lead-hint').textContent), '★1月の紙が前年12月分になっていない★: ' + $('e-lead-hint').textContent);
   setVal('e-issue', '2026-08-01'); await sleep(80);
   // 紙にも出る
-  $('b-preview').click(); await sleep(150);
+  await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A★ */
   const pv = String($('pv').srcdoc || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   ok(/2026年7月分/.test(pv), '★紙に「◯年◯月分」が出ていない（または当月になっている）★');
   ok(!/2026年8月分/.test(pv), '★当月になっている（実物は前月）★');
@@ -3724,11 +3710,7 @@ await TA('15-f. ★画面に「差し引く」と書かない（給料明細と�
   ok(/控除/.test($('scr-edit').textContent), '控除という言葉が画面から消えている');
 });
 
-await TA('15-g. ★印刷は「実際のサイズ（100%）」でと1行 書いてある（縮小すると寸法が崩れる）', async () => {
-  const t = ($('print-scale-note') || {}).textContent || '';
-  ok(/100%/.test(t) && /実際のサイズ/.test(t), '★100%で刷ってと書いていない★: ' + t);
-  ok($('print-scale-note').closest('#out-box'), '★印刷ボタンと同じ所に無い（読まれない）★');
-});
+/* 15-g（印刷は 100% でと 1行）は 12-21 SLIM-A で 字ごと 消した（司さん「印刷/送ると保存だけでよくないか」＝紙は 自前の PDF で A4 ぴったり） */
 
 await TA('15-h. ★どの入口から画面を開いても 一番上へ戻る（頭が帯の下に隠れない）', async () => {
   /* ★見切れの正体は「前の画面のスクロール位置が残る」事★
@@ -3939,6 +3921,71 @@ await TA('7c. ★確認の 窓の 道＝取り消した 1通は 発行に 戻さ
 await TA('7c. ★確認の 窓の 道＝見積は 発行しない', async () => {
   const r = await jidoLookOshite('iv_JL_mitsumori', { doc_type: 'quote', no: 'Q-JL-1' }, 'quote');
   ok(r.row.status !== 'issued', '★見積が 発行された★ status=' + r.row.status);
+});
+
+/* ═══ 12-21 SLIM-A（入力の 釦は［印刷 / 送る］［保存］だけ・まだ渡していません 無し・共有の 後の 名前の 窓 無し） ═══ */
+const slimMieru = (id) => { const el = $(id); if (!el) return false; for (let e = el; e && e !== doc.body; e = e.parentElement) { if (e.style && e.style.display === 'none') return false; } return true; };
+const slimNarabi = () => ['b-issue', 'b-toinv', 'b-e-okuru', 'b-save'].filter(slimMieru).join(',');
+await TA('SLIM-A A2/A5. 入力の 釦＝下書き［発行する］［保存］／発行済み［印刷 / 送る］［保存］／取り消し済み［印刷 / 送る］［保存］／見積の 発行済みは［この見積から請求書を作る］も', async () => {
+  await jidoNyuryoku();
+  eq(slimNarabi(), 'b-issue,b-save', '★下書きの 釦★');
+  const st = win.SeikyuApp._state; const mae = st.cur;
+  try {
+    st.cur = Object.assign({}, mae, { id: 'iv_SLIM_A', status: 'issued', no: 'SA-1' });
+    win.SeikyuApp._fillEdit(); await sleep(30);
+    eq(slimNarabi(), 'b-e-okuru,b-save', '★発行済みの 釦★');
+    eq(($('b-save').textContent || '').trim(), '保存', '★［保存］の 字が 状態で 変わった★');
+    eq(($('b-e-okuru').textContent || '').trim(), '📄 印刷 / 送る', '★［印刷 / 送る］の 字★');
+    st.cur = Object.assign({}, st.cur, { status: 'void', voided_at: '2026-12-21T01:00:00Z' });
+    win.SeikyuApp._fillEdit(); await sleep(30);
+    eq(slimNarabi(), 'b-e-okuru,b-save', '★取り消し済みの 釦（いつでも 直せる＝保存も 出す・itsudemo-naoseru ③）★');
+    st.cur = Object.assign({}, mae, { id: 'iv_SLIM_Q', doc_type: 'quote', status: 'issued', no: 'Q-SA-1' });
+    win.SeikyuApp._fillEdit(); await sleep(30);
+    eq(slimNarabi(), 'b-toinv,b-e-okuru,b-save', '★見積の 発行済みの 釦★');
+  } finally { st.cur = mae; win.SeikyuApp._fillEdit(); await sleep(20); }
+});
+await TA('SLIM-A A3/A6. 発行済みで［印刷 / 送る］1押し＝共有 1回・名前の 窓 0／共有から 戻って 1秒 以内の Excel＝窓 0・1秒 過ぎれば 開く', async () => {
+  await jidoNyuryoku();
+  const st = win.SeikyuApp._state; const mae = st.cur;
+  const outMae = win.SeikyuOut.pdfOpen; let n = 0;
+  win.SeikyuOut.pdfOpen = () => { n++; return Promise.resolve({ how: 'share' }); };
+  const modosu = jidoPdfNise();
+  try {
+    st.cur = Object.assign({}, mae, { id: 'iv_SLIM_B', status: 'issued', no: 'SB-1' });
+    win.SeikyuApp._fillEdit(); await sleep(30);
+    ok(slimMieru('b-e-okuru') && !$('b-e-okuru').disabled, '前提：［印刷 / 送る］が 押せない: ' + $('b-e-okuru').textContent);
+    $('b-e-okuru').click(); await sleep(300);
+    eq(n, 1, '★1押しで 共有の 回数★');
+    ok(!$('fn-ov').classList.contains('open'), '★送った 後に 名前の 窓が 出た★');
+    $('b-xlsx').click(); await sleep(20);
+    ok(!$('fn-ov').classList.contains('open'), '★共有から 戻って すぐの Excel で 名前の 窓が 出た（司さん「LINEで送った後に名前決める画面」）★');
+    await sleep(1100);
+    $('b-xlsx').click(); await sleep(20);
+    ok($('fn-ov').classList.contains('open'), '★1秒 過ぎても Excel の 名前の 窓が 開かない（止めっぱなし）★');
+    $('fn-cancel').click(); await sleep(10);
+  } finally { win.SeikyuOut.pdfOpen = outMae; modosu(); win.SeikyuApp._pdfChuOwariForTest(); st.cur = mae; win.SeikyuApp._fillEdit(); await sleep(20); }
+});
+await TA('SLIM-A A1. 一覧の カードに「まだ渡していません」が 出ない（送っていない 発行済みでも）', async () => {
+  const st = win.SeikyuApp._state;
+  const J = { id: 'iv_SLIM_C', account_id: 'u1', doc_type: 'invoice', no: 'SC-1', status: 'issued', partner_id: 'pt_b', sent_at: null,
+    issue_ymd: '2026-12-21', due_ymd: '2027-01-31', tax_mode: 'exclusive', rounding: 'floor',
+    lines: [{ name: 'SC の品', qty: '1', price: '2000', amount: '2000', rate: '10' }], totals: { grandTotal: 2200 },
+    data: { subject: 'SC' }, snapshot: {}, template_id: 'std1', quote_from: '', deleted_at: null, updated_at: '2026-12-21T00:00:00Z' };
+  db.pay_invoices.push(J);
+  try {
+    doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(20);
+    doc.querySelector('#kind-seg [data-kind="invoice"]').click(); await sleep(120);
+    await win.SeikyuApp._loadList(); await sleep(20);
+    for (const k of ['l-month', 'l-partner']) { const e = doc.getElementById(k); if (e) e.value = ''; }
+    st.fil = 'all'; win.SeikyuApp._renderListForTest();
+    const card = (doc.querySelector('[data-look="iv_SLIM_C"]') || {}).closest && doc.querySelector('[data-look="iv_SLIM_C"]').closest('.iv-card');
+    ok(card, '前提：送っていない 発行済みの カードが 一覧に 無い');
+    eq($('list-body').querySelectorAll('.iv-mada').length, 0, '★一覧に「まだ渡していません」の 印★');
+    ok(!/まだ渡していません/.test($('list-body').textContent), '★一覧に「まだ渡していません」の 字★');
+  } finally {
+    for (let i = db.pay_invoices.length - 1; i >= 0; i--) if (db.pay_invoices[i].id === 'iv_SLIM_C') db.pay_invoices.splice(i, 1);
+    await win.SeikyuApp._loadList(); await sleep(10);
+  }
 });
 
 /* ═══ 8. まとめ ═══ */

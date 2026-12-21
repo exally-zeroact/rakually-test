@@ -14,11 +14,11 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../img/favicon-16.png?v=c6856bdb">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- ★字体の CSS は給与と同じ手元の1枚（外の CSS を待って画面が止まっていた・中の訳は kyuyo/css/fonts-google.css の頭） -->
-<link rel="stylesheet" href="../kyuyo/css/fonts-google.css?v=ff58b39f">
+<link rel="stylesheet" href="../kyuyo/css/fonts-google.css?v=e3800723">
 <!-- ★見た目の本体はスイート共通の皮。請求書の app.css は差分だけ（読む順は皮が先） -->
-<link rel="stylesheet" href="../css/rakunally-ui.css?v=ff58b39f">
-<link rel="stylesheet" href="css/app.css?v=ff58b39f">
-<link rel="stylesheet" href="../css/botan-takasa.css?v=ff58b39f">
+<link rel="stylesheet" href="../css/rakunally-ui.css?v=e3800723">
+<link rel="stylesheet" href="css/app.css?v=e3800723">
+<link rel="stylesheet" href="../css/botan-takasa.css?v=e3800723">
 </head>
 <body>
 
@@ -153,6 +153,9 @@
              同じ画面が開かれるんやけん 1つのボタンにして印刷/送るにまとめろ」）＝自前の PDF を 作って 開く（共有から LINE・プリント）。
              ★ブラウザの 印刷は 使わない★（2026-09-10 紙の 左下に URL が 刷り込まれていた） -->
         <button class="btn-primary" type="button" id="b-pdfopen">📄 印刷 / 送る</button>
+      </div>
+      <!-- ★12-21 SLIM-A★＝［印刷 / 送る］は 1段目に 1つだけ・納品書と Excel は 2段目（共有から 戻った 指が 当たらない 間を 空ける） -->
+      <div class="btn-row lv-row2">
         <button class="btn-ghost" type="button" id="b-delivery">納品書</button>
         <button class="btn-ghost" type="button" id="b-xlsx">Excel</button>
       </div>
@@ -425,49 +428,17 @@
              発行済みの見積では 発行するが消えるので、ここが主役の操作になる。
              ★隠さない・塞がっている時は灰色＋理由をボタンの中★ -->
         <button class="btn-primary btn-big" type="button" id="b-toinv" style="display:none">この見積から請求書を作る</button>
+        <!-- ★12-21 SLIM-A 司さん「印刷/送ると保存だけでよくないか」★＝発行済みは［印刷 / 送る］［保存］・下書きは［発行する］［保存］・
+             取り消し済みは［印刷 / 送る］だけ。［印刷 / 送る］は 押した その場で 打った 値を しまってから 一覧の 確認と 同じ 道（doOkuru）で 出す -->
+        <button class="btn-primary btn-big" type="button" id="b-e-okuru" style="display:none">📄 印刷 / 送る</button>
+        <button class="btn-ghost btn-big" type="button" id="b-save">保存</button>
       </div>
       <p class="hint">「発行する」を 押すと その時の 中身が そのまま 固まって 発行済みになります
         （番号が 決まります。中身は あとからでも 直せます。消す事だけ 出来ません＝間違えた時は「取り消し」で 出し直します）。
         押すまでは 下書きです＝何度でも 直せます。</p>
       <p class="why" id="act-why"></p>
-      <details class="more" id="out-box">
-        <summary class="more-s" id="out-sum">下書きのまま とっておく</summary>
-        <!-- ★落ちた先を 画面が 言う★（司さん 2026-09-05「保存したら どこに保存されるわけ？」）
-             js/file-out.js:99 anchorDownload ＝★端末の ダウンロード先★／
-             ★Rakunally の中には 1件も 貯めていない★（だから ファイル一覧の タブは 作らない） -->
-        <p class="hint">PDF・Excel は この端末の「ファイル」（ダウンロード）に 落ちます。
-          Rakunally の中には ためません。「一覧」タブに 並ぶのは 請求書の 記録（下書き・発行済み・取り消し）で、
-          ファイルでは ありません。</p>
-        <!-- ★2026-09-08 司さん「中身見るやら印刷やらここにいらんやろ」★
-             ＝出す物（下見・印刷・PDF・納品書・Excel）は ★一覧の「確認」★へ 移した。
-             ★入力に 残すのは 入力の 話だけ★＝下書きを保存・発行する。
-             ★消してはいない★＝同じボタンが 同じ id のまま 一覧の 確認の 箱に 在る。 -->
-        <div class="btn-row">
-          <button class="btn-ghost" type="button" id="b-save">下書きを保存</button>
-          <!-- ★「中身を見る」だけは 入力に 残す★（2026-09-08）
-               司さんは「中身見るやら印刷やら ここにいらんやろ」と 2つを 並べたが、
-               ★これは 打ちながら「今の中身で どんな紙に なるか」を 見る物★＝入力の 話。
-               ★前から 1押しで 出来ていた★物を 整理の為に 3歩（保存→一覧→確認）に すると
-               ★出来ていた事が 出来なくなる★（会社の 決まり）。
-               ★ファイルを 作る物（印刷・PDF・納品書・Excel）は 一覧の「確認」へ 移した★。 -->
-          <button class="btn-ghost" type="button" id="b-preview">中身を見る</button>
-        </div>
-        <p class="hint">出来た紙を <b>印刷する・PDFにする・納品書にする・Excelにする</b>のは
-          <b>「一覧」タブの「確認」</b>から できます。</p>
-        <!-- ★紙はA4 1枚に収まるよう「実際に測って」組んである★
-             印刷の画面で「用紙に合わせる／縮小」を選ぶと その寸法が崩れる。 -->
-        <p class="hint" id="print-scale-note">印刷するときは、拡大・縮小を「実際のサイズ（100%）」にしてください。A4 1枚に収まるよう寸法を測って作っています。</p>
-      </details>
       <div class="ok" id="edit-ok" style="display:none"></div>
-      <!-- ★★2026-09-10 発行しても 紙が 1枚も 出なかった★★
-           ★実測★ 出す ボタン（PDF・印刷・納品書・Excel）は ★別の画面（確認）★に 在り、
-             その 行き先を 書いた 案内は ★発行した とたんに 畳まれて★ いた。
-             しかも「発行する」は 下書きの 時だけ 出るので
-             ★発行した後は 画面に 押す物が 1つも 残らない★。
-           ⇒ 発行できた 時だけ ★ここに 1つ 出す★（一覧へ 歩かせない）。 -->
-      <div class="btn-row" id="after-issue" style="display:none">
-        <button class="btn-primary" type="button" id="b-after-look">出来た紙を見る（印刷 / 送る）</button>
-      </div>
+      <!-- ★12-21 SLIM-A＝「出来た紙を見る」（after-issue）は 消した＝発行した 後は 上の［印刷 / 送る］が 出る（押す物が 無くならない） -->
     </div>
     <!-- ★★入力したら 紙が その場で 映る（2026-11-06）★★
          司さん 11-04「完成形の PDF が見えないまま入力するのでイメージ湧かない」。
@@ -1098,62 +1069,62 @@
 
 </div>
 
-<script src="../lib/supabase-js-2.112.4.min.js?v=ff58b39f"></script>
-<script src="../js/supa-config.js?v=ff58b39f"></script>
-<script src="../lib/xlsx.full.min.js?v=ff58b39f"></script>
-<script src="../js/file-out.js?v=ff58b39f"></script>
-<script src="../js/suite-data.js?v=ff58b39f"></script>
-<script src="../kyuyo/lib/shouhizei-ritsu.js?v=ff58b39f"></script>
+<script src="../lib/supabase-js-2.112.4.min.js?v=e3800723"></script>
+<script src="../js/supa-config.js?v=e3800723"></script>
+<script src="../lib/xlsx.full.min.js?v=e3800723"></script>
+<script src="../js/file-out.js?v=e3800723"></script>
+<script src="../js/suite-data.js?v=e3800723"></script>
+<script src="../kyuyo/lib/shouhizei-ritsu.js?v=e3800723"></script>
 <!-- ★源泉徴収の率と式は【給与の lib】が持つ＝請求書側には率を1つも書かない★
      （国税庁 No.2798。100万円の境目も、1円未満の切り捨ても、あちらの gensenA が唯一の正） -->
-<script src="../kyuyo/lib/shiharai-chosho.js?v=ff58b39f"></script>
-<script src="lib/seikyu-tax.js?v=ff58b39f"></script>
-<script src="lib/seikyu-gensen.js?v=ff58b39f"></script>
-<script src="lib/seikyu-carry.js?v=ff58b39f"></script>
-<script src="lib/seikyu-cols.js?v=ff58b39f"></script>
-<script src="lib/seikyu-templates.js?v=ff58b39f"></script>
-<script src="../lib/toroku-no.js?v=ff58b39f"></script>
-<script src="lib/seikyu-doc.js?v=ff58b39f"></script>
-<script src="lib/seikyu-partner-ask.js?v=ff58b39f"></script>
+<script src="../kyuyo/lib/shiharai-chosho.js?v=e3800723"></script>
+<script src="lib/seikyu-tax.js?v=e3800723"></script>
+<script src="lib/seikyu-gensen.js?v=e3800723"></script>
+<script src="lib/seikyu-carry.js?v=e3800723"></script>
+<script src="lib/seikyu-cols.js?v=e3800723"></script>
+<script src="lib/seikyu-templates.js?v=e3800723"></script>
+<script src="../lib/toroku-no.js?v=e3800723"></script>
+<script src="lib/seikyu-doc.js?v=e3800723"></script>
+<script src="lib/seikyu-partner-ask.js?v=e3800723"></script>
 <!-- ★字体を 軽くする（使う字だけ 形を 残す）★（司さん 2026-09-05「重すぎるやろが」）
      ★seikyu-pdf.js より 先に 読む★＝後だと 1通目だけ 丸ごとの 重い紙が 出る -->
-<script src="../lib/font-slim.js?v=ff58b39f"></script>
-<script src="lib/seikyu-pdf.js?v=ff58b39f"></script>
+<script src="../lib/font-slim.js?v=e3800723"></script>
+<script src="lib/seikyu-pdf.js?v=e3800723"></script>
 <!-- ★入れた判子が 会社の角印か 個人の丸い印かを 見分ける（大きさを 当てて見せる）★ -->
 <!-- ★判子の白抜き★＝代行請求／Exally の hanko.js を ★1文字も変えずに★ 借りた道具。
      白い紙に押した判子を そのまま入れると 白い四角が 社名の上に かぶさる。 -->
-<script src="../js/hanko.js?v=ff58b39f"></script>
-<script src="lib/seikyu-seal.js?v=ff58b39f"></script>
+<script src="../js/hanko.js?v=e3800723"></script>
+<script src="lib/seikyu-seal.js?v=e3800723"></script>
 <!-- ★月ごと・取引先ごとの集計（数え方は seikyu-doc が正・ここは まとめるだけ）★ -->
-<script src="lib/seikyu-report.js?v=ff58b39f"></script>
+<script src="lib/seikyu-report.js?v=e3800723"></script>
 <!-- ★よく使う品目（過去の紙から覚える。登録させない）★ -->
-<script src="lib/seikyu-items.js?v=ff58b39f"></script>
+<script src="lib/seikyu-items.js?v=e3800723"></script>
 <!-- ★毎月の請求（今月まだの相手を 当てて見せる。勝手に作らない）★ -->
-<script src="lib/seikyu-recurring.js?v=ff58b39f"></script>
+<script src="lib/seikyu-recurring.js?v=e3800723"></script>
 <!-- ★探す（相手・請求日・金額。電子帳簿保存法の検索要件と同じ形）★ -->
-<script src="lib/seikyu-find.js?v=ff58b39f"></script>
+<script src="lib/seikyu-find.js?v=e3800723"></script>
 <!-- ★自社のExcelを そのまま使う★（読む・当てる・書く）
      ＝2026-08-12 に作ってあったのに ★画面から1度も呼ばれていなかった★（司さん 2026-08-31） -->
-<script src="../lib/zip-surgeon.js?v=ff58b39f"></script>
-<script src="../lib/xlsx-edit.js?v=ff58b39f"></script>
-<script src="lib/seikyu-book.js?v=ff58b39f"></script>
-<script src="lib/seikyu-scope.js?v=ff58b39f"></script>
-<script src="../lib/kikan.js?v=ff58b39f"></script>
-<script src="lib/seikyu-invoice-ask.js?v=ff58b39f"></script>
-<script src="lib/seikyu-paper-ask.js?v=ff58b39f"></script>
-<script src="lib/seikyu-name.js?v=ff58b39f"></script>
-<script src="lib/seikyu-paper.js?v=ff58b39f"></script>
-<script src="lib/seikyu-aoa.js?v=ff58b39f"></script>
-<script src="js/seikyu-store.js?v=ff58b39f"></script>
-<script src="js/seikyu-out.js?v=ff58b39f"></script>
-<script src="js/seikyu-app.js?v=ff58b39f"></script>
-<script src="../js/rakunally-login.js?v=ff58b39f"></script>
-<script src="js/auth.js?v=ff58b39f"></script>
+<script src="../lib/zip-surgeon.js?v=e3800723"></script>
+<script src="../lib/xlsx-edit.js?v=e3800723"></script>
+<script src="lib/seikyu-book.js?v=e3800723"></script>
+<script src="lib/seikyu-scope.js?v=e3800723"></script>
+<script src="../lib/kikan.js?v=e3800723"></script>
+<script src="lib/seikyu-invoice-ask.js?v=e3800723"></script>
+<script src="lib/seikyu-paper-ask.js?v=e3800723"></script>
+<script src="lib/seikyu-name.js?v=e3800723"></script>
+<script src="lib/seikyu-paper.js?v=e3800723"></script>
+<script src="lib/seikyu-aoa.js?v=e3800723"></script>
+<script src="js/seikyu-store.js?v=e3800723"></script>
+<script src="js/seikyu-out.js?v=e3800723"></script>
+<script src="js/seikyu-app.js?v=e3800723"></script>
+<script src="../js/rakunally-login.js?v=e3800723"></script>
+<script src="js/auth.js?v=e3800723"></script>
 <!-- ★Service Worker は登録しない＝キャッシュで古い版が居座る問題を根絶。
      開くたびに既存SWを登録解除＋全キャッシュ削除して常に最新にする（給与と同じ）。 -->
 <script>try{if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}}catch(e){}</script>
 <!-- ★テスト環境の帯★ 本番の倉庫では出ない。今どの倉庫かは js/supa-config.js が唯一の正。
      ホスト名では決めない（配り方は変わるが「本番のデータか」は変わらないため）。 -->
-<script src="../js/env-badge.js?v=ff58b39f"></script>
+<script src="../js/env-badge.js?v=e3800723"></script>
 </body>
 </html>

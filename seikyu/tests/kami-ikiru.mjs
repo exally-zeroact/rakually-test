@@ -3,7 +3,7 @@
  * ★設計の正本★＝記憶 project_rakunally_sonoba_no_kami_taiketsu_2026-11-06.md（taiketsu 止14＋2〜8回目）
  *   持つ物は3つ＝omote（表に出ている全文）・machi（裏で待っている {n, html}）・n（番号）。
  *   道1 画面の外・S.cur!==S.gamen＝何もしない／道2 止まる＝表と裏を空・理由／道3 同じ全文＝何もしない／
- *   道4 裏に書いて load か 260ms で n が合う時だけ入れ替え／道5 b-preview＝今すぐ表へ。
+ *   道4 裏に書いて load か 260ms で n が合う時だけ入れ替え／道5（b-preview）は 12-21 SLIM-A で 消した。
  *
  * ★ここで見る事★（jsdom は srcdoc の load が 0回＝入れ替えは いつも 260ms の時計で起きる）
  *   ・落ち着いた後は いつも「表の紙 ＝ 今の中身から組んだ紙（_paperHtml）」（どの道を通っても）
@@ -265,14 +265,7 @@ await TA('㋐ 待っている間に 壊す＝膜 0・理由が出る', async () 
   ochitsuita('㋐ 戻す');
 });
 
-await TA('㋓ 中身を見るの後に 1つ前の中身へ 打ち戻す＝表は 今の中身', async () => {
-  kingaku('6000');
-  $('b-preview').click();       /* 道5＝今すぐ 表へ */
-  ok(/6,600/.test(omote()), '中身を見る で 今すぐ 表に 出ない');
-  kingaku('4000');
-  await sleep(SETTLE);
-  ochitsuita('㋓');
-});
+/* ㋓（中身を見るの後に 打ち戻す）は 12-21 SLIM-A で［中身を見る］ごと 消した */
 
 await TA('㋒ 自分で決めた番号の下書きで 請求日だけ変える＝紙の日付が 変わる', async () => {
   const v = A()._state.cur;
