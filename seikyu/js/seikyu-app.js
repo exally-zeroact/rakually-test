@@ -253,7 +253,8 @@
          （一覧の 入金の 状態と 繰越の 両方に 効く＝繰越を 使わない 会社にも 効く） */
       voidPay: d.invoiceVoidPay === 'ignore' ? 'ignore' : 'count',
       template: TPL.get(d.invoiceTemplate) ? d.invoiceTemplate : TPL.DEFAULT_ID,
-      cols: (d.invoiceCols && Array.isArray(d.invoiceCols.items) && d.invoiceCols.items.length) ? d.invoiceCols : null,
+      /* ★見出し「品名・内容」は「項目」と 見せる★（KOUMOKU・倉庫は 書き換えない） */
+      cols: (d.invoiceCols && Array.isArray(d.invoiceCols.items) && d.invoiceCols.items.length) ? COLS.koumokuNi(d.invoiceCols) : null,
       /* ★紙の枠の行数（空＝既定。既定の数は紙の側が持っている）★
          0以上の整数だけ受ける。読めない字が入っていたら「決めていない」と同じ扱い。 */
       /* ★紙の書き方（会社が選べる・焼き付けない）★（指示役 2026-08-28「カスタム性」）
@@ -298,7 +299,8 @@
     //   列を足した日に、去年 出した請求書の紙まで列が増えるのは、控えと紙が食い違うのと同じ。
     //   写しに列が無い＝列を選べるようになる前に出した物 → その様式の既定（＝当時 刷った並び）で刷る。
     if (!erabiNaoshi && v.id && v.status && v.status !== 'draft') {
-      return COLS.normalizeSpec(TPL.getOrDefault(v.template_id).cols);
+      /* ★KOUMOKU★＝見出しを「項目」に 変える 前の 列（出した紙の 顔を 動かさない） */
+      return COLS.normalizeSpec(TPL.colsMaeOf(v.template_id));
     }
     /* ★★列は その紙の 様式に 合わせる★★（2026-10-23 司さん（客の実画面）
          「設定で『項目と金額だけ＋控除』を選んでいるのに 一覧から確認したら 備考が入っている」）
@@ -316,7 +318,7 @@
     var tpl = v.template_id || templateForPartner(v.partner_id);
     var own = v.data && v.data.cols;
     if (own && Array.isArray(own.items) && own.items.length
-      && colsAuMono(v.data.colsTpl, tpl)) return COLS.normalizeSpec(own);
+      && colsAuMono(v.data.colsTpl, tpl)) return COLS.koumokuNi(own);
     return colsSaki(v.partner_id, tpl);
   }
   /** ★その 相手・様式で 今 出る 列★（相手だけの列 → 会社の列 → 様式の 列）＝colsOf の 下半分と 選び直しの 固めが 使う */
@@ -325,7 +327,7 @@
     /* ★この相手だけの列★（会社の既定より 強い・無ければ 素通り＝今までどおり） */
     var pPaper = SCOPE ? SCOPE.partnerPaper(partnerById(pid)) : {};
     var pc = pPaper.cols;
-    if (pc && Array.isArray(pc.items) && pc.items.length && ptColsAu(pPaper, tpl)) return COLS.normalizeSpec(pc);
+    if (pc && Array.isArray(pc.items) && pc.items.length && ptColsAu(pPaper, tpl)) return COLS.koumokuNi(pc);
     if (s.cols && colsAuMono(s.template, tpl)) return COLS.normalizeSpec(s.cols);
     return COLS.normalizeSpec(TPL.getOrDefault(tpl).cols);
   }
@@ -343,7 +345,7 @@
   function ptColsTpls(paper) {
     var pp = paper || {};
     if (pp.colsTpl && TPL.get(pp.colsTpl)) return [pp.colsTpl];
-    var items = (pp.cols && pp.cols.items) || [];
+    var items = (pp.cols && pp.cols.items && pp.cols.items.length) ? COLS.koumokuNi(pp.cols).items : [];
     if (!items.length) return [];
     var best = 0, out = [];
     Object.keys(TPL.TEMPLATES).forEach(function (id) {
@@ -2457,7 +2459,7 @@
        ★前の作り★ if (!v.data.cols) …＝1度でも 列が 入ると 二度と 追従しなかった
          （設定の画面で 同じ穴を 実測した＝std1/elegant/koujo の3つとも 同じ7列だった）。
        ★自分で 直していた列は 消さない★＝前の様式の 既定と 同じ時だけ 差し替える。 */
-    var mae = v.data.cols ? COLS.normalizeSpec(v.data.cols) : null;
+    var mae = v.data.cols ? COLS.koumokuNi(v.data.cols) : null;
     var maeKitei = COLS.normalizeSpec(TPL.getOrDefault(maeId).cols);
     var jibunDe = !!(mae && JSON.stringify([mae.items, mae.widths, mae.aligns])
       !== JSON.stringify([maeKitei.items, maeKitei.widths, maeKitei.aligns]));
@@ -5070,11 +5072,21 @@
          今の1通の 紙の列は colsOf が その場で 決める（相手 → 会社 → 様式）。 */
     var pid = $('s-partner') && $('s-partner').value;
     var pOwn = pid ? SCOPE.partnerPaper(partnerById(pid)) : {};
-    if (pOwn.cols && pOwn.cols.items && pOwn.cols.items.length) return pOwn.cols;
+    if (pOwn.cols && pOwn.cols.items && pOwn.cols.items.length) return koumokuKoko(pOwn.cols);
     var s = settings();
     if (!S.org) S.org = {};
     if (!S.org.invoiceCols) S.org.invoiceCols = COLS.normalizeSpec(s.cols || TPL.getOrDefault(s.template).cols);
-    return S.org.invoiceCols;
+    return koumokuKoko(S.org.invoiceCols);
+  }
+  /** ★列を 直す 部品は 返した 物を その場で 書き換える★＝見出しを「項目」に 直すのも その物の 上で（KOUMOKU）。
+   *  倉庫へは 人が［保存］した 時だけ 入る（ここでは 書かない） */
+  function koumokuKoko(spec) {
+    var k = COLS.koumokuNi(spec);
+    if (k.items.join('\u0001') !== spec.items.join('\u0001')) {
+      spec.items = k.items; spec.widths = k.widths; spec.aligns = k.aligns;
+      if (spec.roles) spec.roles = k.roles;
+    }
+    return spec;
   }
 
   function renderColEditor() {

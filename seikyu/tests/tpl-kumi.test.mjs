@@ -17,7 +17,7 @@ const TPL0 = require_(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
 const SELF = process.argv.includes('--self-test');
 
 const KATA_ITEMS = {
-  hin: ['品名・内容', '数量', '単位', '単価', '金額', '消費税'],
+  hin: ['項目', '数量', '単位', '単価', '金額', '消費税'],
   kou: ['項目', '数量', '単位', '金額', '消費税'],
   kin: ['項目', '金額'],
 };

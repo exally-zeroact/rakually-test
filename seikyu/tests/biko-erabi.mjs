@@ -452,12 +452,14 @@ const genbaLines = (t) => { t.S.cur.lines = [{ name: 'Q品', qty: 1, price: 7000
 michi('㉓10-23 より前に 出した 見積（手で 足した 現場名・印 無し）を 請求書に＝現場名の 列が 残る', async () => {
   const { t, mae } = await seikyuNi({ cols: GENBAMEI }, { templateId: 'std1', cols: GENBAMEI }, 'std1');
   ok(mae.indexOf('現場名') >= 0, '★前置き：見積の 紙に 現場名が 無い★ ' + mae);
-  eq(retsu(t), mae, '★見積で 足した 現場名の 列が 請求書で 消えた★');
+  /* ★KOUMOKU（12-22）★ 新しい 下書きでは 見出し「品名・内容」を「項目」と 見せる＝他の 列は 元の まま */
+  eq(retsu(t), mae.replace('品名・内容', '項目'), '★見積で 足した 現場名の 列が 請求書で 消えた★');
 });
 michi('㉔10-23 より前に 出した 請求書（手で 足した 現場名・印 無し）を 複製＝現場名の 列が 残る', async () => {
   const { t, mae } = await fukusei({ cols: GENBAMEI }, { templateId: 'std1', cols: GENBAMEI }, 'std1');
   ok(mae.indexOf('現場名') >= 0, '★前置き：元の 紙に 現場名が 無い★ ' + mae);
-  eq(retsu(t), mae, '★元の 紙の 現場名の 列が 複製で 消えた★');
+  /* ★KOUMOKU（12-22）★ 新しい 下書きでは 見出し「品名・内容」を「項目」と 見せる＝他の 列は 元の まま */
+  eq(retsu(t), mae.replace('品名・内容', '項目'), '★元の 紙の 現場名の 列が 複製で 消えた★');
 });
 
 if (!SELF) {

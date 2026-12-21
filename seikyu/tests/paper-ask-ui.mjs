@@ -112,7 +112,8 @@ T('★③ 「消す」を押すと 本当に列が消える（設定の一覧か
   click('[data-paskp-pick][data-v="yes"]');
   const after = S.org.invoiceCols.items;
   ok(after.indexOf('摘要') < 0, '★押しても 列が消えていない★ ' + after.join(','));
-  ok(after.indexOf('品名・内容') >= 0 && after.indexOf('金額') >= 0, '★消してはいけない列まで 消えた★');
+  /* ★KOUMOKU＝設定の 列でも「品名・内容」は「項目」と 見せる★ */
+  ok(after.indexOf('項目') >= 0 && after.indexOf('金額') >= 0, '★消してはいけない列まで 消えた★');
   ok(!$('col-list').textContent.includes('摘要'), '★設定の一覧に まだ「摘要」が居る★');
   console.log('     列 ' + before.length + ' → ' + after.length + '本（摘要が消えた）');
 });

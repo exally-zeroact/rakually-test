@@ -1327,7 +1327,7 @@ await TA('2-b. ★揃えを変えられる／列を消せる／既定に戻せ�
   $('b-col-reset').click();
   await sleep(20);
   const heads = [...$('col-list').querySelectorAll('.col-name')].map((e) => e.firstChild.textContent);
-  eq(heads.join('/'), '#/品名・内容/数量/単位/単価/金額/消費税', '既定に戻っていない: ' + heads.join('/'));
+  eq(heads.join('/'), '#/項目/数量/単位/単価/金額/消費税', '既定に戻っていない: ' + heads.join('/'));
 });
 
 await TA('2-b. ★様式を替えても金額が1円も動かない（見た目だけ変わる）', async () => {
@@ -1347,7 +1347,8 @@ await TA('2-b. ★様式を替えても金額が1円も動かない（見た目�
   ok(a.replace(/\s+/g, '').includes(money), '紙に合計 ' + money + ' が出ていない');
   // ★発行済みは写しの列で刷る＝あとで会社が列を足しても、出した紙は変わらない
   const heads = [...a.matchAll(/<th class="c-col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
-  eq(heads.join('/'), '#/品名・内容/数量/単位/単価/金額/消費税', '発行済みの紙の列が後から変わった: ' + heads.join('/'));
+  /* ★KOUMOKU（12-22）の 後に 出した 紙＝写しは「項目」★（写しの 無い 古い 紙は 6-b が「品名・内容」を 見張る） */
+  eq(heads.join('/'), '#/項目/数量/単位/単価/金額/消費税', '発行済みの紙の列が後から変わった: ' + heads.join('/'));
   ok(heads.indexOf('行き先') < 0, '発行後に足した列が、出した紙に入り込んでいる');
 });
 

@@ -137,7 +137,7 @@ T('★⑦ その場の返しが 数で出る（2枚になる時は そう言う�
   eq(rq.result(''), '', '空に 何か言っている');
   const cq = qs.filter((q) => /^col:/.test(q.key))[0];
   ok(cq, '列の問いが 無い');
-  ok(/品名・内容の欄が その分 広くなります/.test(cq.result('yes')), '消す時の返し：' + cq.result('yes'));
+  ok(/項目の欄が その分 広くなります/.test(cq.result('yes')), '消す時の返し：' + cq.result('yes'));
   ok(/このまま 残します/.test(cq.result('no')), '残す時の返し：' + cq.result('no'));
 });
 

@@ -216,11 +216,29 @@
     };
   }
 
+  /** ★見出し「品名・内容」を「項目」と 見せる★（KOUMOKU・2026-12-22 司さん「項目だけでええ」）
+   *  ＝様式の 初めの 列を 写して 持っている 会社・相手・1通の 列（下書き）に 使う。倉庫には 書かない。
+   *  ★字が ぴったり「品名・内容」の 時だけ★（人が 打った「品名」「行き先」等は 打った まま）。
+   *  ★出した紙（写し）には 使わない★＝刷った時の 見出しの まま。役目は どちらも name＝お金は 動かない。 */
+  function koumokuNi(spec) {
+    var s = normalizeSpec(spec);
+    var i = s.items.indexOf('品名・内容');
+    if (i < 0 || s.items.indexOf('項目') >= 0) return s;
+    s.items[i] = '項目';
+    ['widths', 'aligns', 'roles'].forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(s[k], '品名・内容')) {
+        s[k]['項目'] = s[k]['品名・内容'];
+        delete s[k]['品名・内容'];
+      }
+    });
+    return s;
+  }
+
   return {
     PAPER_WIDTH: PAPER_WIDTH, MIN_W: MIN_W, MAX_W: MAX_W, MAX_COLS: MAX_COLS,
     ROLES: ROLES, BASE_W: BASE_W,
     roleOf: roleOf, roleOfIn: roleOfIn, ROLE_KEYS: ROLE_KEYS, clampWidth: clampWidth, bumpWidth: bumpWidth,
     widthsOf: widthsOf, alignOf: alignOf, validate: validate, hasContentColumn: hasContentColumn,
-    cellOf: cellOf, normalizeSpec: normalizeSpec,
+    cellOf: cellOf, normalizeSpec: normalizeSpec, koumokuNi: koumokuNi,
   };
 });

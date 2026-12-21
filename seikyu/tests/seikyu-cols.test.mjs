@@ -116,7 +116,7 @@ console.log('\n[請求書 列を自分で決める]');
 T('★既定の7列は「テンプレ std1」の初期値として持っている（ベタ書きではない）', () => {
   const t = TPL.get('std1');
   ok(t, 'std1 が無い');
-  eq(JSON.stringify(t.cols.items), JSON.stringify(['#', '品名・内容', '数量', '単位', '単価', '金額', '消費税']));
+  eq(JSON.stringify(t.cols.items), JSON.stringify(['#', '項目', '数量', '単位', '単価', '金額', '消費税']));
   ok(TPL.list().length >= 2, 'テンプレが2枚に足りない: ' + TPL.list().length);
   ok(TPL.get('elegant'), 'elegant が無い');
 });
@@ -335,6 +335,32 @@ T('★どちらのテンプレも 禁止色を使わない・字は薄い黒（�
       if (th[k]) ok(soft(th[k]), id + ' の ' + k + ' に色が付いている: ' + th[k]);
     });
   }
+});
+
+/* ★KOUMOKU（2026-12-22 司さん「項目だけでええ」）★ 見出しは「項目」・出した紙（写しの 無い 古い 物）は 刷った時の まま・お金は 動かない */
+T('★KOUMOKU：新しい 紙は「項目」／写しの無い 発行済みは「品名・内容」のまま', () => {
+  ['std1', 'elegant', 'std1memo'].forEach((id) => {
+    ok(TPL.get(id).cols.items.indexOf('項目') >= 0 && TPL.get(id).cols.items.indexOf('品名・内容') < 0, id + ' の 新しい 見出しが「項目」でない');
+    const mae = TPL.colsMaeOf(id);
+    ok(mae.items.indexOf('品名・内容') >= 0 && mae.items.indexOf('項目') < 0, id + ' の 出した紙の 見出しが 変わった');
+    eq(mae.items.length, TPL.get(id).cols.items.length, id + ' 列の 数が 変わった');
+    eq(mae.widths['品名・内容'], TPL.get(id).cols.widths['項目'], id + ' 幅が 変わった');
+  });
+  eq(JSON.stringify(TPL.colsMaeOf('koujo').items), JSON.stringify(TPL.get('koujo').cols.items), '元から「項目」の 様式が 変わった');
+  eq(TPL.colsMaeOf('nai-yo').items[1], '品名・内容', '知らない 様式は std1 の 前の 列');
+  ok(TPL.list().every((t) => !/品名/.test(t.label)), '様式の 名前に「品名」が 残っている');
+});
+T('★KOUMOKU：koumokuNi は ぴったり「品名・内容」だけ 直す（打った 名前は そのまま）', () => {
+  const a = COLS.koumokuNi({ items: ['#', '品名・内容', '金額', '摘要'], widths: { '品名・内容': 200 }, aligns: { '品名・内容': 'left' }, roles: {} });
+  eq(a.items.join(','), '#,項目,金額,摘要');
+  eq(a.widths['項目'], 200); eq(a.aligns['項目'], 'left'); ok(!('品名・内容' in a.widths), '古い 幅の 鍵が 残った');
+  eq(COLS.koumokuNi({ items: ['品名', '行き先', '金額'] }).items.join(','), '品名,行き先,金額', '打った 名前を 変えた');
+  eq(COLS.koumokuNi({ items: ['品名・内容', '項目', '金額'] }).items.join(','), '品名・内容,項目,金額', '同じ 名前の 列を 2本に した');
+  const src = { items: ['品名・内容'], widths: {} }; COLS.koumokuNi(src); eq(src.items[0], '品名・内容', '元の 物を 書き換えた');
+  const lines = [{ name: 'a', qty: '2', price: '1234', amount: '2468', rate: 10 }, { name: 'b', qty: '1', price: '999', amount: '999', rate: 8 }];
+  const g1 = TPL.totalsOf({ inv: invOf({ template_id: 'std1' }), lines }).grandTotal;
+  const g2 = TPL.totalsOf({ inv: invOf({ template_id: 'std1', data: { cols: TPL.colsMaeOf('std1') } }), lines }).grandTotal;
+  eq(g1, g2, '見出しで 合計が 動いた');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
