@@ -123,6 +123,7 @@
   }
   /** ★かぶせを 閉じたら 前の 1通に 戻す★（紙の 確認・入金の 2つが 使う 1本） */
   function lookMaeModosu() {
+    fnClose();                       /* ★入れ替えた 1通の 名前の 窓も 閉じる★ */
     if (S.lookMae) {
       var lm = S.lookMae;
       S.cur = lm.cur; S.dirty = lm.dirty; S.lookMae = null;
@@ -2925,6 +2926,22 @@
     return (src.snapshot && src.snapshot.templateId) || src.template_id || null;
   }
 
+  /** ★写した 1通（S.cur）を その場で 入力に 出す★（toInvoice・duplicateCur の 2か所・2026-12-22 本番前 taiketsu 止1）
+   *  前は 一覧の 返事を 待ってから 描いて 移った＝待つ 間に 別の カードを 押すと、★別の 発行済みの 1通が「写した物」として 出て★
+   *  打った 字が その 発行済みに 保存された。⇒ 先に 出す。番号と 一覧は 後から 着く（着いた 時に 別の 1通なら 触らない） */
+  function utsushitaWoDasu(shirase) {
+    var d = S.cur;
+    fillEdit();
+    goScreen('scr-edit');
+    box('edit-ok', shirase);
+    return Promise.all([loadList(), autoNumber()]).then(function () {
+      if (S.cur !== d || S.gamen !== d) return;
+      /* 一覧から 数える 物を 描き直す。★欄に 指が 在る 間は 合計だけ★（描き直すと 打っている 欄が 入れ替わる） */
+      var a = global.document.activeElement, e = $('scr-edit');
+      if (a && e && e.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) recalc(); else fillEdit();
+    });
+  }
+
   /** 見積 → 請求（★品目・数量・単価・税区分・件名・備考・源泉・列をそのまま持っていく★） */
   function toInvoice() {
     var q = S.cur;
@@ -2945,14 +2962,8 @@
     }
     S.guessDone = true;              // ★見積から当てたので「前回と同じで作りますか？」は出さない
     S.dirty = true;
-    return loadList().then(function () {
-      fillEdit();
-      return autoNumber();
-    }).then(function () {
-      goScreen('scr-edit');
-      box('edit-ok', DOC.docLabel('quote') + ' ' + (q.no || '') + ' の中身をそのまま写しました。'
-        + '請求日と番号は新しく取り直しています。中身を確かめて「発行する」を押してください。');
-    });
+    return utsushitaWoDasu(DOC.docLabel('quote') + ' ' + (q.no || '') + ' の中身をそのまま写しました。'
+      + '請求日と番号は新しく取り直しています。中身を確かめて「発行する」を押してください。');
   }
 
   /** ★この紙と同じ物を もう1通★（写す物・写さない物の決まりは seikyu-doc.duplicateDoc が唯一の正）
@@ -2978,16 +2989,10 @@
     }
     S.guessDone = true;               // 中身は もう写してある＝「前回と同じで作りますか」は出さない
     S.dirty = true;
-    return loadList().then(function () {
-      fillEdit();
-      return autoNumber();
-    }).then(function () {
-      goScreen('scr-edit');
-      box('edit-ok', (from ? from + ' ' : '') + 'の中身を そのまま写しました。'
-        + '番号と請求日は 新しく取り直しています。'
-        + '入金は 写していません（元の紙のままです）。'
-        + '中身を直してから「発行する」を押してください。');
-    });
+    return utsushitaWoDasu((from ? from + ' ' : '') + 'の中身を そのまま写しました。'
+      + '番号と請求日は 新しく取り直しています。'
+      + '入金は 写していません（元の紙のままです）。'
+      + '中身を直してから「発行する」を押してください。');
   }
 
   /* ═══ ★請求 → 領収（入金1行から出す紙）★ ═══
@@ -3894,6 +3899,7 @@
     return S.store.invoices.usedNos(v.doc_type || 'invoice').then(function (used) {
       var no = DOC.nextNo({ format: s.format, resetYearly: s.resetYearly, ymd: v.issue_ymd, partnerCode: code, existing: used });
       v.no = no;
+      if (S.gamen !== v) return;      /* ★別の 1通が 出ている 欄に 番号を 書かない★ */
       $('e-no').value = no;
       // ★ふだん読むだけの欄にも入れる（番号は非同期に決まるので、ここで入れないと「（自動）」のまま）
       setText('e-no-view', no || '（作れません）');
@@ -3907,6 +3913,7 @@
       drawIssueButton();
       kamiYoyaku();      /* ★番号も 紙に 載る★（非同期で 決まる＝then で 描き直す） */
     }).catch(function () {
+      if (S.gamen !== v) return;
       setText('e-no-hint', '使用済みの番号が読めませんでした。番号は手で入れてください。');
       drawIssueButton();
     });
@@ -7684,7 +7691,9 @@
     }
     /* Esc でも 閉じる（パソコンで 見る人の為。押す物は 増やさない） */
     global.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && lookOpened()) lookClose();
+      /* ★一番 上の 窓から 閉じる★（12-22 止2＝名前の 窓の 下の かぶせが 先に 閉じ、別の 会社あての 領収書が 出た） */
+      if (e.key === 'Escape' && $('fn-ov') && $('fn-ov').classList.contains('open')) fnClose();
+      else if (e.key === 'Escape' && lookOpened()) lookClose();
       else if (e.key === 'Escape' && payOpened()) payClose();
     });
 

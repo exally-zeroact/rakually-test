@@ -555,6 +555,8 @@
     if (Number(r.amount) < 0) return { ok: false, reason: '返金からは領収書を出せません' };
     if (!parseYmd(r.ymd)) return { ok: false, reason: '入金日が読めません' };
     var inv = invoice || null;
+    /* ★入金と 請求書の 食い違い★＝別の 会社あての 領収書を 出さない（2026-12-22 本番前 taiketsu 止2） */
+    if (inv && inv.id && r.invoice_id && r.invoice_id !== inv.id) return { ok: false, reason: 'この入金は 別の請求書の物です' };
     if (inv && statusOf(inv) === 'draft') return { ok: false, reason: 'まだ発行していない請求書です' };
     return { ok: true, reason: '' };
   }
