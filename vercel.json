@@ -3,5 +3,17 @@
     "deploymentEnabled": {
       "honban-ci/*": false
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/seikyu",
+      "destination": "/seikyu/",
+      "permanent": true
+    },
+    {
+      "source": "/kyuyo",
+      "destination": "/kyuyo/",
+      "permanent": true
+    }
+  ]
 }
