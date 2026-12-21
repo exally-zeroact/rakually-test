@@ -191,7 +191,7 @@ async function run(label, appSrc) {
     win.SeikyuPdf.build = (h) => { got = String(h); return Promise.resolve(new Uint8Array([1])); };
     win.SeikyuOut.pdfOpen = () => Promise.resolve({});
     A._go('scr-list'); A._renderListForTest();
-    doc.querySelector('#list-body [data-open="c"]').click(); await sleep(80);
+    doc.querySelector('#list-body [data-pay="c"]').click(); await sleep(80);   /* 12-21 SLIM 入金は 一覧の［入金］の かぶせ */
     const b = doc.querySelector('[data-rcsend="rc"]');
     ok(b, '領収書の ボタンが 無い');
     b.click(); await sleep(30); $('fn-ok').click(); await sleep(80);

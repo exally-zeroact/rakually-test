@@ -76,7 +76,7 @@ export async function boot(t, appSrc, repSrc) {
   const ryoushuu = async (invId, rcId) => {
     got = '';
     A._go('scr-list'); A._renderListForTest();
-    doc.querySelector('#list-body [data-open="' + invId + '"]').click(); await sleep(80);
+    doc.querySelector('#list-body [data-pay="' + invId + '"]').click(); await sleep(80);   /* 12-21 SLIM 入金は 一覧の［入金］の かぶせ */
     const b = doc.querySelector('[data-rcsend="' + rcId + '"]');
     ok(b, '領収書の ボタンが 無い ' + rcId);
     b.click(); await sleep(30); doc.getElementById('fn-ok').click(); await sleep(80);
@@ -300,7 +300,7 @@ async function run(label, appSrc, repSrc) {
   /* ⑤ ★取引先ごとの 帳簿 1つ★（2026-10-24 指示役の 決め）＝紙の 繰越・一覧・入金の 箱・集計が 同じ 数 */
   const hako = async (id) => {
     A._go('scr-list'); A._renderListForTest();
-    doc.querySelector('#list-body [data-open="' + id + '"]').click(); await new Promise((r) => setTimeout(r, 80));
+    doc.querySelector('#list-body [data-pay="' + id + '"]').click(); await new Promise((r) => setTimeout(r, 80));   /* 12-21 SLIM 入金の かぶせ */
     return { sum: plain(doc.getElementById('pay-sum').innerHTML), list: plain(doc.getElementById('pay-list').innerHTML) };
   };
   const shuukei = async (pid, ym) => {

@@ -104,9 +104,10 @@ function shown(el) {
   return true;
 }
 function soakUp(where) {
-  for (const scr of ['scr-list', 'scr-edit', 'scr-set']) {
-    const el = $(scr);
-    if (!el || !el.classList.contains('active')) continue;
+  /* ★開いている かぶせ（.lv-ov.open＝紙の 確認・入金）も 見る★（12-21 SLIM-BC＝入金の 箱は 画面の 外の かぶせへ 移った＝画面だけ 見ると 見落とす） */
+  const roots = ['scr-list', 'scr-edit', 'scr-set'].map((id) => $(id)).filter((el) => el && el.classList.contains('active'))
+    .concat([...doc.querySelectorAll('.lv-ov.open')]);
+  for (const el of roots) {
     for (const node of el.querySelectorAll('*')) {
       if (!shown(node)) continue;
       /* ★「直の字」だけ見る＝自分の直下のテキストノードを連結（子孫textは含めない）★（2026-10-08 odan/taiketsu）
@@ -143,6 +144,15 @@ function hakkoNiModoru() {
   const b = doc.querySelector('[data-open="' + hakkoId + '"]');
   if (!b) throw new Error('★一覧に 発行した 1通の「修正」が 無い★ id=' + hakkoId);
   b.click();
+}
+/* ★入金の かぶせを 開く★（12-21 SLIM-BC＝入金は 一覧の カードの［入金］から＝お客さんと 同じ道） */
+let payMita = false;
+function nyukinWoAkeru() {
+  doc.querySelector('.bn[data-scr="scr-list"]').click();
+  const b = doc.querySelector('[data-pay="' + hakkoId + '"]');
+  if (!b) throw new Error('★一覧に 発行した 1通の［入金］が 無い★ id=' + hakkoId);
+  b.click();
+  if (!$('pay-ov').classList.contains('open')) throw new Error('★［入金］で かぶせが 開かない★');
 }
 async function walk() {
   // 一覧（請求書／見積書 の両方）
@@ -185,8 +195,11 @@ async function walk() {
   hakkoId = win.SeikyuApp._state.cur && win.SeikyuApp._state.cur.id;   /* 発行した 1通（自己確認で 一覧の「修正」から 戻る為） */
   for (const d of doc.querySelectorAll('#scr-edit details')) d.open = true;
   await sleep(20); soakUp('入力(発行済み)');
+  nyukinWoAkeru(); await sleep(40); soakUp('入金(かぶせ)');
   setVal('pay-ymd', '2026-08-31'); setVal('pay-amt', '1000'); await sleep(20);
-  $('b-pay-add').click(); await sleep(120); soakUp('入力(入金あり)');
+  $('b-pay-add').click(); await sleep(120); soakUp('入金(入金あり)');
+  payMita = $('pay-ov').classList.contains('open') && win.getComputedStyle($('pay-card')).display !== 'none';
+  $('b-pay-back').click(); await sleep(20);
 
   // 設定（3つの箱ぜんぶ）
   doc.querySelector('.bn[data-scr="scr-set"]').click(); await sleep(60);
@@ -221,7 +234,7 @@ if (process.argv.includes('--self-test')) {
   S('★placeholder の中の印も見つける（本文だけ見ていたら見落とす）', () => {
     /* ★今 見えている欄で試す★（畳んで隠れている欄で試すと、
        見落としても「隠れているから0件」で緑になる＝自己確認が空振りになる） */
-    hakkoNiModoru();
+    nyukinWoAkeru();
     const el = $('pay-memo');
     if (!el || win.getComputedStyle($('pay-card')).display === 'none') throw new Error('見えている欄が無い（発行まで進んでいない）');
     const keep = el.getAttribute('placeholder');
@@ -234,6 +247,7 @@ if (process.argv.includes('--self-test')) {
   });
 
   S('★畳みの中（開いていない details）は「まだ画面に出ていない」と数える', () => {
+    hakkoNiModoru();                  // ★入力の 画面へ 戻る★（前の 確認は 入金の かぶせの 上で 終わる）
     const d = $('out-box');           // 発行済みでも在る畳み
     if (!d || d.tagName !== 'DETAILS') throw new Error('畳みが無い');
     const probe = doc.createElement('p');
@@ -259,7 +273,7 @@ if (process.argv.includes('--self-test')) {
   S('★親の「直の字」の印も見つける（子要素を持つ親を飛ばすと見落とす）', () => {
     /* ★load-bearing★＝葉だけ見る(旧 if(children.length)continue)に戻すと この歯は赤になる。
        ★を親の直の字にだけ置き、子<b>はマーク無し＝葉経由では拾えない＝直字走査でしか通らない。 */
-    hakkoNiModoru();
+    nyukinWoAkeru();
     const host = $('pay-card');
     if (!host || win.getComputedStyle(host).display === 'none') throw new Error('見えている箱が無い（発行まで進んでいない）');
     const p = doc.createElement('p');
@@ -275,7 +289,7 @@ if (process.argv.includes('--self-test')) {
   });
 
   S('★alt の中の印も見つける（本文・属性を 葉だけで見ていたら見落とす）', () => {
-    hakkoNiModoru();
+    nyukinWoAkeru();
     const host = $('pay-card');
     if (!host || win.getComputedStyle(host).display === 'none') throw new Error('見えている箱が無い');
     const img = doc.createElement('img');
@@ -290,7 +304,7 @@ if (process.argv.includes('--self-test')) {
   });
 
   S('★value（ボタン表示等）の中の印も見つける', () => {
-    hakkoNiModoru();
+    nyukinWoAkeru();
     const host = $('pay-card');
     if (!host || win.getComputedStyle(host).display === 'none') throw new Error('見えている箱が無い');
     const btn = doc.createElement('input');
@@ -316,7 +330,7 @@ await walk();
 T('★画面を一通り 開いて回れている（0画面なら何も見ていない）', () => {
   ok(doc.querySelectorAll('#scr-edit .card').length >= 4, '入力の画面の箱が少なすぎる');
   ok(doc.querySelectorAll('#lines-body tr').length >= 1, '明細が描かれていない');
-  ok($('pay-card') && $('pay-card').style.display !== 'none', '発行しても入金の箱が出ていない＝開き切れていない');
+  ok(payMita, '★一覧の［入金］で 入金の 箱を 開けていない＝開き切れていない★');
 });
 
 T('★★描き終わった画面に ★ が1つも無い★★', () => {

@@ -354,7 +354,7 @@ const kesuMiru = async (t, sel) => {
   ok(!(t.S.kieta && t.S.kieta[id]), '★発行済みに「消した」印が 残った（直せなくなる）★');
   ok(!t.LOG.some((x) => /^remove/.test(x)), '★返事待ちに 消すを 送った★ ' + t.LOG.join(' | '));
 };
-michi('⑬発行の 返事待ちに 入力の「下書きを削除」＝送らない・消した 印を 残さない', async () => { await kesuMiru(await tateru(), 'edit'); });
+/* ⑬（入力の「下書きを削除」）は 12-21 SLIM-BC で 入力の 削除が 無くなった＝消す 道は 一覧だけ（⑭） */
 michi('⑭発行の 返事待ちに 一覧から 消す＝送らない・消した 印を 残さない', async () => { await kesuMiru(await tateru(), 'list'); });
 /* ★id の 付く 前の 一覧の 行★（taiketsu 10-25 3回目 任意A・4回目 止1）＝最初の しまいが 倉庫に 当たり 返事の 前。
    その 行は 古い 下書き（7000）＝写しで 開くと、打ち直して 発行した 8000 と 食い違い、件名を 直すだけで 発行済みを 7000 に 書き戻した。
@@ -483,8 +483,7 @@ if (!SELF) {
     ['返事待ちの「保存」を 下書きで 送る（止2・id 無し）', "    if (hakkoMachi(S.cur)) { box('edit-err', '発行の 返事を 待っています。直した", "    if (false) { box('edit-err', '発行の 返事を 待っています。直した", '⑩'],
     ['返事待ちに 同じ 1通を 写しで 開く（止A）', "    if (hakkoMachi(v)) { S.cur = S.hakkoChu; S.dirty = true; fillEdit();", "    if (hakkoMachi(v)) { S.cur = JSON.parse(JSON.stringify(v)); S.dirty = false; fillEdit();", '⑪'],
     ['断られた 時に しまえた 中身を 見ない（任意1）', ' && hozonKata(hakko) !== hakko._shimatta);', ');', '⑫'],
-    ['入力の 削除を 返事待ちでも 送る（3回 止1）', "    /* ★発行の 返事を 待つ 1通は 消さない★（消すのが 後に", "    if (false) /* （消すのが 後に", '⑬'],
-    ['一覧から 消すのを 返事待ちでも 送る（3回 止1）', "    if (hakkoMachi(v)) { box('list-err',", "    if (false) { box('list-err',", '⑭'],
+    ['一覧から 消すのを 返事待ちでも 送る（3回 止1）', "「消せた」に なる） */\n    if (hakkoMachi(v)) { box('list-err',", "「消せた」に なる） */\n    if (false) { box('list-err',", '⑭'],
     ['同じ id を 同じ 1通と 見ない（3回 任意A）', '    if (h === v || (v.id && h.id === v.id)) return true;', '    if (h === v) return true;', '⑭'],
     ['id の 無い 間 番号で 見分けない（4回 止1・開く）', "    return !h.id && !!v.id && !!no && String(v.no || '') === String(no)", "    return false && String(v.no || '') === String(no)", '⑮'],
     ['id の 無い 間 番号で 見分けない（4回 止1・消す）', "    return !h.id && !!v.id && !!no && String(v.no || '') === String(no)", "    return false && String(v.no || '') === String(no)", '⑯'],

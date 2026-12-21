@@ -107,7 +107,9 @@
   display: flex; margin: 10px -14px 0; border-top: 1px solid #D4EAE0;
 }
 .iv-b {
-  flex: 1 1 0; min-width: 0; min-height: 44px; white-space: nowrap;
+  /* ★12-21 SLIM-BC 釦が 5つ（確認・修正・入金・複製・取り消す）に なった★＝幅を 字に 合わせて 余りを 分ける（flex-basis auto）。
+     前の 1 1 0（等分）は 幅280で 1つ 51px＝「取り消す」62px が はみ出した（WebKit 見切れ 50786165358） */
+  flex: 1 1 auto; min-width: 0; min-height: 44px; white-space: nowrap;
   font-family: inherit; font-size: 14px; font-weight: 700; color: #2E7D54;
   background: transparent; border: 0; cursor: pointer; padding: 0 6px;
 }
@@ -903,3 +905,8 @@
 .rad { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; line-height: 1.4; }
 .rad > input[type="radio"] { flex: 0 0 auto; margin: 0; }
 .rad > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+/* ★名前の窓は いつも いちばん上★（12-21 SLIM 司さん「LINEで送った後には名前決める画面でてきた」）
+   ＝.ov は z-index 60・紙の 確認／入金の かぶせ（.lv-ov）は 100。確認の 箱で Excel を 押すと 窓は 裏で 開き、
+     箱を 閉じた 時に 入力の 上へ 出ていた。入金の かぶせの 領収書の 名前も 同じ 窓を 使う。 */
+#fn-ov { z-index: 130; }

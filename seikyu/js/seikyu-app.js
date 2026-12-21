@@ -56,6 +56,8 @@
        ★確認の 箱が 出ている 間だけ そちらへ 回す★（口は 増やさない）。 */
     if (id === 'edit-err' || id === 'edit-ok') {
       if (lookOpened()) id = (id === 'edit-err') ? 'lv-err' : 'lv-ok';
+      /* ★入金の かぶせが 出ている 間は そちらへ★（12-21 SLIM-BC 止3＝領収書の 止めた 訳が 隠れた 入力の 箱に 出ていた） */
+      else if (payOpened()) id = (id === 'edit-err') ? 'pay-err' : 'pay-ok';
     }
     var e = $(id); if (!e) return;
     var t = String(text == null ? '' : text);
@@ -116,6 +118,11 @@
     var ov = $('lv-ov'); if (!ov) return;
     ov.classList.remove('open');
     kamiObiAku = false;
+    lookMaeModosu();
+    try { global.document.body.style.overflow = ''; } catch (e) { /* 端末差 */ }
+  }
+  /** ★かぶせを 閉じたら 前の 1通に 戻す★（紙の 確認・入金の 2つが 使う 1本） */
+  function lookMaeModosu() {
     if (S.lookMae) {
       var lm = S.lookMae;
       S.cur = lm.cur; S.dirty = lm.dirty; S.lookMae = null;
@@ -123,7 +130,57 @@
          ★変わっていなければ 描かない★＝描き直すと 入金の 欄の 打ちかけが 消え、日付が 今日に 戻った */
       if (S.cur && S.cur === S.gamen && (S.cur.status !== lm.st || S.cur.id !== lm.id)) fillEdit();
     }
+  }
+  /* ★★入金の かぶせ★★（12-21 SLIM-BC 司さん「なんで入金とかこの画面にあるんど」）
+     ＝一覧の カードの［入金］から 開く。入れ替えは lookPaper と 同じ（S.lookMae に 前の 1通）。
+     中の 仕組み（renderPay・addReceipt・removeReceipt・領収書）は 前の 入力の 箱の まま。 */
+  function payOpen(id) {
+    var v = null;
+    for (var i = 0; i < S.invoices.length; i++) if (S.invoices[i].id === id) v = S.invoices[i];
+    if (!v) { box('list-err', 'この請求書が見つかりませんでした。「もっと」の中の「読み直す」を押してください。'); return; }
+    if (hakkoMachi(v)) { box('list-err', '発行の 返事を 待っています。少し 待ってから、もう一度 お試しください。'); return; }
+    /* ★請求書だけ★（止2＝見積に 記録した 入金は 帳簿 choubo が 外す＝繰越にも 集計にも 効かず 宙に 浮く） */
+    if (!payDekiru(v)) return;
+    var ov = $('pay-ov'); if (!ov) return;
+    /* ★いつも 一覧の 行の 写し★（止1＝入力で 開いている 1通を 使うと、しまえていない 打ちかけの 額と 一覧の 額が 混ざり「残り」が 食い違う） */
+    if (!S.lookMae) S.lookMae = { cur: S.cur, dirty: S.dirty, st: S.cur && S.cur.status, id: S.cur && S.cur.id };
+    S.cur = JSON.parse(JSON.stringify(v));
+    S.dirty = false;
+    resetPayForm();
+    renderPay();
+    setText('pay-h', '入金　' + (v.no || '（未採番）') + '　' + partnerName(v));
+    ov.classList.add('open');
+    var md = ov.querySelector('.lv-modal');
+    if (md) { try { md.scrollTop = 0; } catch (e) { /* 端末差 */ } }
+    try { global.document.body.style.overflow = 'hidden'; } catch (e) { /* 端末差 */ }
+  }
+  /** 入金を 付けられる 1通＝倉庫に 在る・請求書・発行済みか 取り消し済み（前の 入力の 箱と 同じ＋請求書だけ） */
+  function payDekiru(v) {
+    return !!(v && v.id && (v.doc_type || 'invoice') === 'invoice' && DOC.statusOf(v) !== 'draft');
+  }
+  function payOpened() { var ov = $('pay-ov'); return !!(ov && ov.classList.contains('open')); }
+  function payClose() {
+    var ov = $('pay-ov'); if (!ov || !ov.classList.contains('open')) return;
+    ov.classList.remove('open');
+    lookMaeModosu();
+    /* ★入力の 合計を 戻った 1通で 描き直す★（止3＝領収書の 紙を 作る 時の recalc が 入れ替えた 1通の 合計を 入力の 箱に 書いた） */
+    if (S.cur && S.cur === S.gamen) { try { recalc(); } catch (e) { /* 描けなくても 閉じる */ } }
     try { global.document.body.style.overflow = ''; } catch (e) { /* 端末差 */ }
+    renderList();                    /* ★一覧の 未入金／一部 残り／入金済 を 塗り直す★ */
+  }
+  /* ★一覧から 複製★＝開き方（openInvoice）と 写し方（duplicateCur）は 今の 2本の まま */
+  /* 止6＝openInvoice を 通すと、見つからない 時は 前の 1通・落ちた 1通は 打ちかけ・発行待ちは 別の 物を 写した。
+     ⇒ ★一覧の カードの 行 そのもの★を 写す。前の 1通は 先に しまう（maeWoShimau）。 */
+  function dupFromList(id) {
+    var v = null;
+    for (var i = 0; i < S.invoices.length; i++) if (S.invoices[i].id === id) v = S.invoices[i];
+    if (!v) { box('list-err', 'この請求書が見つかりませんでした。「もっと」の中の「読み直す」を押してください。'); return Promise.resolve(); }
+    if (hakkoMachi(v)) { box('list-err', '発行の 返事を 待っています。少し 待ってから、もう一度 お試しください。'); return Promise.resolve(); }
+    if (!(v.lines || []).length) { box('list-err', 'この紙には 写す中身がありません。'); return Promise.resolve(); }
+    maeWoShimau();
+    S.cur = JSON.parse(JSON.stringify(v));
+    S.dirty = false;
+    return duplicateCur();
   }
   function lookOpened() {
     var ov = $('lv-ov');
@@ -131,6 +188,9 @@
   }
 
   function goScreen(id) {
+    /* ★入力へ 入る 時に 1通が 無ければ 白紙を 作る★（12-21 SLIM-BC＝削除が 一覧だけに なり、開いている 下書きを 一覧で 消すと S.cur が 空の まま 入力へ 戻れた＝打つと 落ちた）
+       起動の 時（attach）と 同じ newInvoice＝中で もう一度 goScreen を 呼ぶ（その 時は S.cur が 在る） */
+    if (id === 'scr-edit' && !S.cur) { newInvoice(); return; }
     /* ★★入力の 画面から ★出る時だけ★ しまう★★（2026-09-10）
        下タブは 親指の すぐ下＝★打っている 最中に いちばん 当たりやすい★。
        前は ここで 何もせず 切り替えていたので ★打った明細が 黙って 消えた★。
@@ -154,6 +214,7 @@
     var hikaru = id;
     /* ★画面を 変えたら かぶせは 閉じる★（後ろだけ 変わって かぶさったまま、を 作らない） */
     lookClose();
+    payClose();
     /* ★入力に 入ったら 待たずに 紙を 描く★（外に 居た 間は 描いていない＝道1）・縮みも 合わせ直す（外で 描くと 幅 0 で 1倍に なる） */
     try { global.document.body.classList.toggle('kami-yoko', id === 'scr-edit'); } catch (e) { /* 端末差 */ }
     /* ★入力に 入る たびに「誰に」の 選びを 今の 取引先で 描き直す★（司さん 2026-12-20「設定から 取引先を 足しても、
@@ -1435,6 +1496,9 @@
         + '<div class="iv-btns">'
         + '<button class="iv-b" type="button" data-look="' + esc(v.id) + '">確認</button>'
         + '<button class="iv-b" type="button" data-open="' + esc(v.id) + '">修正</button>'
+        /* ★入金・複製も 一覧から★（12-21 SLIM-BC）＝入金は 発行した／取り消した 1通（前の 入力の 箱と 同じ 条件）・複製は 中身の 在る 1通 */
+        + (payDekiru(v) ? '<button class="iv-b" type="button" data-pay="' + esc(v.id) + '">入金</button>' : '')
+        + (v.id && (v.lines || []).length ? '<button class="iv-b" type="button" data-dup="' + esc(v.id) + '">複製</button>' : '')
         + (kesu ? '<button class="iv-b iv-b-del" type="button" data-kesu="' + esc(v.id) + '">' + kesu + '</button>' : '')
         + '</div></div>';
     }).join('');
@@ -1446,6 +1510,12 @@
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-kesu]'), function (b) {
       b.onclick = function () { kesuFromList(b.getAttribute('data-kesu')); };
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-pay]'), function (b) {
+      b.onclick = function () { payOpen(b.getAttribute('data-pay')); };
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-dup]'), function (b) {
+      b.onclick = function () { return dupFromList(b.getAttribute('data-dup')); };
     });
   }
 
@@ -2037,9 +2107,7 @@
     renderDeductions();
     recalc();
     lockInputs();
-    // ★入金は「発行した1通」にだけ出す（下書きには請求そのものが無い）
-    resetPayForm();
-    renderPay();
+    /* ★入金は 入力に 出さない★（12-21 SLIM-BC＝一覧の［入金］の かぶせ payOpen が 描く） */
     kamiIma();           /* ★関所A＝欄を 描き直したら 待たずに 紙も（別の 1通に 替えても すぐ 新しい 紙）★ */
   }
 
@@ -2689,49 +2757,17 @@
     // ★どこから来た紙か（見積 → 請求 のつながり）を出す
     drawFromQuote();
 
-    /* 取り消す／削除は「押せる時だけ」その場に出す */
-    var host = $('danger-row');
-    if (host) {
-      var html = '';
-      /* ★複製★（司さん 2026-08-30「競合が当たり前にしてる事は こちらも当たり前に」）
-         ＝毎月 同じ相手に 似た内容を出すのが 商売の普通の形。どの1通からでも 写せる。
-         ★中身が空の紙からは 写さない★（写す物が無い＝押せる意味が無い） */
-      if (v.id && (v.lines || []).length) {
-        html += '<button class="btn-ghost" type="button" id="b-copy">この'
-          + esc(DOC.docLabel(v.doc_type || 'invoice')) + 'を複製</button>';
-      }
-      if (DOC.canVoid(v)) html += '<button class="btn-ghost" type="button" id="b-void">この請求書を取り消す</button>';
-      if (DOC.canDelete(v) && v.id) html += '<button class="bdel" type="button" id="b-delete">下書きを削除</button>';
-      host.innerHTML = html;
-      var bc = $('b-copy'); if (bc) bc.onclick = function () { return duplicateCur(); };
-      var bv = $('b-void'); if (bv) bv.onclick = function () { return voidIt(); };
-      var bd = $('b-delete'); if (bd) bd.onclick = function () { return removeDraft(); };
-      show($('out-box'), ro ? !!html : true);
-
-      /* ★畳みの見出しは「中に本当に在る物」で書く★
-         発行済みでは下書き保存が出ていないのに「下書き…」と書いてあると、
-         開くまで何が出来るのか分からない（2026-08-11 実機で発生）。
-         発行済み・取り消し済みは、ここが唯一の出来る事なので ★開いた状態で出す★。 */
-      /* ★見出しは「中に 本当に 在る物」で 書く★（この畳みの 決まり）
-         ★2026-09-08★ 司さん「中身見るやら印刷やらここにいらんやろ」で
-         下見・PDF・送る・印刷・納品書・Excel は ★一覧の「確認」へ 移した★。
-         ⇒ ここに 書いたままだと ★開いても 無い物を 見出しが 約束する★。 */
-      var can = [];
-      if (!ro) can.push('下書きのまま とっておく', '下見');
-      if (v.id && (v.lines || []).length) can.push('複製');
-      if (DOC.canVoid(v)) can.push('取り消し');
-      if (DOC.canDelete(v) && v.id) can.push('削除');
-      setText('out-sum', can.length
-        ? ((ro ? 'この' + esc(DOC.docLabel(v.doc_type || 'invoice')) + 'に 出来る事' : 'ほかに 出来る事')
-          + '（' + can.join('・') + '）')
-        : 'ほかに 出来る事');
-      $('out-box').open = ro;
+    /* ★複製・取り消す・削除は 入力に 出さない★（12-21 SLIM-BC 司さん「一覧から消せるようにしろや」＝一覧の カードに 在る） */
+    if ($('out-box')) {
+      show($('out-box'), !ro);
+      setText('out-sum', 'ほかに 出来る事（下書きのまま とっておく・下見）');
+      $('out-box').open = false;
     }
 
     var why = '';
     /* ★ここも 種類から★（見積書なのに「この請求書は…」と 出ていた・2026-09-08 実測） */
     var lb2 = DOC.docLabel(v.doc_type || S.docType || 'invoice');
-    if (ro && v.status === 'issued') why = 'この' + lb2 + 'は発行済みです。直すには取り消してから作り直します。';
+    if (ro && v.status === 'issued') why = 'この' + lb2 + 'は発行済みです。取り消すのは「一覧」の［取り消す］からです。';
     else if (ro && v.status === 'void') why = 'この' + lb2 + 'は取り消し済みです。新しく作り直してください。';
     setText('act-why', why);
   }
@@ -4675,7 +4711,8 @@
       box('edit-ok', (S.cur.status === 'issued' ? '直した内容を 保存しました（番号 ' + (S.cur.no || '') + ' は そのままです）。'
         : S.cur.status === 'void' ? '取り消し済みの 中身を 保存しました。'
           : '下書きを保存しました。'));
-      return loadList({ ato: true }).then(function () { fillEdit(); });
+      /* ★入金の かぶせが 出ている 間は 描かない★（止5＝入れ替えた 1通で 入力を 描き、lookMae も 消えた）。閉じた 時に payClose が 合計を 描き直す */
+      return loadList({ ato: true }).then(function () { if (!payOpened()) fillEdit(); });
     }, function (e) { okuriOwari(okuttaCur); ochita(okuttaCur, { ok: false, reason: e && e.message }); });
   }
 
@@ -7576,6 +7613,8 @@
        ★S.cur は lookPaper が すでに その1通に している★ので そのまま 使える。 */
     /* ★戻る道は 1つ★＝「← 一覧へ戻る」。下のタブの「一覧」でも 戻れる。 */
     if ($('b-lv-back')) $('b-lv-back').onclick = function () { lookClose(); };
+    if ($('b-pay-back')) $('b-pay-back').onclick = function () { payClose(); };
+    if ($('pay-ov')) $('pay-ov').onclick = function (e) { if (e.target === this) payClose(); };
     /* ★暗い所を 押しても 閉じる★（代行請求 daikou-seikyu.html:3491 と 同じ）
        ＝中（紙）を 押した時は 閉じない（event.target === this の 形） */
     if ($('lv-ov')) {
@@ -7584,6 +7623,7 @@
     /* Esc でも 閉じる（パソコンで 見る人の為。押す物は 増やさない） */
     global.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && lookOpened()) lookClose();
+      else if (e.key === 'Escape' && payOpened()) payClose();
     });
 
 
@@ -8055,7 +8095,8 @@
        倉庫の無い試験からは 押せない＝「ボタンが在る」で 終わらせない為の 穴） */
     _bindForTest: function () { return bind(); },
     _paperBtnsForTest: function () { return PAPER_BTNS.slice(); },   // テスト用: 門を掛ける相手の一覧
-    _lookOpenedForTest: function () { return lookOpened(); },        // テスト用: かぶせが 出ているか
+    _lookOpenedForTest: function () { return lookOpened(); },
+    _payOpenedForTest: function () { return payOpened(); },        // テスト用: かぶせが 出ているか
     /* テスト用: 最後に PDF に した 紙（2026-09-10 ブラウザの印刷を やめたので
        「開いた窓の中身」では もう 見られない＝ここで 見る） */
     _lastPaperHtmlForTest: function () { return lastPaperHtml; },

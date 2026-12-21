@@ -134,18 +134,19 @@ if (JSDOM) {
   St.cur = JSON.parse(JSON.stringify(SRC));
   A._go('scr-edit'); A._fillEdit();
 
-  await T('★⑥ 発行済みの1通に「複製」のボタンが 出ている（実UI）', () => {
-    const b = doc.getElementById('b-copy');
-    ok(b, '★複製のボタンが 無い★');
-    ok(/複製/.test(b.textContent), 'ボタンの言葉: ' + b.textContent);
-    const sum = (doc.getElementById('out-sum').textContent || '');
-    ok(/複製/.test(sum), '★畳みの見出しに 複製が 書いていない★：' + sum);
-    console.log('     ' + b.textContent + ' ／ 見出し「' + sum + '」');
+  /* ★12-21 SLIM-BC★ 複製は 入力の 画面から 一覧の カードへ 移した（司さん「なんで入金とかこの画面にあるんど」） */
+  let dupB = null;
+  await T('★⑥ 発行済みの1通の 一覧の カードに［複製］が 出ている／入力には 無い（実UI）', () => {
+    ok(!doc.getElementById('b-copy'), '★入力の 画面に 複製が 残っている★');
+    A._renderListForTest();
+    dupB = doc.querySelector('#list-body [data-dup="iv1"]');
+    ok(dupB, '★一覧の カードに 複製の ボタンが 無い★');
+    ok(/複製/.test(dupB.textContent), 'ボタンの言葉: ' + dupB.textContent);
   });
 
   await T('★⑦ 押すと 中身は写り、番号と請求日は 取り直される（実UI）', async () => {
-    await A._duplicateForTest();
-    await new Promise((r) => setTimeout(r, 120));
+    dupB.click();
+    await new Promise((r) => setTimeout(r, 160));
     const v = St.cur;
     eq(v.partner_id, 'p1', '相手が 写っていない');
     eq(v.lines.length, 1, '明細が 写っていない');

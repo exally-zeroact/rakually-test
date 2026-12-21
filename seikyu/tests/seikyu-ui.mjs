@@ -379,6 +379,16 @@ async function shitami(id) {
   b.click(); await sleep(400);
   return ($('lv') && $('lv').srcdoc) || '';
 }
+/* ★一覧の カードの 釦を 押す★（12-21 SLIM-BC＝複製・取り消す・削除・入金は 一覧の カードに 移した）
+   attr＝'kesu'｜'dup'｜'pay'｜'look'｜'open'。絞り込みを 外して 描き直してから 押す。 */
+async function ichiranOsu(attr, id) {
+  doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(30);
+  for (const k of ['l-month', 'l-partner']) { const e = doc.getElementById(k); if (e) e.value = ''; }
+  win.SeikyuApp._state.fil = 'all'; win.SeikyuApp._renderListForTest();
+  const b = $('list-body').querySelector('[data-' + attr + '="' + id + '"]');
+  if (!b) throw new Error('★一覧の カードに data-' + attr + ' が 無い★: ' + id);
+  b.click();
+}
 
 T('2-a. ★畳みの見出しに 中の出し口が ぜんぶ 書いてある（PDFを含む）', () => {
   const sum = ($('out-sum').textContent || '');
@@ -506,9 +516,16 @@ await TA('2. ★発行済みでも いつでも 直せる／発行するは も�
   eq($('b-issue').style.display, 'none', '★発行済みなのに「発行する」が 出ている★');
   ok($('b-save').style.display !== 'none', '★直せるのに「保存」が 出ていない★');
   ok(!$('edit-locked'), '★「直せません」の 札が まだ 在る★');
-  ok(!$('b-delete'), '発行済みなのに削除が出ている');
-  ok($('b-void'), '取り消しが出ていない');
-  ok(/取り消し/.test($('out-sum').textContent), '見出しに「取り消し」が無い: ' + $('out-sum').textContent);
+  /* ★12-21 SLIM-BC★ 複製・取り消す・削除は 入力に 出さない（一覧の カード）＝発行済みの カードに［取り消す］［入金］［複製］ */
+  ok(!$('b-delete') && !$('b-void') && !$('b-copy'), '★入力に 複製・取り消す・削除が 残っている★');
+  const cid = win.SeikyuApp._state.cur.id;
+  await win.SeikyuApp._loadList(); await sleep(10);
+  for (const k of ['l-month', 'l-partner']) { const e = doc.getElementById(k); if (e) e.value = ''; }
+  win.SeikyuApp._state.fil = 'all'; win.SeikyuApp._renderListForTest();
+  const card = $('list-body').querySelector('[data-kesu="' + cid + '"]');
+  ok(card && card.textContent === '取り消す', '★一覧の カードに［取り消す］が 無い★');
+  ok($('list-body').querySelector('[data-pay="' + cid + '"]'), '★一覧の カードに［入金］が 無い★');
+  ok($('list-body').querySelector('[data-dup="' + cid + '"]'), '★一覧の カードに［複製］が 無い★');
 });
 
 await TA('2-0. ★発行済みの 請求日を 別の月に 直しても 番号は 動かない／保存できる（2026-10-14）', async () => {
@@ -898,13 +915,14 @@ await TA('2-1c. ★打って すぐ 下書きを 削除＝消した 後に そ�
     amt.value = '2500'; amt.dispatchEvent(new win.Event('input'));
     const c0 = sb._calls.length;
     await sleep(1560);                 // 1.5秒の しまいが 出た（返事は 300ms 後）＝その 最中に 消す
-    $('b-delete').click(); await sleep(800);
+    await ichiranOsu('kesu', 'iv_G_betsu'); await sleep(800);   /* ★12-21 削除は 一覧から（出る 時の しまいと 重なる）★ */
     const i = sb._calls.slice(c0).findIndex((c) => c.table === 'pay_invoices' && c.op === 'delete');
     ok(i >= 0, '前提：消していない');
     eq(ups('iv_G_betsu', c0 + i + 1), 0, '★消した 後に 同じ id で upsert した（生き返る）★');
     ok(!betsu.row('iv_G_betsu'), '★消した 下書きが 倉庫に 残っている★');
     /* 消した 後に 入力へ 戻って 打っても 送らない */
     app._go('scr-edit'); await sleep(10);
+    ok(st.cur && st.cur.id !== 'iv_G_betsu' && st.cur === st.gamen, '★消した 後の 入力が 白紙の 別の 1通に ならない（S.cur 空で 打つと 落ちる）★');
     const amt2 = $('lines-body').querySelector('[data-f="amount"]');
     amt2.value = '2600'; amt2.dispatchEvent(new win.Event('input'));
     await betsu.kakusu(); await sleep(400);
@@ -1110,44 +1128,65 @@ await TA('2-1k. ★開いている 発行済みを 一覧から その 1通 自�
   app._go('scr-list'); await sleep(40); await app._loadList(); hiraku(back); await sleep(20);
 });
 
-await TA('2-1m. ★入金の 欄の 打ちかけは「確認」を 閉じても・取り消しを やめても 消えない（taiketsu 10-23 4回目）', async () => {
-  const { st, ichiran, app, ireru, nuku } = betsu;
+await TA('2-1m. ★入金の かぶせ＝一覧の［入金］で 開く・閉じたら 前の 1通に 戻る・開き直すと 打ちかけは 空（12-21 SLIM-BC）', async () => {
+  const { st, app, ireru, nuku } = betsu;
   const back = st.cur.id;
   await ireru();
-  const iss = Object.assign(sakuDr('iv_PAY_betsu', 'P-202', 'P の品'), { status: 'issued', totals: { grandTotal: 5500 } });
-  db.pay_invoices.push(iss);
-  const oc = win.confirm;
+  db.pay_invoices.push(Object.assign(sakuDr('iv_PAY_betsu', 'P-202', 'P の品'), { status: 'issued', totals: { grandTotal: 5500 } }));
   try {
     await app._loadList(); await sleep(10);
-    hiraku('iv_PAY_betsu'); await sleep(20);
+    hiraku(back); await sleep(20);
+    const mae = st.cur;
+    ok(!$('scr-edit').querySelector('#pay-card'), '★入力の 画面に 入金の 箱が 残っている★');
+    app._go('scr-list'); await sleep(30);
+    for (const k of ['l-month', 'l-partner']) { const e = doc.getElementById(k); if (e) e.value = ''; }
+    st.fil = 'all'; app._renderListForTest();
+    ok($('list-body').querySelector('[data-dup="iv_G_betsu"]'), '前提：下書きの カードが 一覧に 無い');
+    let b = $('list-body').querySelector('[data-pay="iv_G_betsu"]');
+    ok(!b, '★下書きの カードに［入金］が 出ている★');
+    await ichiranOsu('pay', 'iv_PAY_betsu'); await sleep(20);
+    ok(app._payOpenedForTest(), '★［入金］で かぶせが 開かない★');
+    eq(st.cur.id, 'iv_PAY_betsu', '★かぶせが 別の 1通を 見ている★');
+    ok(/P-202/.test($('pay-h').textContent), '頭に 番号が 無い: ' + $('pay-h').textContent);
+    ok(win.getComputedStyle($('pay-card')).display !== 'none', '★かぶせの 中に 入金の 箱が 出ない★');
     setVal('pay-amt', '888'); await sleep(10);
-    app._go('scr-list'); await sleep(40);
-    ichiran('[data-look="iv_G_betsu"]'); await sleep(40);
-    $('b-lv-back').click(); await sleep(10);
-    app._go('scr-edit'); await sleep(10);
-    eq($('pay-amt').value, '888', '★「確認」を 閉じたら 入金の 打ちかけが 消えた★');
-    app._go('scr-list'); await sleep(40);
-    win.confirm = () => false;
-    ichiran('[data-kesu="iv_PAY_betsu"]'); await sleep(60);
-    win.confirm = oc;
-    app._go('scr-edit'); await sleep(10);
-    eq($('pay-amt').value, '888', '★取り消しを やめたら 入金の 打ちかけが 消えた★');
-    /* 一覧で ★別の★ 発行済みを 取り消しても 消えない（taiketsu 10-23 5回目 PX1） */
-    db.pay_invoices.push(Object.assign(sakuDr('iv_PAY2_betsu', 'P-203', 'P2 の品'), { status: 'issued', totals: { grandTotal: 5500 } }));
-    await app._loadList(); await sleep(10);
-    app._go('scr-list'); await sleep(40);
-    win.confirm = () => true;
-    ichiran('[data-kesu="iv_PAY2_betsu"]'); await sleep(100);
-    win.confirm = oc;
-    eq(betsu.row('iv_PAY2_betsu').status, 'void', '前提：別の 1通が 取り消しに なっていない');
-    app._go('scr-edit'); await sleep(10);
-    ok(st.cur === st.gamen && st.cur.id === 'iv_PAY_betsu', '★別の 1通を 取り消したら 欄と S.cur が 食い違う★');
-    eq($('pay-amt').value, '888', '★別の 1通を 取り消したら 入金の 打ちかけが 消えた★');
+    $('b-pay-back').click(); await sleep(20);
+    ok(!app._payOpenedForTest(), '★［閉じる］で 閉じない★');
+    ok(st.cur === mae, '★閉じても 前の 1通に 戻らない★');
+    await ichiranOsu('pay', 'iv_PAY_betsu'); await sleep(20);
+    eq($('pay-amt').value, '', '★開き直したのに 前の 打ちかけが 残る★');
+    app._go('scr-edit'); await sleep(20);
+    ok(!app._payOpenedForTest(), '★画面を 移っても かぶせが 残る★');
+    ok(st.cur === mae && st.cur === st.gamen, '★画面を 移ったら 欄と S.cur が 食い違う★');
   } finally {
-    win.confirm = oc;
-    for (let i = db.pay_invoices.length - 1; i >= 0; i--) if (/^iv_PAY2?_betsu$/.test(db.pay_invoices[i].id)) db.pay_invoices.splice(i, 1);
+    for (let i = db.pay_invoices.length - 1; i >= 0; i--) if (db.pay_invoices[i].id === 'iv_PAY_betsu') db.pay_invoices.splice(i, 1);
   }
   nuku(); app._go('scr-list'); await sleep(40); await app._loadList(); hiraku(back); await sleep(20);
+});
+
+await TA('2-1m2. ★一覧の［入金］で 全額を 記録して［閉じる］＝その場で 一覧の 札が 未入金→入金済（額は 手で 決めた 5,500）（12-21 SLIM-BC 定め i）', async () => {
+  const { st, app } = betsu;
+  const back = st.cur.id;
+  /* ★手計算★ 明細 5,000 ＋ 消費税 500 ＝ 5,500 */
+  db.pay_invoices.push(Object.assign(sakuDr('iv_PAYF_betsu', 'P-301', 'F の品'), { status: 'issued', totals: { grandTotal: 5500 } }));
+  const card = () => { const b = $('list-body').querySelector('[data-pay="iv_PAYF_betsu"]'); return b ? b.closest('.iv-card').textContent : ''; };
+  try {
+    await app._loadList(); await sleep(10);
+    await ichiranOsu('pay', 'iv_PAYF_betsu'); await sleep(20);
+    ok(/未入金/.test(card()), '前提：一覧の 札が 未入金で ない: ' + card());
+    ok($('pay-sum').textContent.includes('5,500'), '入金の 箱の 請求額が 手計算と 違う: ' + $('pay-sum').textContent);
+    setVal('pay-ymd', '2026-11-10'); setVal('pay-amt', '5500'); setVal('pay-method', '振込'); await sleep(10);
+    $('b-pay-add').click(); await sleep(80);
+    eq(db.pay_receipts.filter((r) => r.invoice_id === 'iv_PAYF_betsu' && !r.deleted_at).reduce((x, r) => x + r.amount, 0), 5500, '倉庫の 入金が 5,500 で ない');
+    ok(/残り0円/.test($('pay-sum').textContent.replace(/\s+/g, '')), '★全額 入れたのに 残りが 0 で ない★: ' + $('pay-sum').textContent);
+    $('b-pay-back').click(); await sleep(20);
+    ok(/入金済/.test(card()) && !/未入金/.test(card()), '★［閉じる］の 後も 一覧の 札が 入金済に ならない（塗り直していない）★: ' + card());
+    ok(st.cur && st.cur.id === back, '★閉じたら 前の 1通に 戻らない★');
+  } finally {
+    for (let i = db.pay_invoices.length - 1; i >= 0; i--) if (db.pay_invoices[i].id === 'iv_PAYF_betsu') db.pay_invoices.splice(i, 1);
+    for (let i = db.pay_receipts.length - 1; i >= 0; i--) if (db.pay_receipts[i].invoice_id === 'iv_PAYF_betsu') db.pay_receipts.splice(i, 1);
+  }
+  app._go('scr-list'); await sleep(40); await app._loadList(); hiraku(back); await sleep(20);
 });
 
 await TA('2-1l. ★新しい 請求書の 最初の 保存の 返事の 前に「確認」→ 閉じて 打つ＝1通の まま 打った 値が 入る（S3）', async () => {
@@ -1192,7 +1231,7 @@ await TA('2-1f. ★打って すぐ「複製」＝前の 1通の 直しは 前�
   const n0 = db.pay_invoices.length;
   const amt = $('lines-body').querySelector('[data-f="amount"]');
   amt.value = '7777'; amt.dispatchEvent(new win.Event('input'));
-  $('b-copy').click(); await sleep(60);
+  await ichiranOsu('dup', aId); await sleep(60);   /* ★12-21 複製は 一覧から（出る 時に しまう）★ */
   eq(String(row(aId).lines[0].amount), '7777', '★複製の 前の 直しが 前の 1通に 入らない（黙って 捨てた）★');
   ok(st.cur !== null && st.cur.id !== aId, '前提：複製に なっていない');
   /* 後の 試験の 為に 片付ける（作られた 写しは 消す） */
@@ -1452,7 +1491,7 @@ await TA('4. ★同じ番号を二度使わない（倉庫が弾き、1つ進め
 const secondId = db.pay_invoices[1].id;
 
 await TA('4. ★取り消しても番号は空かない（同じ番号は二度と使えない）', async () => {
-  $('b-void').click();
+  await ichiranOsu('kesu', secondId);
   await sleep(40);
   eq(db.pay_invoices[1].status, 'void');
   ok(db.pay_invoices[1].voided_at, '取り消し時刻が入っていない');
@@ -2561,6 +2600,9 @@ await TA('11-a. ★9月の1通を発行すると、入金の箱がその場に�
   eq(sep.status, 'issued', '発行できていない: ' + $('edit-err').textContent);
   // ★手計算★ 100,000 ＋ 消費税10,000 ＝ 110,000
   eq(sep.totals.grandTotal, 110000, '合計が手計算と違う');
+  ok(!$('scr-edit').querySelector('#pay-card'), '★入力の 画面に 入金の 箱が 残っている（12-21 SLIM-BC）★');
+  await ichiranOsu('pay', sep.id); await sleep(40);   /* ★入金は 一覧の［入金］から★ */
+  ok(win.SeikyuApp._payOpenedForTest(), '★一覧の［入金］で かぶせが 開かない★');
   eq(win.getComputedStyle($('pay-card')).display !== 'none', true, '★発行したのに入金の箱が出ない★');
   ok(/請求額/.test($('pay-sum').textContent), '請求額が出ていない');
   ok($('pay-sum').textContent.includes(yenS(110000)), '請求額が手計算と違う: ' + $('pay-sum').textContent);
@@ -2618,7 +2660,7 @@ await TA('11-d. ★一覧にも「一部入金・残り 40,000 円」と出る',
   ok(/一部入金/.test(card.textContent), '状態が出ていない: ' + card.textContent);
   ok(card.textContent.includes(yenS(40000)), '★残りの金額が出ていない（状態の言葉だけでは督促を判断できない）★: ' + card.textContent);
   doc.querySelector('#fil-seg [data-fil="all"]').click(); await sleep(10);
-  row.click(); await sleep(30);
+  await ichiranOsu('pay', sep.id); await sleep(30);
 });
 
 await TA('11-e. ★「残り全部」を押すと残りが入る（金額を打たない近道）', async () => {
@@ -2680,9 +2722,7 @@ await TA('11-h. ★入金が読めない時は「未確認」。0円と書き分
   sb._failNext('pay_receipts', 'select');
   $('b-reload').click(); await sleep(80);
   eq(win.SeikyuApp._state.receipts, null, '読めなかったのに 0件として持っている');
-  doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(10);
-  [...$('list-body').querySelectorAll('[data-open]')].find((b) => b.getAttribute('data-open') === sep.id).click();
-  await sleep(30);
+  await ichiranOsu('pay', sep.id); await sleep(30);
   ok(/未確認/.test($('pay-sum').textContent), '★読めないのに0円と言い切っている★: ' + $('pay-sum').textContent);
   ok(!$('pay-sum').textContent.includes(yenS(70000)), '読めていないのに合計を出している');
   ok(/読めませんでした/.test($('pay-list').textContent), '読めなかったと言っていない: ' + $('pay-list').textContent);
@@ -2722,9 +2762,7 @@ await TA('11-j. ★★あとから入金を記録しても、もう出した紙�
   const oct = st.cur;
   const before = JSON.stringify(oct.snapshot.carry);
   // 9月の1通に、10月の紙を出したあとで さらに入金する
-  doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(10);
-  [...$('list-body').querySelectorAll('[data-open]')].find((b) => b.getAttribute('data-open') === sep.id).click();
-  await sleep(30);
+  await ichiranOsu('pay', sep.id); await sleep(30);
   setVal('pay-ymd', '2026-11-05'); setVal('pay-amt', '10000'); setVal('pay-memo', 'あとから');
   await sleep(10);
   $('b-pay-add').click(); await sleep(60);
@@ -3015,6 +3053,8 @@ await TA('12-e. ★★入金の1行から領収書が出る（枝番つき・受
     + JSON.stringify(st.cur.lines.map((l) => [l.name, l.qty, l.price, l.amount, l.rate])));
   invForReceipt = st.cur.id;
   const invNo = st.cur.no;
+  await ichiranOsu('pay', invForReceipt); await sleep(40);   /* ★入金は 一覧の［入金］から（12-21）★ */
+  ok(win.SeikyuApp._payOpenedForTest(), '★［入金］で かぶせが 開かない★');
 
   // 2回に分けて入金
   const pay = async (ymd, amt, method) => {
@@ -3266,6 +3306,7 @@ await TA('13-d. ★★控除の箱＝税込から引く／消費税は動かな�
 
 await TA('13-e. ★★控除が在る紙でも、全額もらえば「残り」が0になる★★', async () => {
   // ★ここが噛み合わないと、引いた後の額を払ってもらっても いつまでも未入金に見える★
+  await ichiranOsu('pay', renoInv); await sleep(40);   /* ★入金は 一覧の［入金］から（12-21）★ */
   setVal('pay-ymd', '2026-08-31'); setVal('pay-amt', '281260'); setVal('pay-method', '振込');
   await sleep(40); $('b-pay-add').click(); await sleep(180);
   const sum = $('pay-sum').textContent.replace(/\s+/g, '');

@@ -15,7 +15,7 @@
  *   (4) 組から 選ぶ（option から 選んで change）→ 前回の 中身が 入る
  *   (5) 消した 相手（出した 請求書は 在る）が 組に 出ない
  *   (6) 見積の 1通を 開いた まま 一覧を 請求書に 替える → 組が 無い
- *   (7) 発行済みの 1通（一覧の「修正」で 開いた）で 入金の 金額・メモを 打つ → 一覧へ →「読み直す」→ 入力へ 戻る → 残っている
+ *   (7) 発行済みの 1通（一覧の「修正」で 開いた）で 件名・メモを 打つ → 入力の まま 読み直しが 終わる → 残っている（12-21 SLIM で 入金の 欄から 移した）
  *   (8) 読み直しの 返事が 遅い 間に「確認」で 別の 社の 1通を 見る → 返事 → 閉じる → 欄の 相手は 打ちかけの 1通の 相手
  *   (9) 1回目の 読みが 落ちる → 「読み直す」の 後に 組が 出る（fillEdit を 通らない 道）
  *   (10) 選びを 開いている（focus）間の 読み直しでは 描かず、blur で 描く
@@ -226,18 +226,18 @@ async function main() {
     eq(t.doc.querySelectorAll('#e-partner optgroup').length, 0, '組（optgroup）の 数');
   });
 
-  await T('(7) 発行済みの 1通で 入金を 打ちかけ → 一覧で「読み直す」→ 戻っても 打ちかけが 残る', async () => {
+  /* (7) 12-21 SLIM で 入金の 箱が 入力から 一覧の かぶせへ 移った（定め B1・止め9＝試験は 消さず 移す）。
+     守る 物は 同じ＝読み直しが 入力の 欄を fillEdit で 描き直して 打ちかけを 消さない。打つ 欄を 入金から 入力の 件名・メモへ 移した */
+  await T('(7) 発行済みの 1通で 件名・メモを 打ちかけ → 入力の まま 読み直しが 終わっても 打ちかけが 残る', async () => {
     const t = await tateru();
     t.A._go('scr-list'); t.A._renderListForTest(); await nemuru(30);
     await t.osu('[data-open="c9"]');
     eq(t.S.cur && t.S.cur.id, 'c9', '開いた 1通');
-    t.utsu(t.$('pay-amt'), '7000');
-    t.utsu(t.$('pay-memo'), '手数料 差引');
-    t.A._go('scr-list'); await nemuru(30);
-    await t.osu('#b-reload'); await nemuru(80);
-    t.A._go('scr-edit'); await nemuru(30);
-    eq(t.$('pay-amt').value, '7000', '入金の 金額');
-    eq(t.$('pay-memo').value, '手数料 差引', '入金の メモ');
+    t.utsu(t.$('e-subject'), '12月分 工事');
+    t.utsu(t.$('e-memo'), '手数料 差引');
+    await t.A._loadList(); await nemuru(80);
+    eq(t.$('e-subject').value, '12月分 工事', '件名');
+    eq(t.$('e-memo').value, '手数料 差引', 'メモ');
   });
 
   await T('(8) 読み直しが 遅い 間に「確認」で 別の 社の 1通を 見て 閉じても、欄の 相手は 打ちかけの 1通の まま', async () => {
@@ -305,7 +305,9 @@ const KOWASHI = [
   { na: '今の 1通の 種類を 見ない', ate: '(6)', from: "if ((v.doc_type || S.docType || 'invoice') !== 'invoice') return null;", to: '' },
   { na: '読み直しの 後に 描かない', ate: '(9)', from: "aiteYomiNoAto();   /* ★まだの 相手の 組を 今の 一覧で 描く★", to: "void 0;   /* ★まだの 相手の 組を 今の 一覧で 描く★" },
   { na: '読み直しの 門（S.gamen・lookMae）を 外す', ate: '(8)', from: 'if (!(S.cur && S.cur === S.gamen && !S.lookMae)) return;', to: 'if (!S.cur) return;' },
-  { na: '読み直しから fillEdit で 描く（v7 の 形）', ate: '(7)', from: "if (global.document.activeElement === el) { aiteBlurMachi = true; return; }\n      aiteSelectWoKaku();", to: "if (global.document.activeElement === el) { aiteBlurMachi = true; return; }\n      fillEdit();" },
+  /* 12-21 SLIM で外した壊し「読み直しから fillEdit で 描く（v7 の 形）」＝v7 の害は fillEdit が 入金の 打ちかけを 消す 事だった。
+     入金の 箱は 入力に 無く（定め B1）fillEdit は resetPayForm／renderPay を 呼ばない（B6）。入力の 欄の 打ちかけは input で S.cur に 入る＝
+     fillEdit で 描き直しても 消えない（移した (7) で 測った＝この 壊しで 赤 0）。害の 無い 壊しを 狙いに 残すと 自己確認が 永久に 赤 */
   { na: 'focus 中でも 描く', ate: '(10)', from: 'if (global.document.activeElement === el) { aiteBlurMachi = true; return; }', to: '' },
   { na: 'blur で 描かない', ate: '(10)', from: "aiteBlurMachi = false;\n      aiteYomiNoAto();\n    };", to: "aiteBlurMachi = false;\n    };" },
   { na: '読みが 落ちた 時に 描き直さない（catch の 呼びを 抜く）', ate: '(2b)', from: 'aiteYomiNoAto();   /* ★読めない 時は 古い 組を 消す★', to: 'void 0;   /* ★読めない 時は 古い 組を 消す★' },

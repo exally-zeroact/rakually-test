@@ -310,6 +310,8 @@ if (BU === 3) {
     if (await tab('scr-list')) {
       await hakaru(pg, '請求書 一覧');
       if (await nagaiNamae(pg, '.iv-name')) await hakaru(pg, '請求書 一覧 長い 名前');
+      /* ★入金の かぶせ★（12-21 SLIM-BC＝入金は 入力から 一覧の カードの［入金］へ 移した） */
+      if (await oshite(pg, '#list-body [data-pay]', '請求書 一覧の［入金］')) { await hakaru(pg, '請求書 入金（かぶせ）'); await oshite(pg, '#b-pay-back', '請求書 入金を 閉じる'); }
     }
     if (await tab('scr-edit')) {
       await pg.evaluate(() => { const i = document.querySelector('#lines-body td.l-c-name input'); if (i) i.value = '室外機オーバーホール'; });
