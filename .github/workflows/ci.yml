@@ -533,6 +533,11 @@ jobs:
         run: node seikyu/tests/koujo-paper.test.mjs
       - name: ★控除の紙 (様式を戻す/控除を空にする/呼び名を変える で赤になるかの自己確認)
         run: node seikyu/tests/koujo-paper.test.mjs --self-test
+      # ★型3つ＋［No.］［備考］［控除］の 24通り★（TPL-KIRIKAE・2026-12-21 司さん）
+      - name: ★紙の様式の組 (24通りの列・6つの様式に戻る・18通りは見本だけ)
+        run: node seikyu/tests/tpl-kumi.test.mjs
+      - name: ★紙の様式の組 (自己確認＝壊すと赤)
+        run: node seikyu/tests/tpl-kumi.test.mjs --self-test
       # ★一覧を 一覧のままに する★（司さん 2026-09-09
       #   「確認押したら 違うページにいって／請求書先が 多くなったら ごちゃごちゃするやろ
       #     代行請求書アプリのように 請求ごとや 何年何月分とか 全体とか 選べれるように」）

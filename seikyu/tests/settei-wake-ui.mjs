@@ -28,10 +28,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TAP_JS, takasaNG } from '../../tests/_takasa.mjs';
 import { createRequire } from 'node:module';
+import { kumiNi, kumiZenbu } from './fixtures/tpl-kumi-osu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
 const require_ = createRequire(pathToFileURL(path.join(ROOT, 'package.json')));
+const TPLK = require_(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
 let JSDOM;
 try { ({ JSDOM } = require_('jsdom')); }
 catch { console.log('★jsdom が要ります（npm install）。飛ばせません（SKIPを緑と呼ばない）。'); process.exit(1); }
@@ -384,8 +386,8 @@ async function run(label, o) {
     const r = await boot(o); await openSet(r);
     const yomu = async () => (await r.sb.from('pay_org').select('data').eq('account_id', 'u1').maybeSingle()).data.data;
     r.doc.querySelector('#set-seg [data-setseg="tpl"]').click(); await sleep(30);
-    const kb = r.doc.querySelector('#s-tpl [data-tpl="koujo"]'); ok(kb, '★控除ありの 様式の 札が 無い（空振り）★');
-    kb.click(); await sleep(50);
+    ok(kumiNi(r.doc, TPLK, 'koujo'), '★控除ありの 様式の 組を 押せない（空振り）★');
+    await sleep(50);
     r.doc.querySelector('#set-seg [data-setseg="jisha"]').click(); await sleep(30);
     r.doc.getElementById('b-bank-save').click(); await sleep(300);
     r.doc.querySelector('#set-seg [data-setseg="tpl"]').click(); await sleep(30);

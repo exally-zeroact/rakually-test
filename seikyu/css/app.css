@@ -638,6 +638,16 @@
   display: none; align-items: center; justify-content: center;
 }
 .tpl-pick.on .tpl-badge { display: flex; }
+/* ★型3つ＋［No.］［備考］［控除］★（TPL-KIRIKAE・2026-12-21）＝見本は 1枚を 大きく */
+.tpl-kumi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tk-k, .tk-sw-k { font-size: 12px; font-weight: 700; color: #555555; }
+.tk-kata { margin-bottom: 6px; }
+.tk-kata .seg-b { white-space: normal; text-align: left; }
+.tk-sw { display: flex; align-items: center; gap: 10px; }
+.tk-sw-k { flex: 0 0 3.5em; }
+.tk-seg { margin-bottom: 4px; flex-wrap: nowrap; }
+.tk-shot { margin-top: 6px; max-width: 360px; }
+.tk-mada { margin: 4px 0 0; }
 .tpl-pick.on { box-shadow: 0 0 0 1.5px #2E7D54 inset; }
 
 /* ── ★集計★（月ごと・取引先ごとに いくら請求／入金／残り）────────────

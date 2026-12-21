@@ -365,9 +365,83 @@
     });
   }
 
+  /* ★★型3つ＋［No.］［備考］［控除］の あり／なし（TPL-KIRIKAE・2026-12-21 司さん）★★
+     「備考ありなし控除ありなしの全パターンを出せ」「No. こそオンオフで切り替え」
+     ＝6枚の 札の 名前に 型・備考・控除・No. の 4つの 軸が 混ざって 対が 見えなかった。
+     ★今は 画面だけ（テスト版で 絵を 見せる段）★＝6つに 当たる 組だけ 今まで通り 選べる。
+     ★当たらない 組は 見本だけ★（保存の 形は 司さんの OK の 後に 設計で 決める＝客のデータ）。
+     ★前からの id と 中身は 1文字も 変えない★＝出した紙の 顔は 動かない。 */
+  var KATA = [
+    { k: 'hin', label: '品名・数量・単価', items: ['品名・内容', '数量', '単位', '単価', '金額', '消費税'] },
+    { k: 'kou', label: '項目・数量・単位・金額', items: ['項目', '数量', '単位', '金額', '消費税'] },
+    { k: 'kin', label: '項目・金額だけ', items: ['項目', '金額'] },
+  ];
+  /* ★列の 割り振り★＝6つに 当たる 組は その様式の 幅、他は 同じ 考え（真ん中を 詰め 名前と 備考を 多め・横 600） */
+  var KUMI_W = {
+    hin: {
+      '': { '品名・内容': 248, '数量': 56, '単位': 44, '単価': 80, '金額': 100, '消費税': 72 },
+      'no': TEMPLATES.std1.cols.widths,
+      'memo': { '品名・内容': 180, '数量': 34, '単位': 28, '単価': 56, '金額': 62, '消費税': 66, '備考': 174 },
+      'no,memo': TEMPLATES.std1memo.cols.widths,
+    },
+    kou: {
+      '': TEMPLATES.genbanashi.cols.widths,
+      'no': { '#': 22, '項目': 382, '数量': 34, '単位': 28, '金額': 68, '消費税': 66 },
+      'memo': TEMPLATES.genba.cols.widths,
+      'no,memo': { '#': 22, '項目': 154, '数量': 34, '単位': 28, '金額': 68, '消費税': 66, '備考': 228 },
+    },
+    kin: {
+      '': TEMPLATES.koujo.cols.widths,
+      'no': { '#': 28, '項目': 312, '金額': 140 },
+      'memo': { '項目': 240, '金額': 140, '備考': 220 },
+      'no,memo': { '#': 22, '項目': 218, '金額': 140, '備考': 220 },
+    },
+  };
+  /* ★6つに 当たる 組★（id → 組）。elegant は 選べないが 出した紙が 在れば std1 と 同じ組に 見せる */
+  var KUMI_OF = {
+    std1: { kata: 'hin', no: true, memo: false, koujo: false },
+    elegant: { kata: 'hin', no: true, memo: false, koujo: false },
+    std1memo: { kata: 'hin', no: true, memo: true, koujo: false },
+    koujo: { kata: 'kin', no: false, memo: false, koujo: true },
+    koujomemo: { kata: 'kou', no: false, memo: true, koujo: true },
+    genbanashi: { kata: 'kou', no: false, memo: false, koujo: false },
+    genba: { kata: 'kou', no: false, memo: true, koujo: false },
+  };
+  function kumiKey(c) {
+    return [c.kata, c.no ? 1 : 0, c.memo ? 1 : 0, c.koujo ? 1 : 0].join('|');
+  }
+  /** id → 組（知らない id は 既定の 組） */
+  function kumiOf(id) {
+    var c = KUMI_OF[String(id || '')] || KUMI_OF[DEFAULT_ID];
+    return { kata: c.kata, no: c.no, memo: c.memo, koujo: c.koujo };
+  }
+  /** 組 → 選べる id（★当たる 様式が 無ければ null＝今は 見本だけ★）。elegant は 返さない */
+  function kumiId(c) {
+    var key = kumiKey(c);
+    var ids = ['std1', 'std1memo', 'koujo', 'koujomemo', 'genbanashi', 'genba'];
+    for (var i = 0; i < ids.length; i++) if (kumiKey(KUMI_OF[ids[i]]) === key) return ids[i];
+    return null;
+  }
+  /** 組 → 紙の 様式（当たる id が 在れば ★その 様式 そのもの★＝見本が 本物と ずれない） */
+  function kumiTemplate(c) {
+    var id = kumiId(c);
+    if (id) return get(id);
+    var kata = KATA.filter(function (x) { return x.k === c.kata; })[0] || KATA[0];
+    var items = (c.no ? ['#'] : []).concat(kata.items, c.memo ? ['備考'] : []);
+    var wk = [c.no ? 'no' : '', c.memo ? 'memo' : ''].filter(Boolean).join(',');
+    /* ★見た目は 近い 様式から★＝控除あり は 控除の紙（koujo）、無ければ 品名は std1・他は genba */
+    var moto = c.koujo ? 'koujo' : (c.kata === 'hin' ? 'std1' : 'genba');
+    var t = clone(TEMPLATES[moto]);
+    t.id = ''; t.label = ''; t.note = '';
+    t.cols = { items: items, widths: clone(KUMI_W[c.kata][wk]), aligns: {} };
+    return t;
+  }
+  function kataList() { return KATA.map(function (x) { return { k: x.k, label: x.label }; }); }
+
   return {
     TEMPLATES: TEMPLATES, DEFAULT_ID: DEFAULT_ID,
     get: get, getOrDefault: getOrDefault, list: list,
     colsOf: colsOf, totalsOf: totalsOf, usesDeduction: usesDeduction,
+    kataList: kataList, kumiOf: kumiOf, kumiId: kumiId, kumiTemplate: kumiTemplate,
   };
 });

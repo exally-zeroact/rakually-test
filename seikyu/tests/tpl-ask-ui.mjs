@@ -15,10 +15,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { kumiNi, kumiZenbu } from './fixtures/tpl-kumi-osu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
 const require_ = createRequire(pathToFileURL(path.join(ROOT, 'package.json')));
+const TPLK = require_(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
 let JSDOM;
 try { ({ JSDOM } = require_('jsdom')); }
 catch { console.log('★jsdom が要ります（npm install）。飛ばせません（SKIPを緑と呼ばない）。'); process.exit(1); }
@@ -216,19 +218,18 @@ const TPL_N = (function () {
   return T2.list().length;
 })();
 
-  await T('② ★設定に 見本が ' + TPL_N + '枚／どれも 別の絵★（同じ絵なら 見本が嘘）', async () => {
+  /* ★2026-12-21 TPL-KIRIKAE★ 6枚の 札 → 型3つ＋［No.］［備考］［控除］＝24通りを 押して 全部 別の絵か */
+  await T('② ★設定の 型×切り替え 24通りの 見本が どれも 別の絵★（同じ絵なら 見本が嘘）', async () => {
     const { doc } = await bootSet(appSrc);
-    const shots = [...doc.querySelectorAll('#s-tpl .tpl-shot iframe')].map((f) => f.getAttribute('srcdoc') || '');
-    eq(shots.length, TPL_N, '見本の数');
+    const shots = kumiZenbu(doc);
+    eq(shots.length, 24, '見本の数');
     shots.forEach((x, i) => ok(x.length > 500, '★' + (i + 1) + '枚目の見本が空＝描けていない★'));
     ok(new Set(shots).size === shots.length, '★同じ絵が混ざっている＝様式が効いていない（見本が嘘）★');
   });
 
   await T('③ ★設定で 選ぶと 入力の 1行も 紙も 変わる★（同じ状態を 2か所で 別々に 判定しない）', async () => {
     const { win, doc } = await bootSet(appSrc);
-    const koujo = doc.querySelector('#s-tpl [data-tpl="koujo"]');
-    ok(koujo, '設定に koujo の札が 無い');
-    koujo.click();
+    ok(kumiNi(doc, TPLK, 'koujo'), '設定で koujo の組を 押せない');
     await sleep(300);
     /* 入力へ 戻る＝タブと 同じ道 */
     doc.querySelector('.bn[data-scr="scr-edit"]').click();
@@ -242,7 +243,7 @@ const TPL_N = (function () {
     /* 控除を 出さない紙に 戻したら 箱も 消える */
     doc.querySelector('.bn[data-scr="scr-set"]').click();
     await sleep(300);
-    doc.querySelector('#s-tpl [data-tpl="std1"]').click();
+    ok(kumiNi(doc, TPLK, 'std1'), '設定で std1 の組を 押せない');
     await sleep(300);
     doc.querySelector('.bn[data-scr="scr-edit"]').click();
     await sleep(400);
@@ -257,8 +258,8 @@ const TPL_N = (function () {
     await sleep(300);
     ok(doc.getElementById('scr-set').classList.contains('active'), '★設定へ 行っていない★');
     /* ★行っただけで 札が 0枚では 意味が 無い★＝タブと 同じ道を 通っているか */
-    eq(doc.querySelectorAll('#s-tpl [data-tpl]').length, TPL_N,
-      '★設定へ 着いたのに 様式の札が 描かれていない★');
+    eq(doc.querySelectorAll('#s-tpl [data-tk-kata]').length, 3,
+      '★設定へ 着いたのに 型の釦が 描かれていない★');
     ok(doc.getElementById('s-tpl-card'), '飛び先の 札に 目印(id)が 無い');
     eq(win.SeikyuApp._state.cur.partner_id, before, '★行ったら 相手が消えた（続きからになっていない）★');
   });
@@ -269,7 +270,7 @@ const TPL_N = (function () {
     const { doc } = await bootSet(appSrc);
     const j = await measureShape(doc);
     eq(j.vw, 390, '390pxで測れていない');
-    eq(j.shots.length, TPL_N, '見本の数');
+    eq(j.shots.length, 1, '見本の数（型×切り替えの 1枚）');
     j.shots.forEach((s2, i) => {
       const katachi = s2.w / s2.h;
       ok(Math.abs(katachi - 210 / 297) < 0.03,
@@ -292,11 +293,9 @@ const TPL_N = (function () {
        画面の どこで 押したかで 位置は 変わる。
        ★見たい事は 同じ★＝「押した その場に 見本が 並んでいて、1枚目と 2枚目が 同じ高さ」。
        ＝★横に 2枚 並んでいるか★（1行に 2枚。縦に 1列だと 6画面ぶん スクロールする）。 */
-    ok(Math.abs(j.shots[1].top - j.shots[0].top) < 8,
-      '★1枚目と 2枚目が 同じ 高さに 並んでいない（縦1列に なっている）★ '
-      + j.shots[0].top + ' / ' + j.shots[1].top);
-    ok(j.shots.length >= 4 && Math.abs(j.shots[3].top - j.shots[2].top) < 8,
-      '★3枚目と 4枚目が 同じ 高さに 並んでいない★');
+    /* ★2026-12-21 TPL-KIRIKAE★ 見本は 1枚を 大きく＝横に 並ぶかは 見ない。
+       ★390幅の 画面から はみ出さない★ことを 見る */
+    ok(j.shots[0].w > 0 && j.shots[0].w <= j.vw, '★見本の枠が 画面の 幅から はみ出す★ ' + j.shots[0].w + ' / ' + j.vw);
     console.log('      枠 ' + j.shots.map((x) => x.w + '×' + x.h).join(' / ')
       + '　紙 ' + j.shots.map((x) => x.pw + '×' + x.ph).join(' / '));
   });

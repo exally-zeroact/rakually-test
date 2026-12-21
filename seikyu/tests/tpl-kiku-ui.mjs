@@ -25,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import { kumiNi, kumiZenbu } from './fixtures/tpl-kumi-osu.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
@@ -114,9 +115,7 @@ async function pickOrg(r, id) {
   await tab(r, 'scr-set');
   const box = r.doc.getElementById('s-tpl-box');
   if (box && box.style.display === 'none') { r.doc.getElementById('b-tpl-open').click(); await sleep(150); }
-  const b = r.doc.querySelector('#s-tpl [data-tpl="' + id + '"]');
-  ok(b, '★設定に ' + id + ' の札が 無い＝選べない★');
-  b.click();
+  ok(kumiNi(r.doc, TPL, id), '★設定で ' + id + ' の組を 押せない＝選べない★');
   await sleep(150);
   r.doc.getElementById('b-set-save').click();
   await sleep(250);

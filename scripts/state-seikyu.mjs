@@ -127,8 +127,25 @@ const NM = require_(path.join(ROOT, 'seikyu/lib/seikyu-name.js'));
   const setTab = doc.querySelector('.bn[data-scr="scr-set"]');
   if (setTab) { setTab.click(); await new Promise((r) => setTimeout(r, 700)); }
   /* ★見本も一緒に見せるか★（司さん 2026-08-24）＝見本の絵が何枚 描けているか（空は数えない） */
-  const shots = [...doc.querySelectorAll('#s-tpl .tpl-shot iframe')]
-    .map((f) => f.getAttribute('srcdoc') || '').filter((x) => x.length > 500);
+  /* ★2026-12-21 TPL-KIRIKAE★ 6枚の 札 → 型3つ＋［No.］［備考］［控除］（3×8＝24通り）。
+     ★24通りを 全部 押して 見本を 集める★＝どの組も 別の絵か（1枚だけ 数えると 切り替えが 効かなくても 緑） */
+  let shots;
+  if (doc.querySelector('#s-tpl [data-tk-kata]')) {
+    shots = [];
+    const osu = (sel) => { const b = doc.querySelector('#s-tpl ' + sel); if (b) b.click(); return !!b; };
+    for (const k of ['hin', 'kou', 'kin']) for (const no of ['1', '0']) for (const memo of ['1', '0']) for (const koujo of ['1', '0']) {
+      osu('[data-tk-kata="' + k + '"]');
+      osu('[data-tk-sw="no"][data-v="' + no + '"]');
+      osu('[data-tk-sw="memo"][data-v="' + memo + '"]');
+      osu('[data-tk-sw="koujo"][data-v="' + koujo + '"]');
+      const f = doc.querySelector('#s-tpl .tk-shot iframe');
+      const h = (f && f.getAttribute('srcdoc')) || '';
+      if (h.length > 500) shots.push(h);
+    }
+  } else {
+    shots = [...doc.querySelectorAll('#s-tpl .tpl-shot iframe')]
+      .map((f) => f.getAttribute('srcdoc') || '').filter((x) => x.length > 500);
+  }
   N.見本の絵 = shots.length;
   /* ★2枚 決め打ちをやめる★＝様式が3つになったら 3枚とも別の絵か を見る（2026-08-27）
      ★「2枚の時だけ見る」形は 3枚目を足した瞬間 黙って0になった★＝決め打ちの穴。 */

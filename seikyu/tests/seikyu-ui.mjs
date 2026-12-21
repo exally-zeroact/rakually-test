@@ -22,10 +22,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { kumiNi, kumiZenbu } from './fixtures/tpl-kumi-osu.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
 const require_ = createRequire(path.join(ROOT, 'package.json'));
+const TPLK = require_(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
 let JSDOM;
 try { ({ JSDOM } = await import('jsdom')); }
 catch { console.log('★jsdomが入っていません。この検証は飛ばせません（SKIPを緑と呼ばない）。npm install してください。'); process.exit(1); }
@@ -297,7 +299,7 @@ T('1-b. ★iPhone で持っていない入力（月・週）を使っていな�
 
 /* ═══ 2. 1通 作って発行する ═══ */
 // 1. の総当たりで様式が切り替わっているので、ここで std1 に戻してから測る
-doc.querySelector('#s-tpl [data-tpl="std1"]').click();
+if (!kumiNi(doc, TPLK, 'std1')) throw new Error('★設定で std1 の組を 押せない★');
 await sleep(10);
 $('b-new').click();
 await sleep(10);

@@ -4981,12 +4981,70 @@
     });
   }
 
+  /* ═══ 型3つ＋［No.］［備考］［控除］（TPL-KIRIKAE・2026-12-21 司さん）═══
+     ★見本は 決まった 数字で 描く★（下書きに 依らない＝アカウントで 違って 見えない）。
+     ★6つに 当たる 組は 押すと 今まで通り その様式を 選ぶ★／当たらない 組は 見本だけ
+     （保存の 形は 司さんの OK の 後に 設計で 決める＝客のデータ）。 */
+  var tkKumi = null, tkMoto = null;     /* 今 見せている 組／その組を 起こした 様式 id */
+  function kumiMihonHtml(t) {
+    var ln = [
+      { name: '（見本）作業費', qty: '1', unit: '式', price: '30000', rate: 10, memo: '（見本）現場A' },
+      { name: '（見本）材料費', qty: '5', unit: '個', price: '1200', rate: 10, memo: '（見本）現場B' },
+      { name: '（見本）交通費', qty: '1', unit: '式', price: '2000', rate: 10, memo: '（見本）現場A' },
+    ];
+    var tx = TAX.compute({ lines: ln, taxMode: 'exclusive', rounding: 'floor' });
+    var ded = !!(t.theme && t.theme.dedHead);
+    return fitInFrame(PAPER.build(Object.assign({}, ded ? { deductLines: DED_MIHON, deduct: DED_MIHON_KEI } : {}, {
+      inv: { no: '（見本）', issue_ymd: '2026-12-01', kind: 'invoice', lines: ln,
+        totals: { grandTotal: tx.grandTotal }, data: ded ? { deductions: DED_MIHON } : {}, template_id: t.id || '' },
+      tax: tx, partner: { name: '（取引先）', honor: '御中' },
+      org: Object.assign({}, S.org || {}, { bank: settings().bank || '（見本）銀行 ◯◯支店 普通 1234567' }),
+      template: t, templateId: t.id || '', theme: t.theme,
+      cols: COLS.normalizeSpec(t.cols),
+    })).html);
+  }
+  function renderTplKumi(host, current, onPick) {
+    if (!tkKumi || tkMoto !== current) { tkKumi = TPL.kumiOf(current); tkMoto = current; }
+    var c = tkKumi;
+    var segB = function (on, attr, txt) {
+      return '<button class="seg-b' + (on ? ' on' : '') + '" type="button" ' + attr
+        + ' aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(txt) + '</button>';
+    };
+    var sw = function (key, nm) {
+      return '<div class="tk-sw"><span class="tk-sw-k">' + esc(nm) + '</span>'
+        + '<div class="seg tk-seg">' + segB(c[key], 'data-tk-sw="' + key + '" data-v="1"', 'あり')
+        + segB(!c[key], 'data-tk-sw="' + key + '" data-v="0"', 'なし') + '</div></div>';
+    };
+    var id = TPL.kumiId(c);
+    host.innerHTML = '<div class="tk-k">型</div>'
+      + '<div class="seg tk-kata">' + TPL.kataList().map(function (k) {
+        return segB(k.k === c.kata, 'data-tk-kata="' + k.k + '"', k.label);
+      }).join('') + '</div>'
+      + sw('no', 'No.') + sw('memo', '備考') + sw('koujo', '控除')
+      + '<div class="tpl-shot tk-shot"><iframe title="選んだ組の見本" tabindex="-1" style="width:100%;height:100%"></iframe></div>'
+      + (id ? '' : '<p class="hint tk-mada">この組は まだ 選べません（見本だけ）</p>');
+    host.querySelector('.tk-shot iframe').srcdoc = kumiMihonHtml(TPL.kumiTemplate(c));
+    var ato = function () {
+      var nid = TPL.kumiId(tkKumi);
+      if (nid && nid !== current) { tkMoto = nid; onPick(nid); return; }
+      /* ★今の 様式の 組を もう1度 押した＝前の 札と 同じく「今 これを 選んだ」を 覚える★（tpl-kiku-ui G4b） */
+      if (nid) onPick(nid);
+      renderTplKumi(host, current, onPick);
+    };
+    Array.prototype.forEach.call(host.querySelectorAll('[data-tk-kata]'), function (b) {
+      b.onclick = function () { tkKumi.kata = b.getAttribute('data-tk-kata'); ato(); };
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-tk-sw]'), function (b) {
+      b.onclick = function () { tkKumi[b.getAttribute('data-tk-sw')] = b.getAttribute('data-v') === '1'; ato(); };
+    });
+  }
+
   function renderTplSeg(hostId, noteId, current, onPick, disabled) {
     var host = $(hostId); if (!host) return;
-    /* ★設定の様式は 絵で選ぶ★（押せない時＝発行済みは 今まで通り 字の札のまま） */
+    /* ★設定の様式は 型＋切り替えで 選ぶ★（押せない時＝発行済みは 今まで通り 字の札のまま） */
     if (hostId === 's-tpl' && !disabled) {
-      host.className = 'tpl-list';
-      renderTplPicks(host, current, onPick);
+      host.className = 'tpl-kumi';
+      renderTplKumi(host, current, onPick);
       if (noteId) setText(noteId, '');            /* 説明は 札の中に 書いてある＝2回 言わない */
       /* ★今の紙を 1行で★（2026-09-10＝6枚の 絵は 畳んだ 中） */
       setText('s-tpl-now', TPL.getOrDefault(current).label);
