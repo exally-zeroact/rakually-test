@@ -2716,7 +2716,7 @@ await TA('11-h. ★入金が読めない時は「未確認」。0円と書き分
   ok(!$('pay-sum').textContent.includes(yenS(70000)), '読めていないのに合計を出している');
   ok(/読めませんでした/.test($('pay-list').textContent), '読めなかったと言っていない: ' + $('pay-list').textContent);
   eq($('pay-quick').querySelectorAll('[data-fill]').length, 0, '★残りが読めないのに「残り全部」を出している★');
-  // 読めなくても記録そのものは止めない（足すのは読み取りに依らない）
+  // 読めない時に押すと、足さずに読み直す（2026-12-22 件2・試験＝nyukin-2do.mjs ⑬⑭）
   eq($('b-pay-add').disabled, true, '金額が空なので押せないのが正しい');
   $('b-reload').click(); await sleep(80);
   ok(Array.isArray(win.SeikyuApp._state.receipts), '読み直せていない');

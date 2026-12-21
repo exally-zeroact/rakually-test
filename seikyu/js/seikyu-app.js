@@ -32,6 +32,8 @@
     /* ★この 画面で 記録できた 入金（id → 倉庫の 行）・消せた 入金（id → 消した 時刻）★＝古い 読みに 重ねる（nyukinWoIreru）。
        mochinushi＝ログインしている 人の id（替わったら 両方 空に する） */
     payOk: {}, payKeshi: {}, mochinushi: null,
+    /* ★送った 入金の 控え★（請求書id → 1件・payOkuru の 頭に 訳）／payYomi＝入金の 一覧を 読み直して いる 請求書id */
+    payMachi: {}, payYomi: {},
     // ★見積は一覧の裏でも持つ★（請求書を開いた時に「どの見積から作ったか」を名前で出すため）
     quotes: [],
     cur: null,            // 今 開いている1通（画面の下書き）
@@ -165,6 +167,9 @@
   function payOpened() { var ov = $('pay-ov'); return !!(ov && ov.classList.contains('open')); }
   function payClose() {
     var ov = $('pay-ov'); if (!ov || !ov.classList.contains('open')) return;
+    /* ★断られた 知らせは 1度 見せて 閉じたら 消す★（分からない 物は 決まるまで 残す） */
+    var kp = S.cur && S.cur.id && S.payMachi[S.cur.id];
+    if (kp && kp.jotai === 'kotowari' && kp.miseta) { delete S.payMachi[S.cur.id]; drawNyukinBako(); }
     ov.classList.remove('open');
     lookMaeModosu();
     /* ★入力の 合計を 戻った 1通で 描き直す★（止3＝領収書の 紙を 作る 時の recalc が 入れ替えた 1通の 合計を 入力の 箱に 書いた） */
@@ -1586,6 +1591,7 @@
       kamiYoyaku();      /* ★繰越は 一覧から 数える＝読めたら 紙も 描き直す★ */
       drawKind();
       renderList();
+      nyukinTsuita();
       payEgakinaosu();   /* ★入金の かぶせが 出ていれば 今の 帳簿で 描き直す★（一覧・請求/集計の 棚・読めた 印が 全部 新しく なった 後） */
       drawYomenai();
       if ($('b-issue')) drawIssueButton();
@@ -3133,6 +3139,7 @@
     if (!v || !v.id) return '先に発行してください';
     if (v.status === 'void') return '取り消した請求書には記録できません';
     if (v.status !== 'issued') return '発行してから記録できます';
+    if (S.payYomi[v.id]) return '入金の一覧を 読み直しています';
     var chk = DOC.validateReceipt({
       ymd: $('pay-ymd').value, amount: $('pay-amt').value,
       method: $('pay-method').value, memo: $('pay-memo').value,
@@ -3140,6 +3147,7 @@
     return chk.ok ? null : (chk.errors[0] || '記録できません');
   }
   function drawPayButton() {
+    drawPayMachi();
     var b = $('b-pay-add'); if (!b) return;
     var why = payBlockReason();
     b.disabled = !!why;
@@ -3298,31 +3306,146 @@
     drawPayButton();
   }
 
+  /* ═══ ★入金の 2度押し・押し直しで 2行に しない★（2026-12-22 件2）═══
+     芯：★入ったか 分からない 間は、同じ id・同じ 中身でしか 送れない★。「一覧に 無い」を「入って いない」の 証拠に しない
+         （前は 返事だけ 落ちた 時に「記録できませんでした」と 言い、もう一度 押すと 2行に なって 残りが 少なく 出た）。
+     控え S.payMachi[請求書id]＝{ id, inv, rc(送った 中身), aite, dare, jotai, kai, fumeiAtta, wake }・請求書ごとに 1つ
+       jotai … 'okuri' 送り中／'fumei' 入ったか 分からない／'kotowari' 断られた（入って いない）
+     ★描く 物は 毎回 控えだけを 見る★（欄の 値には 触らない・欄を 灰色に しない）。 */
+  var PAY_KIGEN = 15000;           // 返事を 待つ 長さ（これを 過ぎたら「分からない」）
+  function payGakuJi(rc) {
+    var a = DOC.receiptAmountOf(rc.amount);
+    return rc.ymd + '・' + yen(Math.abs(a)) + ' 円';
+  }
+  function payNani(rc) { return DOC.receiptAmountOf(rc.amount) < 0 ? '返金' : '入金'; }
+  function payWake(p) { return p.wake ? '（訳：' + p.wake + '）' : ''; }
+  function payKotowariJi(p) { return payGakuJi(p.rc) + ' は 記録できませんでした（' + p.wake + '）'; }
+  /** 入金の かぶせの 札と 欄（renderPay・drawPayButton から 毎回） */
+  function drawPayMachi() {
+    var fuda = $('pay-machi'); if (!fuda) return;
+    var p = S.cur && S.cur.id && S.payMachi[S.cur.id];
+    var tomari = !!(p && p.jotai !== 'kotowari');
+    show($('pay-form'), !tomari); show($('pay-why'), !tomari);
+    show(fuda, !!p); show($('pay-machi-b'), !!(p && p.jotai === 'fumei'));
+    var ji = '';
+    if (p && p.jotai === 'kotowari') { ji = payKotowariJi(p); if (payOpened()) p.miseta = true; }
+    else if (p) {
+      ji = [payGakuJi(p.rc) + (payNani(p.rc) === '返金' ? '（返金）' : ''), p.rc.method, p.rc.memo].filter(Boolean).join('　') + '\n'
+        + (p.jotai === 'okuri' ? '記録しています…'
+          : '記録できたか まだ分かりません。「もう一度 確かめる」を押してください（この画面からは 2重になりません）' + payWake(p));
+    }
+    setText('pay-machi-t', ji);
+  }
+  /** 一覧と 入力の 箱（かぶせを 閉じても 決まるまで 言い続ける）。drawOchita と 同じ 型 */
+  function drawNyukinBako() {
+    var ji = Object.keys(S.payMachi).map(function (k) {
+      var p = S.payMachi[k];
+      if (p.jotai === 'fumei') {
+        return '【' + p.dare + '】' + payGakuJi(p.rc) + ' の' + payNani(p.rc) + 'が 記録できたか 分かりません。'
+          + '一覧の この請求書の［入金］を開いて「もう一度 確かめる」を押してください' + payWake(p);
+      }
+      return p.jotai === 'kotowari' ? '【' + p.dare + '】' + payKotowariJi(p) : '';
+    }).filter(Boolean).join('\n');
+    ['list-nyukin', 'edit-nyukin'].forEach(function (id) {
+      var e = $(id); if (!e) return;
+      e.textContent = ji; e.style.whiteSpace = 'pre-line'; show(e, !!ji);
+    });
+  }
+  function payMachiEgaku() { payEgakinaosu(); drawNyukinBako(); }
+
   /** 入金を1件 足す。★足すだけ＝前の記録を書き換えない★ */
   function addReceipt() {
-    var v = S.cur;
+    var v = S.cur, mae = v && v.id && S.payMachi[v.id];
+    if (mae && mae.jotai !== 'kotowari') return Promise.resolve();   // ★送り中・分からない 間の 2度目は 捨てる★
     var why = payBlockReason();
     if (why) { box('pay-err', why); box('pay-ok', ''); return Promise.resolve(); }
-    var rc = {
-      invoice_id: v.id, invoice_no: v.no || '',
-      ymd: $('pay-ymd').value, amount: $('pay-amt').value,
-      method: $('pay-method').value, memo: $('pay-memo').value.trim(),
+    box('pay-err', ''); box('pay-ok', '');
+    if (mae) { delete S.payMachi[v.id]; payMachiEgaku(); }
+    if (S.receipts === null) return payYominaosu(v.id);
+    /* ★最初の await の 前に 控えを 置く★ */
+    var p = S.payMachi[v.id] = {
+      id: S.store.receipts.newId(), inv: v.id, aite: v.partner_id || '', dare: ochiDare(v),
+      rc: { invoice_id: v.id, invoice_no: v.no || '', ymd: $('pay-ymd').value, amount: $('pay-amt').value,
+        method: $('pay-method').value, memo: $('pay-memo').value.trim() },
+      jotai: 'okuri', kai: 0, fumeiAtta: false, wake: '',
     };
-    box('pay-err', '');
-    return S.store.receipts.add(rc).then(function (r) {
-      if (!r.ok) { if (payNoMado(v.id)) box('pay-err', '記録できませんでした（' + r.reason + '）'); return; }
-      /* ★読み直しを 待たずに 一続きで 映す★（2026-12-22）＝前は 読み直しが 返るまで 欄に 額が 残り、もう一度 押すと 2行に なった。
-         読み直しは 後から（返っても 欄と 知らせには 触らない＝その間に 打った 次の 額を 消さない） */
-      if (r.row) S.payOk[r.id] = r.row;
-      if (payNoMado(v.id)) resetPayForm(rc.method);
-      nyukinWoIreru(S.receipts);
-      renderList();
-      payEgakinaosu();
-      // ★行の書き方とそろえる（行は「− 2,000 円 返金」なので、ここも「返金」と言う）
-      if (payNoMado(v.id)) box('pay-ok', r.amount < 0
-        ? (rc.ymd + ' に ' + yen(-r.amount) + ' 円 の返金を記録しました。')
-        : (rc.ymd + ' に ' + yen(r.amount) + ' 円 の入金を記録しました。'));
-      return reloadReceipts();
+    return payOkuru(p);
+  }
+  /** ［もう一度 確かめる］＝同じ id・同じ 中身で 送り直す（入って いれば 倉庫が 断り、その 行が 返る） */
+  function payTashikameru() {
+    var p = S.cur && S.cur.id && S.payMachi[S.cur.id];
+    if (!p || p.jotai !== 'fumei') return Promise.resolve();
+    box('pay-err', ''); box('pay-ok', '');
+    return payOkuru(p);
+  }
+  function payOkuru(p) {
+    var kai = ++p.kai, oboe = S.payOk;
+    var ima = function () { return S.payMachi[p.inv] === p; };
+    p.jotai = 'okuri'; p.wake = '';
+    payMachiEgaku();
+    var tokei = global.setTimeout(function () { if (ima() && p.kai === kai) payFumei(p, ''); }, PAY_KIGEN);
+    return S.store.receipts.add(Object.assign({ id: p.id }, p.rc)).catch(function (e) {
+      return { ok: false, kind: 'fumei', code: '', reason: (e && e.message) || '' };
+    }).then(function (r) {
+      global.clearTimeout(tokei);
+      if (S.payOk !== oboe) return;                    // 別の 人で 入り直した 後に 着いた 返事
+      if (r.ok) {                                      // ★入った 知らせは どの 回でも 効く★
+        if (ima()) payKimari(p, r.row, false);
+        else { S.payOk[r.id] = r.row; nyukinWoIreru(S.receipts); renderList(); payEgakinaosu(); }
+        return reloadReceipts();
+      }
+      if (!ima() || p.kai !== kai) return;             // ★失敗は 今の 回の 物だけ★
+      /* ★1度でも「分からない」に なった 後は、断りだけでは「入って いない」と 言えない★
+         （前の 回の 分が 入って いるかも しれない）。22・23 は 中身への 断り＝同じ 中身の 前の 分も 断られて いる */
+      if (r.kind === 'kotowari' && (!p.fumeiAtta || /^(22|23)/.test(r.code || ''))) {
+        p.jotai = 'kotowari'; p.wake = r.reason; payMachiEgaku(); return;
+      }
+      payFumei(p, r.kind !== 'kotowari' ? '' : (r.login ? 'ログインを 確かめられませんでした' : '記録を 断られました'));
+    });
+  }
+  function payFumei(p, wake) {
+    p.jotai = 'fumei'; p.fumeiAtta = true; p.wake = wake;
+    if (!nyukinTsuita()) payMachiEgaku();
+  }
+  /** 入った（または 入って いた）と 決まった 1件を 一続きで 映す＝★読み直しを 待たない★（待つ 間 欄に 額が 残り 2度 押せた）。
+   *  読み直しは 後から（返っても 欄と 知らせには 触らない＝その間に 打った 次の 額を 消さない） */
+  function payKimari(p, row, atode) {
+    delete S.payMachi[p.inv];
+    S.payOk[p.id] = row;
+    if (payNoMado(p.inv)) resetPayForm(p.rc.method);
+    nyukinWoIreru(S.receipts);
+    renderList();
+    payMachiEgaku();
+    if (!payNoMado(p.inv)) return;
+    var a = DOC.receiptAmountOf(p.rc.amount);
+    if (row.deleted_at) box('pay-err', 'さっきの' + payNani(p.rc) + '（' + payGakuJi(p.rc) + '）は 記録の後に 消されています');
+    else if (atode) box('pay-ok', 'さっきの' + payNani(p.rc) + '（' + payGakuJi(p.rc) + '）は 記録できていました');
+    // ★行の書き方とそろえる（行は「− 2,000 円 返金」なので、ここも「返金」と言う）
+    else box('pay-ok', p.rc.ymd + ' に ' + yen(Math.abs(a)) + ' 円 の' + payNani(p.rc) + 'を記録しました。');
+  }
+  /** 一覧に「分からない」入金の id が 在れば 決まり。返り＝1件でも 決まったか */
+  function nyukinTsuita() {
+    var n = 0;
+    Object.keys(S.payMachi).forEach(function (k) {
+      var p = S.payMachi[k], r = p.jotai === 'fumei' && receiptById(p.id);
+      if (r) { payKimari(p, r, true); n++; }
+    });
+    return n > 0;
+  }
+  /** ★入金の 一覧が 読めて いない 時は 読んで 描くだけ★（足さない＝もう 入って いる 分を 見ずに 2行に しない）。打った 字は 残す */
+  function payYominaosu(id) {
+    S.payYomi[id] = true;
+    drawPayButton();
+    var tokei, kigen = new Promise(function (res) { tokei = global.setTimeout(function () { res(null); }, PAY_KIGEN); });
+    return Promise.race([reloadReceipts(), kigen]).catch(function (e) {
+      console.error('★入金を もう一度 読めませんでした★', e); return null;
+    }).then(function (rs) {
+      global.clearTimeout(tokei);
+      delete S.payYomi[id];
+      if (!payNoMado(id)) return;
+      drawPayButton();
+      if (rs) box('pay-ok', '入金の一覧を 読み直しました。入っていないか見て、もう一度 押してください');
+      else box('pay-err', '入金の一覧が 読めないので、まだ 記録していません');
     });
   }
 
@@ -3368,7 +3491,7 @@
     return Promise.resolve().then(function () { return sb.auth.getSession(); }).then(function (r) {
       var id = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
       if (!id) return;
-      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; }
+      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); }
       S.mochinushi = id;
     }).catch(function (e) { console.error('★ログインの 持ち主を 読めませんでした★', e); });
   }
@@ -3379,6 +3502,7 @@
     return S.store.receipts.list().then(function (rs) {
       nyukinWoIreru(rs);
       renderList();
+      nyukinTsuita();
       payEgakinaosu();
       return rs;
     });
@@ -7932,6 +8056,7 @@
       S.dirty = true; drawLeadHint();
     };
     $('b-pay-add').onclick = function () { return addReceipt(); };
+    if ($('b-pay-kaku')) $('b-pay-kaku').onclick = function () { return payTashikameru(); };
     ['pay-ymd', 'pay-amt', 'pay-memo'].forEach(function (id) {
       var el = $(id); if (el) el.oninput = el.onchange = drawPayButton;
     });
@@ -8209,6 +8334,7 @@
       var built = PAPER.build(pi);
       return (typeof built === 'string') ? built : ((built && built.html) || '');
     },
+    _payKigenForTest: function (ms) { PAY_KIGEN = ms; },       // テスト用: 入金の 返事を 待つ 長さを 縮める
     _renderPayForTest: function () { return renderPay(); },    // テスト用: 入金の箱だけ描き直す
     _itemsForTest: function () { itemsCache = null; return itemList(); },  // テスト用: 覚えた品目
     _duplicateForTest: function () { return duplicateCur(); }, // テスト用: 複製を そのまま走らせる

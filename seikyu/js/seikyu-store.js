@@ -258,14 +258,18 @@
           }).catch(function () { return null; });
         },
         /* 入金を1件 足す。★決まり（日付・0円・桁）は seikyu-doc.validateReceipt が唯一の正★
-           ここは配線だけ＝倉庫が弾いた時は理由をそのまま返す（嘘の成功を返さない）。 */
+           ここは配線だけ＝倉庫が弾いた時は理由をそのまま返す（嘘の成功を返さない）。
+           ★落ちた時は 2つに 分ける★（2026-12-22・入金の 2度押し）
+             kind:'kotowari' … 入って いないと 言い切れる（倉庫が 断った 22・23・42／送る 前に 止まった）
+             kind:'fumei'    … 入ったか 分からない（電波切れ・返事の 字が 読めない・同じ id が 在るのに 行を 読めない） */
+        newId: function () { return newId('rc'); },
         add: function (rc) {
           var o = rc || {};
           var chk = DOC.validateReceipt(o);
-          if (!chk.ok) return Promise.resolve({ ok: false, reason: chk.errors[0] });
+          if (!chk.ok) return Promise.resolve({ ok: false, kind: 'kotowari', code: '', reason: chk.errors[0] });
           var amount = DOC.receiptAmountOf(o.amount);
           return uid().then(function (u) {
-            if (!u) return { ok: false, reason: 'ログインしていません' };
+            if (!u) return { ok: false, kind: 'kotowari', login: true, code: '', reason: 'ログインしていません' };
             var id = o.id || newId('rc');
             var row = {
               id: id, account_id: u,
@@ -282,16 +286,20 @@
             var ichigyou = function () {
               return Promise.resolve(sb.from('pay_receipts').select(RC_COLS).eq('id', id)).then(function (r) {
                 var g = (r && !r.error && Array.isArray(r.data)) ? r.data[0] : null;
-                return g ? dekita(g) : { ok: false, code: '', reason: NYUKIN_TASHIKAMENAI };
+                return g ? dekita(g) : { ok: false, kind: 'fumei', code: '', reason: NYUKIN_TASHIKAMENAI };
               });
             };
             return Promise.resolve(sb.from('pay_receipts').insert(row).select(RC_COLS))
               .then(function (w) {
-                if (w && w.error) return isDup(w.error) ? ichigyou() : { ok: false, code: String(w.error.code || ''), reason: err(w.error) };
+                if (w && w.error) {
+                  if (isDup(w.error)) return ichigyou();
+                  var code = String(w.error.code || '');
+                  return { ok: false, kind: /^(22|23|42)/.test(code) ? 'kotowari' : 'fumei', code: code, reason: err(w.error) };
+                }
                 var g = (w && Array.isArray(w.data)) ? w.data[0] : null;
                 return g ? dekita(g) : ichigyou();
               })
-              .catch(function (e) { return { ok: false, code: '', reason: err(e) }; });
+              .catch(function (e) { return { ok: false, kind: 'fumei', code: '', reason: err(e) }; });
           });
         },
         /* 打ち間違いの取り消し。★行は消さない（deleted_at を入れるだけ）★
