@@ -29,6 +29,9 @@
   var S = {
     sb: null, store: null, suite: null,
     org: null, partners: [], invoices: [], receipts: null,
+    /* ★この 画面で 記録できた 入金（id → 倉庫の 行）・消せた 入金（id → 消した 時刻）★＝古い 読みに 重ねる（nyukinWoIreru）。
+       mochinushi＝ログインしている 人の id（替わったら 両方 空に する） */
+    payOk: {}, payKeshi: {}, mochinushi: null,
     // ★見積は一覧の裏でも持つ★（請求書を開いた時に「どの見積から作ったか」を名前で出すため）
     quotes: [],
     cur: null,            // 今 開いている1通（画面の下書き）
@@ -1574,7 +1577,7 @@
           S.invoices[i] = Object.assign({}, gyo, JSON.parse(JSON.stringify(u)));
         }
       });
-      S.receipts = r[1];                     // ★null のまま持つ＝「未確認」と「0件」を作り分ける
+      nyukinWoIreru(r[1]);                   // ★null のまま持つ＝「未確認」と「0件」を作り分ける
       S.quotes = (kind === 'quote') ? S.invoices : (r[2] || []);
       S.listReadOk = true; S.listAto = false; S.listKind = kind;   /* ★読めた 種類も 持つ★（種類が 違う 一覧では 繰越を 数えられない） */
       /* ★請求/集計の 棚★（taiketsu 10-24 止1）＝請求書を 読めたら それを 持つ・見積なら 請求書を 別に 読む */
@@ -1583,6 +1586,7 @@
       kamiYoyaku();      /* ★繰越は 一覧から 数える＝読めたら 紙も 描き直す★ */
       drawKind();
       renderList();
+      payEgakinaosu();   /* ★入金の かぶせが 出ていれば 今の 帳簿で 描き直す★（一覧・請求/集計の 棚・読めた 印が 全部 新しく なった 後） */
       drawYomenai();
       if ($('b-issue')) drawIssueButton();
       aiteYomiNoAto();   /* ★まだの 相手の 組を 今の 一覧で 描く★（2026-11-09 v8 件1） */
@@ -3303,40 +3307,76 @@
     };
     box('pay-err', '');
     return S.store.receipts.add(rc).then(function (r) {
-      if (!r.ok) { box('pay-err', '記録できませんでした（' + r.reason + '）'); return; }
-      var keep = rc.method;
-      return reloadReceipts().then(function () {
-        resetPayForm(keep);
-        renderPay();
-        // ★行の書き方とそろえる（行は「− 2,000 円 返金」なので、ここも「返金」と言う）
-        box('pay-ok', r.amount < 0
-          ? (rc.ymd + ' に ' + yen(-r.amount) + ' 円 の返金を記録しました。')
-          : (rc.ymd + ' に ' + yen(r.amount) + ' 円 の入金を記録しました。'));
-      });
+      if (!r.ok) { if (payNoMado(v.id)) box('pay-err', '記録できませんでした（' + r.reason + '）'); return; }
+      /* ★読み直しを 待たずに 一続きで 映す★（2026-12-22）＝前は 読み直しが 返るまで 欄に 額が 残り、もう一度 押すと 2行に なった。
+         読み直しは 後から（返っても 欄と 知らせには 触らない＝その間に 打った 次の 額を 消さない） */
+      if (r.row) S.payOk[r.id] = r.row;
+      if (payNoMado(v.id)) resetPayForm(rc.method);
+      nyukinWoIreru(S.receipts);
+      renderList();
+      payEgakinaosu();
+      // ★行の書き方とそろえる（行は「− 2,000 円 返金」なので、ここも「返金」と言う）
+      if (payNoMado(v.id)) box('pay-ok', r.amount < 0
+        ? (rc.ymd + ' に ' + yen(-r.amount) + ' 円 の返金を記録しました。')
+        : (rc.ymd + ' に ' + yen(r.amount) + ' 円 の入金を記録しました。'));
+      return reloadReceipts();
     });
   }
 
   function removeReceipt(id) {
     if (!global.confirm('この入金の記録を消しますか？\n（合計と残りは その場で数え直します）')) return Promise.resolve();
     box('pay-err', ''); box('pay-ok', '');
-    return S.store.receipts.remove(id, new Date().toISOString()).then(function (r) {
+    var vid = S.cur && S.cur.id, toki = new Date().toISOString();
+    return S.store.receipts.remove(id, toki).then(function (r) {
       /* ★消せなかった時も 入金を 読み直す★（別の端末で 先に 消えた行が 画面に 残らない）。読み直しが 失敗しても 字は 出す */
       if (!r.ok) {
-        return reloadReceipts().then(function () { renderPay(); }, function () {}).then(function () { box('pay-err', '消せませんでした（' + r.reason + '）'); });
+        return reloadReceipts().catch(function (e) { console.error('★入金を 読み直せませんでした★', e); })
+          .then(function () { if (payNoMado(vid)) box('pay-err', '消せませんでした（' + r.reason + '）'); });
       }
-      return reloadReceipts().then(function () {
-        renderPay();
-        box('pay-ok', '入金の記録を1件 消しました。');
-      });
+      S.payKeshi[id] = toki;
+      nyukinWoIreru(S.receipts);
+      renderList();
+      payEgakinaosu();
+      if (payNoMado(vid)) box('pay-ok', '入金の記録を1件 消しました。');
+      return reloadReceipts();
     });
+  }
+  /** その 請求書の 入金の かぶせが 今 出ているか（返事を 待つ 間に 閉じた・別の 1通に 替わった 時は 欄と 知らせに 触らない） */
+  function payNoMado(id) { return !!(payOpened() && S.cur && S.cur.id === id); }
+  /** 入金の かぶせが 出ていれば 描き直す（★打ちかけの 欄には 触らない★）。ここで 転んでも 一覧の 読みを 失敗に しない */
+  function payEgakinaosu() {
+    if (!payOpened()) return;
+    try { renderPay(); } catch (e) { console.error('★入金の 箱を 描き直せませんでした★', e); }
+  }
+  /** ★S.receipts を 書くのは ここだけ★（2026-12-22）
+   *  記録・取り消しの 前に 始めた 読みが 後から 着くと、記録した ばかりの 入金が 消え、消した 入金が 生き返って いた
+   *  ＝この 画面で 記録できた 行・消せた 行を いつも 重ねる。読めない 時（null）は 重ねない＝未確認の まま。
+   *  ★毎回 新しい 配列★（choubo は 同じ 配列なら 前の 計算を 返す） */
+  function nyukinWoIreru(rs) {
+    if (!Array.isArray(rs)) { S.receipts = null; return; }
+    var aru = {};
+    var ato = rs.map(function (r) { aru[r.id] = true; return Object.assign({}, r); });
+    Object.keys(S.payOk).forEach(function (id) { if (!aru[id]) ato.push(Object.assign({}, S.payOk[id])); });
+    ato.forEach(function (r) { if (S.payKeshi[r.id] && !r.deleted_at) r.deleted_at = S.payKeshi[r.id]; });
+    S.receipts = ato;
+  }
+  /** ★別の 人で 入り直したら 覚えを 捨てる★（前の 人の 入金を 足さない）。読めない 時は 比べず 前の id を 持ち続ける */
+  function mochinushiWoMiru(sb) {
+    return Promise.resolve().then(function () { return sb.auth.getSession(); }).then(function (r) {
+      var id = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
+      if (!id) return;
+      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; }
+      S.mochinushi = id;
+    }).catch(function (e) { console.error('★ログインの 持ち主を 読めませんでした★', e); });
   }
 
   /** 入金を取り直して、入金に依るもの（一覧の状態・繰越）を塗り直す。
    *  ★S.receipts が唯一の正★（null＝読めていない／[]＝読めた上で0件） */
   function reloadReceipts() {
     return S.store.receipts.list().then(function (rs) {
-      S.receipts = rs;
+      nyukinWoIreru(rs);
       renderList();
+      payEgakinaosu();
       return rs;
     });
   }
@@ -8085,7 +8125,7 @@
     hydrateShouhizei(sb);
     bind();
     /* ★消した 取引先の 名前も 読む★（2026-10-23 ⑤）＝読めなくても 止めない（前の 出方に 戻るだけ） */
-    return loadMasters().then(function () { return ptGoneLoad(); }).then(function () { return loadList(); }).then(function () {
+    return mochinushiWoMiru(sb).then(function () { return loadMasters(); }).then(function () { return ptGoneLoad(); }).then(function () { return loadList(); }).then(function () {
       /* ★開いた所が「入力」なので、白紙の1通をここで作っておく★
          これが無いと、初めて開いた人の画面は
          請求日も明細の行も取引先も空のまま＝どこも押せない（2026-08-11 実機で発生）。

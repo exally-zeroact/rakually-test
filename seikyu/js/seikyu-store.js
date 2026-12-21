@@ -38,6 +38,8 @@
     var n = (w && Array.isArray(w.data)) ? w.data.length : 0;
     return n > 0 ? { ok: true } : { ok: false, reason: (typeof ji === 'string' ? ji : KAKENAI) };
   }
+  /* 入金を 足した 返事は 来たが、倉庫の 行を 確かめられない（0行・同じ id が 在るのに 読めない） */
+  var NYUKIN_TASHIKAMENAI = '倉庫に入ったか確かめられません。「読み直す」を押して、入金の行を見てください';
   /* 一意制約に弾かれたか（番号の重複）。PostgREST は 23505 を返す */
   function isDup(e) {
     var s = String((e && (e.code || e.message)) || '');
@@ -86,6 +88,9 @@
 
     var COLS = 'id,doc_type,no,partner_id,issue_ymd,due_ymd,status,tax_mode,rounding,'
       + 'lines,totals,snapshot,data,template_id,quote_from,issued_at,sent_at,voided_at,updated_at';
+
+    /* ★入金の 列★＝一覧で 読む 列と、足した 時に 倉庫が 返す 行の 列は いつも 同じ（画面は 返った 行を そのまま 一覧に 重ねる） */
+    var RC_COLS = 'id,invoice_id,invoice_no,ymd,amount,method,memo,created_at,deleted_at';
 
     var api = {
       /* ═══ 請求書 ═══ */
@@ -235,12 +240,21 @@
              deleted_at の行を必ず飛ばす作りになっていて、その検査も在る。
            ★読めなかった時は null（0件と混ぜない）★ は変えない。 */
         list: function () {
-          return fetchAllQ(function (a, b) {
-            return sb.from('pay_receipts').select('id,invoice_id,invoice_no,ymd,amount,method,memo,created_at,deleted_at', { count: 'exact' })
-              .order('ymd', { ascending: true }).order('id', { ascending: true }).range(a, b);
-          }).then(function (r) {
-            if (r && r.error) return null;      // ★取れなかった＝null（0件と混ぜない）
-            return r.data || [];
+          var yomu = function () {
+            return fetchAllQ(function (a, b) {
+              return sb.from('pay_receipts').select(RC_COLS, { count: 'exact' })
+                .order('ymd', { ascending: true }).order('id', { ascending: true }).range(a, b);
+            }).then(function (r) {
+              if (r && r.error) return null;      // ★取れなかった＝null（0件と混ぜない）
+              return r.data || [];
+            });
+          };
+          return yomu().then(function (rs) {
+            if (!rs || rs.length) return rs;
+            /* ★0行の 時だけ ログインを 確かめる★（2026-12-22）＝ログインが 切れると 倉庫は 誤りでなく 0行を 返す（RLS）。
+               「0件」と 言うと 入金が 全部 消えて 見え、払った 相手に もう一度 請求する。居なければ 未確認（null）。
+               居れば もう1度だけ 読む（1本目が ログインの 乗る 前だった 時の 0行を 信じない） */
+            return uid().then(function (u) { return u ? yomu() : null; });
           }).catch(function () { return null; });
         },
         /* 入金を1件 足す。★決まり（日付・0円・桁）は seikyu-doc.validateReceipt が唯一の正★
@@ -262,9 +276,22 @@
               method: o.method || '', memo: o.memo || '',
               deleted_at: null, updated_at: nowIso(),
             };
-            return Promise.resolve(sb.from('pay_receipts').insert(row))
-              .then(function (w) { return (w && w.error) ? { ok: false, reason: err(w.error) } : { ok: true, id: id, amount: amount }; })
-              .catch(function (e) { return { ok: false, reason: err(e) }; });
+            /* ★倉庫が 返した 行を row で 返す★（2026-12-22）＝画面は この 行を 覚えて、古い 読みが 後から 着いても 消さない。
+               同じ id が もう 在る（23505）・誤り無しで 0行の 時は その id を 1行 読む＝在れば 入っている。読めなければ ok と 言わない */
+            var dekita = function (r) { return { ok: true, id: id, amount: amount, row: r }; };
+            var ichigyou = function () {
+              return Promise.resolve(sb.from('pay_receipts').select(RC_COLS).eq('id', id)).then(function (r) {
+                var g = (r && !r.error && Array.isArray(r.data)) ? r.data[0] : null;
+                return g ? dekita(g) : { ok: false, code: '', reason: NYUKIN_TASHIKAMENAI };
+              });
+            };
+            return Promise.resolve(sb.from('pay_receipts').insert(row).select(RC_COLS))
+              .then(function (w) {
+                if (w && w.error) return isDup(w.error) ? ichigyou() : { ok: false, code: String(w.error.code || ''), reason: err(w.error) };
+                var g = (w && Array.isArray(w.data)) ? w.data[0] : null;
+                return g ? dekita(g) : ichigyou();
+              })
+              .catch(function (e) { return { ok: false, code: '', reason: err(e) }; });
           });
         },
         /* 打ち間違いの取り消し。★行は消さない（deleted_at を入れるだけ）★
