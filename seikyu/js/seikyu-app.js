@@ -34,6 +34,8 @@
     payOk: {}, payKeshi: {}, mochinushi: null,
     /* ★送った 入金の 控え★（請求書id → 1件・payOkuru の 頭に 訳）／payYomi＝入金の 一覧を 読み直して いる 請求書id */
     payMachi: {}, payYomi: {}, mieta: null,
+    /* ★入金の 一覧の 読みの 番号★＝始めた 順（yomiHajime）と、着いた 中で 一番 新しい 物（yomiTsuita） */
+    yomiHajime: 0, yomiTsuita: 0,
     // ★見積は一覧の裏でも持つ★（請求書を開いた時に「どの見積から作ったか」を名前で出すため）
     quotes: [],
     cur: null,            // 今 開いている1通（画面の下書き）
@@ -1568,6 +1570,7 @@
        落ちた 後（false）は そのまま（直し方の ボタンを 消さない）。箱は ここでは 描き直さない（保存の たびに 箱が 一瞬 出ない） */
     if (S.listReadOk === true) S.listReadOk = null;
     box('list-err', '');
+    var nyukinBan = ++S.yomiHajime;
     return Promise.all([
       S.store.invoices.list(kind),
       S.store.receipts.list(),
@@ -1584,7 +1587,7 @@
           S.invoices[i] = Object.assign({}, gyo, JSON.parse(JSON.stringify(u)));
         }
       });
-      nyukinWoIreru(r[1]);                   // ★null のまま持つ＝「未確認」と「0件」を作り分ける
+      nyukinWoIreru(r[1], nyukinBan);        // ★null のまま持つ＝「未確認」と「0件」を作り分ける
       S.quotes = (kind === 'quote') ? S.invoices : (r[2] || []);
       S.listReadOk = true; S.listAto = false; S.listKind = kind;   /* ★読めた 種類も 持つ★（種類が 違う 一覧では 繰越を 数えられない） */
       /* ★請求/集計の 棚★（taiketsu 10-24 止1）＝請求書を 読めたら それを 持つ・見積なら 請求書を 別に 読む */
@@ -3481,8 +3484,15 @@
   /** ★S.receipts を 書くのは ここだけ★（2026-12-22）
    *  記録・取り消しの 前に 始めた 読みが 後から 着くと、記録した ばかりの 入金が 消え、消した 入金が 生き返って いた
    *  ＝この 画面で 記録できた 行・消せた 行を いつも 重ねる。読めない 時（null）は 重ねない＝未確認の まま。
-   *  ★毎回 新しい 配列★（choubo は 同じ 配列なら 前の 計算を 返す） */
-  function nyukinWoIreru(rs) {
+   *  ★毎回 新しい 配列★（choubo は 同じ 配列なら 前の 計算を 返す）
+   *  ban＝その 読みを 始めた 番号。★後から 始めた 読みが 着いた 後の 古い 読みは 捨てる★（2026-12-22 件4＝× が 電波切れで
+   *  読み直しで 消えたと 分かった 後に 遅い 読みが 着くと、消えた 入金が 生き返って いた）。読めなかった（null）も「着いた」に 数える。
+   *  番号なし＝今の 一覧に 重ね直すだけ */
+  function nyukinWoIreru(rs, ban) {
+    if (ban) {
+      if (ban < S.yomiTsuita) return;
+      S.yomiTsuita = ban;
+    }
     if (!Array.isArray(rs)) { S.receipts = null; return; }
     var aru = {};
     var ato = rs.map(function (r) { aru[r.id] = true; return Object.assign({}, r); });
@@ -3503,12 +3513,15 @@
   /** 入金を取り直して、入金に依るもの（一覧の状態・繰越）を塗り直す。
    *  ★S.receipts が唯一の正★（null＝読めていない／[]＝読めた上で0件） */
   function reloadReceipts() {
-    return S.store.receipts.list().then(function (rs) {
-      nyukinWoIreru(rs);
+    var ban = ++S.yomiHajime;
+    return S.store.receipts.list().catch(function (e) {
+      console.error('★入金の 一覧を 読めませんでした★', e); return null;
+    }).then(function (rs) {
+      nyukinWoIreru(rs, ban);
       renderList();
       nyukinTsuita();
       payEgakinaosu(); kurikoshiEgaku();
-      return rs;
+      return S.receipts;   /* 捨てた 読みでなく 今の 一覧（payYominaosu の「読み直しました」を 嘘に しない） */
     });
   }
 

@@ -10,16 +10,20 @@ const SHIKEN = [
   ['(1) 記録の 前に 始めた 一覧の 読みが 後から 着いても、入れた 入金は 消えない', async (kw) => {
     const t = await boot(kw, (sb) => sb.T.pay_receipts.push(RC('r0', 1000, { invoice_id: 'hoka' }))); t.akeru();
     const hanasu = t.sb.tomeru(YOMI); const yomi = t.A._loadList(); await nemuru(10);
+    const nao = t.sb.tomeru(YOMI);     /* ★読み直しは まだ 返らない★（返った 後は 読みの 番号が 守る＝yomi-jun.mjs） */
     t.utsu(30000); t.osu(); await nemuru(40);
     hanasu(); await yomi; await nemuru(20);
     eq(t.nokori(), '25,000 円', '★残り★'); eq(t.gyou(), 1, '行'); eq(t.kuraNoGyou(), 2, '倉庫の 行');
+    nao(); await nemuru(40); eq(t.nokori(), '25,000 円', '★読み直した 後の 残り★'); eq(t.gyou(), 1, '読み直した 後の 行');
   }],
   ['(2) 消す 前に 始めた 読みが 後から 着いても、消した 入金は 生き返らない', async (kw) => {
     const t = await boot(kw, (sb) => sb.T.pay_receipts.push(RC('r1', 30000))); t.akeru(); eq(t.nokori(), '25,000 円', '前提');
     const hanasu = t.sb.tomeru(YOMI); const yomi = t.A._loadList(); await nemuru(10);
+    const nao = t.sb.tomeru(YOMI);     /* ★読み直しは まだ 返らない★ */
     t.q('[data-rc="r1"]').click(); await nemuru(40);
     hanasu(); await yomi; await nemuru(20);
     eq(t.nokori(), '55,000 円', '★残り★'); eq(t.gyou(), 0, '行');
+    nao(); await nemuru(40); eq(t.nokori(), '55,000 円', '★読み直した 後の 残り★'); eq(t.gyou(), 0, '読み直した 後の 行');
   }],
   ['(3) 消した 直後（読み直しが 返る 前）に もう 数え直して いる', async (kw) => {
     const t = await boot(kw, (sb) => sb.T.pay_receipts.push(RC('r1', 30000))); t.akeru();
