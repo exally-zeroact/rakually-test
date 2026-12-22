@@ -1942,17 +1942,20 @@
   /* ★今の 1通は 保存か 発行を 終えて、その後 何も 打っていないか★（2026-10-23）
      ＝下の「入力」を 押した時に 白紙で 開く 条件。打ちかけ・しまえなかった 1通は 続きを 出す（失わない） */
   /* ★人が 打つ 中身★（番号・状態は 倉庫の 返事で 変わるので 入れない） */
-  /* ★紙を 作った 時と 発行の 時で 紙の 中身が 同じか★の 型（2026-11-16 taiketsu 止4）＝nakamiKata に 加えて 番号・様式・
-     会社・相手・まだ 保存していない 角印・繰越・入力欄の 打ちかけ。違えば 自動の 発行は しない（送った 紙と 台帳が ずれる） */
-  function jidoKata(v) {
-    if (!v || v !== S.cur) return 'chigau-1tsu';
-    var op = {};
-    try { op = orgPartnerOf(v); } catch (e) { op = {}; }
-    var cr = null;
-    try { cr = currentCarry(); } catch (e) { cr = null; }
+  /* ★紙を 作った 時と 発行の 時で 紙の 中身が 同じか★の 型（2026-11-16 taiketsu 止4）＝違えば 自動の 発行は しない（送った 紙と 台帳が ずれる）
+     ★2026-12-22★ 名前が 下の jidoKata（前の 取引先の 当て直し・10-23）と 同じで、後の 物に 上書きされて いた
+       ＝いつも null 同士を 比べ、1度も 止めて いなかった（入金が 読めて 紙 66,000・台帳 36,000 で 発行済みに なった）。
+     ★比べるのは 刷る 紙 そのもの★＝元の 値を 並べて 比べると、紙は 同じなのに 違うと 言う
+       （会社の 情報を 読み直して 項目の 順が 変わった・角印の 保存が 終わった・空の 件名が 無しから 空に なった）。
+     紙に 出ない 番号（番号を 刷らない 様式）と 相手、欄の 打ちかけは 足して 比べる。紙が 組めない 時は null＝同じと 言わない */
+  function kamiKata(v) {
+    if (!v || v !== S.cur) return null;
+    var pi = null;
+    try { pi = paperInputOf(v, currentTax()); } catch (e) { return null; }
+    if (!pi) return null;
     var ran = [];
     if (v === S.gamen) ['e-no', 'e-issue', 'e-due', 'e-subject', 'e-memo'].forEach(function (id) { var el = $(id); ran.push(el ? el.value : null); });
-    return JSON.stringify([nakamiKata(v), v.no, v.template_id, v.data && v.data.tplErabi, v.data && v.data.cols, op, cr, ran, sealPending ? 1 : 0]);
+    return JSON.stringify([PAPER.build(pi).html, String(v.no || '').trim(), v.partner_id || '', ran]);
   }
   function nakamiKata(v) {
     return JSON.stringify([v.partner_id, v.issue_ymd, v.due_ymd, v.tax_mode, v.rounding,
@@ -4345,10 +4348,11 @@
       && DOC.statusOf(held) === 'draft' && !issueBlockReason() && !(S.lookMae && S.lookMae.dirty);
     if (jido) {
       /* 紙を 作った 時の 中身（止4b〜f）＝発行の 直前に 同じか 見る。違えば 送った 紙と 発行後が ずれるので 発行しない */
-      var katami = jidoKata(held);
+      var katami = kamiKata(held);
       var sumi0 = sumi;
       sumi = function () {
-        if (jidoKata(held) !== katami) {
+        /* 別の 1通に 替わった 時の 訳は issue が 言う */
+        if (S.cur === held && (!katami || kamiKata(held) !== katami)) {
           jidoShirase('紙を 出した 後に 中身が 変わったので 発行していません。送り直す 時は 入力の 画面で「発行する」を 押してから「印刷 / 送る」を 押してください。');
           return;
         }

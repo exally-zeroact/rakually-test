@@ -68,6 +68,7 @@ const EXCLUDED = {
 
 // テストではない道具（実行されなくてよい物）。ここも理由つきで明示する。
 const NOT_TESTS = {
+  'seikyu/tests/fixtures/nyukin-souko.mjs': '★入金の 試験の 偽の 倉庫と 支度★（12-22）。jido-hakko が 読む 部品で 単体では 走らない（テストではない）',
   'tests/run.js': 'ランナー本体',
   'tests/_hairu.mjs': '★ブラウザの見張りが アプリに入る（ログイン・覆いを閉じる・押す）手順★。3本に写していた物を1か所にした部品（テストではない）',
   'kyuyo/tests/run.js': 'ランナー本体',
