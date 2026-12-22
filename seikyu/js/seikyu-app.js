@@ -33,7 +33,7 @@
        mochinushi＝ログインしている 人の id（替わったら 両方 空に する） */
     payOk: {}, payKeshi: {}, mochinushi: null,
     /* ★送った 入金の 控え★（請求書id → 1件・payOkuru の 頭に 訳）／payYomi＝入金の 一覧を 読み直して いる 請求書id */
-    payMachi: {}, payYomi: {},
+    payMachi: {}, payYomi: {}, mieta: null,
     // ★見積は一覧の裏でも持つ★（請求書を開いた時に「どの見積から作ったか」を名前で出すため）
     quotes: [],
     cur: null,            // 今 開いている1通（画面の下書き）
@@ -121,9 +121,11 @@
   }
   function lookClose() {
     var ov = $('lv-ov'); if (!ov) return;
+    var aite = ov.classList.contains('open');
     ov.classList.remove('open');
     kamiObiAku = false;
     lookMaeModosu();
+    if (aite) kurikoshiEgaku();      /* ★開いている 間に 着いた 入金で 箱を 直す★ */
     try { global.document.body.style.overflow = ''; } catch (e) { /* 端末差 */ }
   }
   /** ★かぶせを 閉じたら 前の 1通に 戻す★（紙の 確認・入金の 2つが 使う 1本） */
@@ -1596,6 +1598,7 @@
       drawYomenai();
       if ($('b-issue')) drawIssueButton();
       aiteYomiNoAto();   /* ★まだの 相手の 組を 今の 一覧で 描く★（2026-11-09 v8 件1） */
+      kurikoshiEgaku();
     }).catch(function (e) {
       if (my !== _listNo) return;
       console.error('★一覧を 取って来られませんでした★', e);   /* ★生の 文は 画面に 出さず ここに 残す★ */
@@ -1606,6 +1609,7 @@
       drawYomenai();
       if ($('b-issue')) drawIssueButton();
       aiteYomiNoAto();   /* ★読めない 時は 古い 組を 消す★（組は 一覧が 読めた 時だけ） */
+      kurikoshiEgaku();
     });
   }
   /* ★読めて いない 物の 知らせ★（自社・取引先・一覧）＝1つの 箱に まとめて 言う／★生の 文は 出さない★
@@ -3351,7 +3355,7 @@
       e.textContent = ji; e.style.whiteSpace = 'pre-line'; show(e, !!ji);
     });
   }
-  function payMachiEgaku() { payEgakinaosu(); drawNyukinBako(); }
+  function payMachiEgaku() { payEgakinaosu(); drawNyukinBako(); kurikoshiEgaku(); }
 
   /** 入金を1件 足す。★足すだけ＝前の記録を書き換えない★ */
   function addReceipt() {
@@ -3391,7 +3395,7 @@
       if (S.payOk !== oboe) return;                    // 別の 人で 入り直した 後に 着いた 返事
       if (r.ok) {                                      // ★入った 知らせは どの 回でも 効く★
         if (ima()) payKimari(p, r.row, false);
-        else { S.payOk[r.id] = r.row; nyukinWoIreru(S.receipts); renderList(); payEgakinaosu(); }
+        else { S.payOk[r.id] = r.row; nyukinWoIreru(S.receipts); renderList(); payEgakinaosu(); kurikoshiEgaku(); }
         return reloadReceipts();
       }
       if (!ima() || p.kai !== kai) return;             // ★失敗は 今の 回の 物だけ★
@@ -3462,7 +3466,7 @@
       S.payKeshi[id] = toki;
       nyukinWoIreru(S.receipts);
       renderList();
-      payEgakinaosu();
+      payEgakinaosu(); kurikoshiEgaku();
       if (payNoMado(vid)) box('pay-ok', '入金の記録を1件 消しました。');
       return reloadReceipts();
     });
@@ -3491,7 +3495,7 @@
     return Promise.resolve().then(function () { return sb.auth.getSession(); }).then(function (r) {
       var id = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
       if (!id) return;
-      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); }
+      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }
       S.mochinushi = id;
     }).catch(function (e) { console.error('★ログインの 持ち主を 読めませんでした★', e); });
   }
@@ -3503,7 +3507,7 @@
       nyukinWoIreru(rs);
       renderList();
       nyukinTsuita();
-      payEgakinaosu();
+      payEgakinaosu(); kurikoshiEgaku();
       return rs;
     });
   }
@@ -3868,6 +3872,27 @@
     return g;
   }
 
+  /* ★★見えていた 繰越と 違う 額では 発行しない★★（2026-12-22 件3）
+     ＝入力を 開いた まま 入金が 読めると、箱は 66,000・固まる 写しは 36,000 だった。
+     入金・一覧の 行が 動いたら 箱を 描き直し、それでも 違えば 発行を 1度 止めて 直した 額を 見せる（issue）。 */
+  var KURI_KAWATTA = '前回からの繰越が 変わったので 直しました。額を確かめて もう一度 押してください';
+  function kuriKata(c) { return JSON.stringify(c ? [c.state, c.prevTotal, c.paid, c.carry] : null); }
+  /** 入力の 合計の 箱を 今の 帳簿で 描き直す。★別の 1通を 入れ替えている 間・窓が 出ている 間は 描かない★（閉じた 時に 描く）。
+   *  recalc は 赤字を 消すので、出ていた 赤字は 節ごと 戻す（KURI_KAWATTA は 描き直したら 用済み） */
+  function kurikoshiEgaku() {
+    if (!S.cur || S.cur !== S.gamen || S.lookMae || lookOpened() || payOpened()) return;
+    try {
+      var e = $('edit-err');
+      var mae = (e && e.style.display !== 'none' && e.textContent !== KURI_KAWATTA) ? Array.prototype.slice.call(e.childNodes) : [];
+      var t = recalc();
+      if (t && t.ok && mae.length) {
+        e.textContent = '';
+        mae.forEach(function (n) { e.appendChild(n); });
+        show(e, true);
+      }
+    } catch (err) { console.error('★繰越の 箱を 描けませんでした★', err); }
+  }
+
   /* ★recalc の 出口は 4つ（S.cur 無し・数えられない・明細が 崩れた・正常）★＝どの 出口からでも 生きた紙を 予約する（taiketsu 3回目 止め1）
      ＝壊れた 明細では 生きた紙が 理由を 出し、古い 合計の 紙を 残さない */
   function recalc() {
@@ -3913,6 +3938,7 @@
     if (host) {
       var g = currentGensen();
       var c = currentCarry();
+      S.mieta = { cur: S.cur, kuri: kuriKata(c) };   /* ★箱に 出した 繰越★（発行の 直前に 比べる） */
       var ded = currentDeduct();
       /* ★払う金額は1つだけ 一番 大きく★
          合計・控除・源泉は ★その上に小さく★ 並べ、★一番 下の1行だけ大きくする★。
@@ -4716,16 +4742,31 @@
        発行の 直後は 一覧の 行が まだ 下書きで ここでは 置けないが、読み直した 発行済みの 行には 重ねる・taiketsu 6回 止1） */
     S.utsushitaGyo[id] = JSON.parse(JSON.stringify(utsushi));
     S.utsushitaHenji[id] = ++S.henjiNo;   /* 返事が 着いた 順（読み直しの 返事と 比べる） */
-    if ((utsushi.doc_type || 'invoice') !== (S.listKind || S.docType || 'invoice')) return;
-    for (var i = 0; i < S.invoices.length; i++) {
-      if (S.invoices[i] && S.invoices[i].id === id) {
+    var shurui = utsushi.doc_type || 'invoice';
+    /* ★毎回 新しい 配列★（2026-12-22 件3）＝choubo は 同じ 配列なら 前の 帳簿を 返す。
+       前は 行だけ 替え、相手を 直した 紙の 入金が 前の 相手に 付いた まま 36,000 が 66,000 で 固まった */
+    var kae = function (gyou) {
+      for (var i = 0; i < gyou.length; i++) {
+        if (!gyou[i] || gyou[i].id !== id) continue;
         /* ★倉庫の 方が 先に 進んで いたら 置かない★（taiketsu 5回 止A・止B）＝返事を 待つ 間に 発行・取り消し・読み直しで 一覧の 行の 状態が
            送った 時と 変わって いれば、その 行の 方が 新しい（置くと 発行済みが 下書きに・取り消し済みが 発行済みに 戻り、集計と 繰越が ずれた） */
-        if (String(S.invoices[i].status || 'draft') !== String(utsushi.status || 'draft')) return;
-        S.invoices[i] = Object.assign({}, S.invoices[i], JSON.parse(JSON.stringify(utsushi)));
-        return;
+        if (String(gyou[i].status || 'draft') !== String(utsushi.status || 'draft')) return null;
+        var n = gyou.slice();
+        n[i] = Object.assign({}, gyou[i], JSON.parse(JSON.stringify(utsushi)));
+        return n;
       }
+      return null;
+    };
+    var mae = S.invoices, ato = (shurui === (S.listKind || S.docType || 'invoice')) ? kae(mae) : null;
+    /* ★一覧が 見積の 時は 帳簿の 元（billInv）が 別の 配列★＝そちらも 替える */
+    var bato = (S.billInv !== mae && Array.isArray(S.billInv) && shurui === 'invoice') ? kae(S.billInv) : null;
+    if (bato) S.billInv = bato;
+    if (ato) {
+      if (S.billInv === mae) S.billInv = ato;
+      if (S.quotes === mae) S.quotes = ato;
+      S.invoices = ato;
     }
+    if (ato || bato) kurikoshiEgaku();
   }
   /* ★★しまえなかった事を 黙らない★★（2026-10-14 指示役・taiketsu）
      ＝倉庫が 発行済みの 直しを 拒むと ★自動の しまいは 黙って 落ち★、画面は 直した値・紙と 台帳は 古い値の まま だった。
@@ -4958,6 +4999,7 @@
     if (issueBlockReason()) { /* 下の検査が理由を出す */ }
     var v = (auto && S.cur !== S.gamen) ? S.cur : collect();
     if (!v) { say('入力の画面と 中身が 合っていないので 発行しませんでした。一覧の「修正」から 開き直してください。'); return Promise.resolve(); }
+    var mieta = S.mieta;             /* ★押した 時に 見えていた 繰越★（下の recalc が 書き換える 前に 取る） */
     var t = recalc();
     if (!t || !t.ok) { say('計算が通らないので発行できません。上の赤い印を直してください。'); return Promise.resolve(); }
     // ★自社情報が読めていないまま発行しない（写しに空の自社が固まる＝直せない紙になる）
@@ -4984,6 +5026,10 @@
     var p = ptLive(v.partner_id);
     var chk = DOC.validateInvoice({ inv: Object.assign({}, v, { lines: cleanLines(v.lines) }), rawLines: v.lines, partner: p, org: { data: S.org || {} } });
     if (!chk.ok) { say(chk.errors.join('\n')); box('edit-warn', ''); return Promise.resolve(); }
+    /* ★箱は 上の recalc で 直っている＝2度目は 通る★。自動の 発行は 紙を 出した 後の jidoKata が 見る */
+    if (!auto && S.cur === S.gamen && (!mieta || mieta.cur !== S.cur || mieta.kuri !== kuriKata(currentCarry()))) {
+      say(KURI_KAWATTA); return Promise.resolve();
+    }
     box('edit-warn', chk.warnings.join('\n'));
     box('edit-err', '');
 

@@ -108,7 +108,7 @@ const KOWASHI = [
   { na: '描き直しで 欄も 初めに 戻す', ate: '(9)', f: APP, from: 'try { renderPay(); } catch', to: 'try { resetPayForm(); renderPay(); } catch' },
   { na: '23505 を いつも 失敗に する', ate: '(10)', f: STO, from: 'if (isDup(w.error)) return ichigyou();', to: '' },
   { na: '0行でも ok と 言う', ate: '(10)', f: STO, from: 'return g ? dekita(g) : ichigyou();', to: 'return dekita(g);' },
-  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); }', to: '' },
+  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }', to: '' },
   { na: '記録の 後も 欄に 額を 残す', ate: '(12)', f: APP, from: 'if (payNoMado(p.inv)) resetPayForm(p.rc.method);', to: '' },
   { na: '読み直しを 待ってから 映す', ate: '(12)', f: APP, from: MATSU, to: '' },
   { na: '読み直しの 後に 欄を 空に する', ate: '(13)', f: APP, from: '        return reloadReceipts();\n      }\n      if (!ima()', to: '        return reloadReceipts().then(function () { resetPayForm(p.rc.method); });\n      }\n      if (!ima()' },
