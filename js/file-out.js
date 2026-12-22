@@ -207,13 +207,14 @@
     }, function (e) {
       var nm = e && e.name;
       if (nm === 'AbortError') return { how: 'share', cancelled: true, filename: filename };
-      if (nm === 'NotAllowedError') return tapToShare(go, filename, opts.onShared);
+      if (nm === 'NotAllowedError') return tapToShare(go, filename, opts.onShared, opts.mae);
       return hiraku();
     });
   }
   /* ★押し直しの「送る」ボタン★（共有は 指で 押した 時にしか 開けない）。確認の 画面（z-index 100）より 上に 出す */
   /* onShared＝帯から 押し直して ★送れた 時だけ★ 呼ぶ（「送った」印を ここで 付ける・やめた 時は 呼ばない・taiketsu 11-06 止3） */
-  function tapToShare(go, filename, onShared) {
+  /* mae＝帯を 押した 時、共有を 開く ★前に★ 呼ぶ（2026-12-22）。字を 返したら ★送らず★ その 字を 出す（古い 紙を 渡さない）。同期で 答える 事（待つと iPhone が 共有を 断る） */
+  function tapToShare(go, filename, onShared, mae) {
     var doc = global.document;
     if (!doc || !doc.body) return Promise.resolve({ how: 'need-tap', filename: filename });
     var old = doc.getElementById('fo-share');
@@ -234,6 +235,11 @@
     x.type = 'button'; x.className = 'btn'; x.textContent = '閉じる';
     var close = function () { if (bar.parentNode) bar.parentNode.removeChild(bar); };
     b.onclick = function () {
+      if (typeof mae === 'function') {
+        var dame = '';
+        try { dame = mae(); } catch (e3) { dame = '請求書を 確かめられなかったので 送って いません。閉じて もう一度 お試しください。'; }
+        if (dame) { msg.textContent = dame; if (b.parentNode) b.parentNode.removeChild(b); return; }
+      }
       go().then(function () { close(); if (typeof onShared === 'function') { try { onShared(); } catch (e2) {} } }, function (e) {
         if (e && e.name === 'AbortError') { close(); return; }
         msg.textContent = '送れませんでした（' + ((e && e.name) || '不明') + '）。閉じて もう一度 お試しください。';   /* ★黙らない★（taiketsu 任1） */

@@ -21,7 +21,14 @@ async function junbi(kw, o) {
   t.St.store.invoices.issue = (row) => { const c = row.snapshot.carry; t.okutta.push([c && c.grandTotal, row.lines[0].price]); return Promise.resolve({ ok: false, reason: '試験で 止めた' }); };
   let hanasu = null;
   t.win.SeikyuPdf.build = (h) => { t.kami = h; return new Promise((r) => { hanasu = () => r(new Uint8Array(3)); }); };
-  t.win.SeikyuOut.pdfOpen = (b, n, ji, tabi) => { t.tabi = tabi; return Promise.resolve(o.obi ? { how: 'need-tap' } : { how: 'open' }); };
+  /* honobi＝本物の 帯（file-out.js・iPhone で 1回目の 共有を 断られた 形） */
+  t.kyouyuu = 0;
+  if (o.honobi) {
+    const D = (k, v) => Object.defineProperty(t.win.navigator, k, { value: v, configurable: true }); let kai = 0;
+    D('userAgent', 'iPhone'); D('canShare', () => true);
+    D('share', () => { if (kai++ === 0) return Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })); t.kyouyuu++; return Promise.resolve(); });
+    t.win.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
+  } else t.win.SeikyuOut.pdfOpen = (b, n, ji, tabi) => { t.tabi = tabi; return Promise.resolve(o.obi ? { how: 'need-tap' } : { how: 'open' }); };
   const osu = async (ji) => { for (const b of [...t.doc.querySelectorAll('#list-body button')].filter((x) => ji.test(x.textContent))) {
     b.click(); await nemuru(60); if (t.St.cur && t.St.cur.id === 'dr') return; if (t.$('lv-ov').classList.contains('open')) { t.$('b-lv-back').click(); await nemuru(30); } } ok(false, '前提：下書きが 開かない'); };
   if (o.iriguchi === 'nyuryoku') { await osu(/修正/); t.A._go('scr-list'); await nemuru(60); }
@@ -33,6 +40,10 @@ async function junbi(kw, o) {
   ok(hanasu, '前提：紙が 始まらない');
   eq((/66,000/.test(t.kami) && !/36,000/.test(t.kami)), true, '前提：紙は 66,000');
   t.dekita = async () => { hanasu(); await nemuru(80); };
+  t.osu = osu;
+  t.obi = () => t.$('fo-share');
+  t.obiOsu = async () => { ok(t.$('fo-share-go'), '前提：帯の 釦が 無い'); t.$('fo-share-go').click(); await nemuru(80); };
+  t.okuranai = () => { eq(t.kyouyuu, 0, '★古い 紙を 送った★'); ok(t.obi() && /請求書が 変わったので 送って いません/.test(t.obi().textContent), '★帯の 訳★'); eq(!!t.$('fo-share-go'), false, '送る 釦が 残る'); };
   t.shirase = () => ['edit-err', 'lv-err', 'list-err'].map((i) => (t.$(i) && t.$(i).style.display !== 'none' ? t.$(i).textContent : '')).join('');
   t.hakkou = () => { eq(JSON.stringify(t.okutta), '[[66000,10000]]', '★発行に 送った 物★（' + t.shirase() + '）'); };
   t.tomaru = () => { eq(JSON.stringify(t.okutta), '[]', '★止まって いない★'); ok(KAWATTA.test(t.shirase()), '★訳★：' + t.shirase()); };
@@ -83,6 +94,21 @@ const SHIKEN = [
     const t = await junbi(kw); t.$('b-lv-back').click(); await nemuru(40); await t.dekita();
     eq(JSON.stringify(t.okutta), '[]', '★止まって いない★'); ok(/開いている 1通が 変わった/.test(t.shirase()), '★訳★：' + t.shirase());
   }],
+  ['11 帯を 残した まま 手で 発行 → 帯を 押しても 古い 紙を 送らない・「発行していません」と 言わない（入金あり・なし × 一覧・入力）', async (kw) => {
+    for (const iriguchi of ['ichiran', 'nyuryoku']) for (const ari of [true, false]) {
+      const t = await junbi(kw, { honobi: true, iriguchi }); await t.dekita(); ok(t.obi(), '前提：帯が 出ない');
+      t.St.store.invoices.issue = async (row) => { t.okutta.push(row.snapshot.carry.grandTotal); Object.assign(t.sb.T.pay_invoices.find((x) => x.id === 'dr'), JSON.parse(JSON.stringify(row)), { status: 'issued' }); return { ok: true, id: 'dr', no: row.no, bumped: 0 }; };
+      t.$('b-lv-back').click(); await nemuru(30); if (ari) await nyukin(t);
+      await t.osu(/修正/); t.$('b-issue').click(); await nemuru(80);
+      eq(t.okutta.join(), ari ? '36000' : '66000', '前提：手で 発行した 額');
+      await t.obiOsu(); t.okuranai(); eq(t.okutta.length, 1, '発行の 回数');
+      ok(!/発行していません/.test(t.shirase()), '★嘘の 訳★：' + t.shirase());
+    }
+  }],
+  ['12 帯で 待つ 間に 入金が 読める → 送らない・発行しない／変わらない → 1回 送れて 66,000 で 発行', async (kw) => {
+    let t = await junbi(kw, { honobi: true }); await t.dekita(); await nyukin(t); await t.obiOsu(); t.okuranai(); eq(t.okutta.length, 0, '発行の 回数');
+    t = await junbi(kw, { honobi: true }); await t.dekita(); await t.obiOsu(); eq(t.kyouyuu, 1, '送れた 回数'); eq(!!t.obi(), false, '帯が 残る'); t.hakkou();
+  }],
   ['10 seikyu/js・seikyu/lib に、同じ 囲いの 同じ 名前の 関数が 2つ 無い（後の 物が 黙って 上書きする）', async (kw) => {
     const aka = [];
     for (const d of ['../js/', '../lib/']) for (const n of fs.readdirSync(new URL(d, import.meta.url)).filter((x) => x.endsWith('.js'))) {
@@ -97,16 +123,22 @@ const SHIKEN = [
 
 const f = 'seikyu-app.js';
 const KURABE = 'if (S.cur === held && (!katami || kamiKata(held) !== katami)) {';
+const MAE = "if (S.cur === held && DOC.statusOf(held) === 'draft' && katami && kamiKata(held) === katami) return '';";
 const KOWASHI = [
   { ate: '2', na: '発行の 前の 比べ', f, from: KURABE, to: 'if (false) {' },
   { ate: '3', na: '発行の 前の 比べ', f, from: KURABE, to: 'if (false) {' },
-  { ate: '1', na: '同じ 時は 通す', f, from: KURABE, to: 'if (S.cur === held) {' },
-  { ate: '4', na: '元の 値を 並べて 比べる（前の 形）', f, from: 'PAPER.build(pi).html, String(v.no', to: 'JSON.stringify(orgPartnerOf(v)), String(v.no' },
+  { ate: '1 ', na: '同じ 時は 通す', f, from: KURABE, to: 'if (S.cur === held) {' },
+  { ate: '4', na: '元の 値を 並べて 比べる（前の 形）', f, from: 'kami, String(v.no', to: 'JSON.stringify(orgPartnerOf(v)), String(v.no' },
   { ate: '5', na: '同じ 時は 通す', f, from: KURABE, to: 'if (S.cur === held) {' },
   { ate: '8', na: '紙が 組めない 時は 違うと 見る', f, from: KURABE, to: 'if (S.cur === held && kamiKata(held) && kamiKata(held) !== katami) {' },
-  { ate: '6', na: '角印の「保存前」の 印を 比べる（前の 形）', f, from: 'PAPER.build(pi).html, String(v.no', to: 'PAPER.build(pi).html, sealPending ? 1 : 0, String(v.no' },
-  { ate: '7', na: '紙を 比べる', f, from: 'PAPER.build(pi).html, String(v.no', to: 'String(v.no' },
+  { ate: '6', na: '角印の「保存前」の 印を 比べる（前の 形）', f, from: 'kami, String(v.no', to: 'kami, sealPending ? 1 : 0, String(v.no' },
+  { ate: '7', na: '紙を 比べる', f, from: 'kami, String(v.no', to: 'String(v.no' },
   { ate: '9', na: '替わった 時の 訳', f, from: 'if (S.cur === held && (', to: 'if ((' },
+  { ate: '11', na: '帯の 前の 比べ', f, from: MAE, to: "if (true) return '';" },
+  { ate: '11', na: '帯の 前の 下書きか', f, from: MAE, to: "if (S.cur !== held || (katami && kamiKata(held) === katami)) return '';" },
+  { ate: '12', na: '帯へ 渡す', f: 'seikyu-out.js', from: ', mae: mae }', to: ' }' },
+  { ate: '12', na: '帯で 止める', f: 'file-out.js', from: 'if (dame) {', to: 'if (false) {' },
+  { ate: '12', na: '同じ 時は 送る', f, from: MAE, to: '' },
   { ate: '10', na: '名前を 戻す', f, from: 'function kamiKata(v) {', to: 'function jidoKata(v) {' },
 ];
 

@@ -248,7 +248,7 @@ const JI = '請求書 2026年10月分 見本工業株式会社 御中';
   T('⑱ 自動の 発行は 番号を 進めない（noBump）・倉庫は 重なったら 止める', /auto \? \{ noBump: true \} : undefined/.test(iss) && rd('seikyu/js/seikyu-store.js').indexOf("if (isDup(w.error) && opts && opts.noBump) return { ok: false") > 0, 'noBump が 無い');
   T('⑱ 納品書(b-delivery)は 自動の 発行に 入れない（docKind を 渡す）', app.indexOf("doPdf(n, 'open', 'delivery')") > 0, 'delivery の 呼びが 変わった');
   T('⑪ pdfDase は 取り消しの view を pdfView へ・下書きの view を pdfDraft（共有・字1行つき）へ・open を pdfOpen へ',
-    app.indexOf("how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi)") > 0, '振り分けが 違う');
+    app.indexOf("how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi, sumi && sumi.mae)") > 0, '振り分けが 違う');
   T('⑰ doPdf は 取り消し（void）かを pdfDase に 渡す', /miruJi, DOC\.statusOf\(S\.cur\) === 'void'\);/.test(app), '渡していない');
   T('⑰ 領収書PDF（落とす）は pdfSave（iPhone・iPad は 共有）を 通る・共有を 閉じた 時も 「作りました」と 言わない（shareMsg）',
     app.indexOf("OUT.pdfSave(bytes, name, shareTextFor(pi, '領収書'))") > 0 && app.indexOf("(shareMsg(r, '領収書 ' + pi.receipt.no + ' のPDF') || '領収書 ' + pi.receipt.no + ' のPDFを作りました。')") > 0, '通っていない');
@@ -263,7 +263,7 @@ const JI = '請求書 2026年10月分 見本工業株式会社 御中';
   T('⑮ 「印刷 / 送る」は 押した 時に 掴んだ 1通（okuttaWo(S.cur)）を 渡す・okutta を 裸で 渡さない（2026-11-09 3つ→1つ）',
     (ap.match(/var te = okuttaWo\(S\.cur\);/g) || []).length === 1 && !/[,(]\s*okutta\s*\)/.test(ap)
     && ap.indexOf('doOkuru(n, te);') > 0, '掴んでいない');
-  T('⑮ 帯から 送れたら 1通の 箱の 字も「渡しました」に', app.indexOf("var tabiSumi = function () { kyouyuModotta(); if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };") > 0 /* ★12-21 SLIM-A＝帯から 送れた 時も 共有から 戻った 印（1秒は 名前の 窓を 出さない）★ */ && app.indexOf('OUT.pdfOpen(bytes, name, okuriJi, tabiSumi)') > 0, '直していない');
+  T('⑮ 帯から 送れたら 1通の 箱の 字も「渡しました」に', app.indexOf("var tabiSumi = function () { kyouyuModotta(); if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };") > 0 /* ★12-21 SLIM-A＝帯から 送れた 時も 共有から 戻った 印（1秒は 名前の 窓を 出さない）★ */ && app.indexOf('OUT.pdfOpen(bytes, name, okuriJi, tabiSumi, sumi && sumi.mae)') > 0, '直していない');
   T('⑭ 取り消した 紙は「取り消した 見るだけの 紙」・送れない と 言う', app.indexOf("(DOC.statusOf(S.cur) === 'void') ? '取り消した 見るだけの 紙'") > 0 && app.indexOf("'取り消した 紙は 送れません。'") > 0, '字が 無い');
   const appCode = app.replace(/\/\*[\s\S]*?\*\//g, '');
   T('⑬ 押した 瞬間に okutta() を 呼ぶ 口が 無い（印刷 / 送る）', !/(doPdf|doOkuru)\([^)]*\);\s*okutta\(\)/.test(appCode) && appCode.indexOf('motoPrint') < 0
@@ -272,7 +272,7 @@ const JI = '請求書 2026年10月分 見本工業株式会社 御中';
     appCode.indexOf("|| akeJi(r, '領収書 ' + pi.receipt.no + ' のPDF'))") > 0 && (appCode.match(/別の窓で 開きました/g) || []).length === 1, '字が 違う');
   T('⑯ 請求/集計の ボタンは PDF を 作る 間 止めた まま（終わった 時に 戻す 値を 書き換える）',
     appCode.indexOf('if (m) m.d = v; else b.disabled = v;') > 0 && (appCode.match(/billBtnDis\(id, /g) || []).length === 4 && appCode.indexOf("'b-bk-print'") < 0, '戻す 値を 見ていない');
-  T('⑬ seikyu-out の pdfOpen は onShared を sharePdf へ 渡す', out.indexOf('return global.FileOut.sharePdf(bytes, filename, { text: text, onShared: onShared });') > 0, '渡していない');
+  T('⑬ seikyu-out の pdfOpen は onShared を sharePdf へ 渡す', out.indexOf('return global.FileOut.sharePdf(bytes, filename, { text: text, onShared: onShared, mae: mae });') > 0, '渡していない');
   /* ⑭ 見るだけの 知らせ */
   const vi = app.indexOf("if (how === 'view') {"), vb = app.slice(app.indexOf('box(okId, ((r && r.fellBack)', vi), app.indexOf('return;', app.indexOf('box(okId, ((r && r.fellBack)', vi)));   /* ★共有に 出さない（取り消し・パソコン・Android）の 知らせ★ */
   T('⑭ 未発行の 紙の 知らせは「見るだけ」・共有ボタンから 送れ と 言わない', vi > 0 && vb.indexOf('見るだけ') > 0 && vb.indexOf('共有ボタン') < 0 && vb.indexOf('送ってください') > 0, '字が 違う');

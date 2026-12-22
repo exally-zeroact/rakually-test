@@ -1951,11 +1951,11 @@
   function kamiKata(v) {
     if (!v || v !== S.cur) return null;
     var pi = null;
-    try { pi = paperInputOf(v, currentTax()); } catch (e) { return null; }
-    if (!pi) return null;
+    var kami = '';
+    try { pi = paperInputOf(v, currentTax()); if (!pi) return null; kami = PAPER.build(pi).html; } catch (e) { return null; }
     var ran = [];
     if (v === S.gamen) ['e-no', 'e-issue', 'e-due', 'e-subject', 'e-memo'].forEach(function (id) { var el = $(id); ran.push(el ? el.value : null); });
-    return JSON.stringify([PAPER.build(pi).html, String(v.no || '').trim(), v.partner_id || '', ran]);
+    return JSON.stringify([kami, String(v.no || '').trim(), v.partner_id || '', ran]);
   }
   function nakamiKata(v) {
     return JSON.stringify([v.partner_id, v.issue_ymd, v.due_ymd, v.tax_mode, v.rounding,
@@ -4281,7 +4281,7 @@
       /* 帯から 送れた 時＝印を 付けて 箱の 字も「渡しました」に（任a） */
       var tabiSumi = function () { kyouyuModotta(); if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };
       /* ★下書きの 見るだけは iPhone・iPad で 共有へ（url 無し）・取り消した 紙は 今まで通り 見るだけ★（2026-11-16） */
-      return (how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi) : OUT.pdf(bytes, name)).then(function (r) {
+      return (how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi, sumi && sumi.mae) : OUT.pdf(bytes, name)).then(function (r) {
         kyouyuNoAto(r);
         /* ★「送った」印は 済んだ 時だけ★（見るだけ・やめた・帯で 待つ 時は 付けない＝帯で 送れたら onShared で 付く） */
         if (how !== 'view' && typeof sumi === 'function' && !(r && (r.cancelled || r.how === 'need-tap'))) sumi();
@@ -4362,6 +4362,11 @@
           /* ★「送った」印は 発行できた 後★（止7＝下書きの 間は 何も 付かない） */
           if (held.status === 'issued' && typeof sumi0 === 'function') sumi0();
         });
+      };
+      /* ★帯が 残って いる 間に 手で 発行した・入金が 読めた・別の 1通を 開いた★＝古い 紙を 送らない（送った 後に 比べても 遅い・2026-12-22 taiketsu 止1） */
+      sumi.mae = function () {
+        if (S.cur === held && DOC.statusOf(held) === 'draft' && katami && kamiKata(held) === katami) return '';
+        return 'この PDF を 作った 後に 請求書が 変わったので 送って いません。閉じて もう一度「印刷 / 送る」を 押してください。';
       };
     } else if (how === 'open' && DOC.statusOf(S.cur) !== 'issued') how = 'view';
     var miruJi = (DOC.statusOf(S.cur) === 'void') ? '取り消した 見るだけの 紙' : 'まだ 発行していない 見るだけの 紙';

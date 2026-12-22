@@ -75,8 +75,9 @@
   /* ★2026-11-06 司さん「B」★ 共有に PDF と ★字1行★（text＝「請求書 2026年10月分 〇〇 御中」）を 渡す・url は 付けない
      ＝files だけ だと ホーム画面の アプリで LINE が 並ばない（10-30）。 */
   /* onShared＝帯から 押し直して 送れた 時に 呼ぶ（「送った」印・11-06 taiketsu 止3） */
-  function pdfOpen(bytes, filename, text, onShared) {
-    return global.FileOut.sharePdf(bytes, filename, { text: text, onShared: onShared });
+  /* mae＝帯を 押した 時、送る 前に 呼ぶ（字を 返したら 送らない・12-22） */
+  function pdfOpen(bytes, filename, text, onShared, mae) {
+    return global.FileOut.sharePdf(bytes, filename, { text: text, onShared: onShared, mae: mae });
   }
 
   /* ★未発行（下書き）の 紙は 見るだけ★（2026-11-06 コンサル談＝ダイコメと 揃える）
