@@ -392,9 +392,11 @@ async function run(label, appSrc) {
     eq(rec.opened.length, 0, '開いていない 筈');
     eq(rec.sent.length, 0, '★PDF が 作れなかったのに「渡した」印を 付けた★ ' + rec.sent.join(','));
     ok(/作れません/.test(txt('bk-err')), '★作れなかった 事を 言っていない★: ' + txt('bk-err'));
+    eq(txt('bk-ok'), '', '★作れなかったのに 緑が 残っている★');
     win.SeikyuPdf.build = moto;
     rec.sent.length = 0;
     $('b-bk-pdf').click(); await sleep(200);
+    eq(txt('bk-err'), '', '★作り直せたのに 前の 赤が 残っている★');
     eq(rec.sent.join(','), 'b', '★1社の 印刷 / 送る が 出来たのに 印が 付かない★ ' + rec.sent.join(','));
     await kaeru('bk-partner', '');
     rec.sent.length = 0;

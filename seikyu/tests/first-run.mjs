@@ -269,10 +269,13 @@ await T('★⑫-b 領収書PDFの 2度押しで 2枚 作らない・失敗の �
   eq(built, 3, '失敗の 試しで 作りに 行っていない');
   await new Promise((r) => setTimeout(r, 60));
   ok(/作れませんでした/.test(txt('pay-err')), '★失敗を 言っていない★：' + txt('pay-err'));
+  eq(txt('pay-ok'), '', '★作れなかったのに 緑が 残っている★');
   win.SeikyuPdf.build = () => { built++; return Promise.resolve(new Uint8Array([1, 2, 3])); };
   await oshu();
   eq(built, 4, '★失敗の 後に 鍵が 残り 次を 作れない★');
   await new Promise((r) => setTimeout(r, 120));
+  eq(txt('pay-err'), '', '★作り直せたのに 前の 赤が 残っている★');
+  ok(txt('pay-ok'), '★作れた 事を 言っていない★');
   /* ★紙を 組む所が 投げた 時★＝鍵を 取る前に 落ちるので 次も 作れる */
   const P = win.SeikyuPaper, motoBuild = P.build;
   let nageta = 0;
@@ -285,7 +288,10 @@ await T('★⑫-b 領収書PDFの 2度押しで 2枚 作らない・失敗の �
   const wazato = errs.slice(errMae).filter((x) => /紙を組めない（わざと）/.test(x)).length;
   eq(wazato, 1, 'わざと 投げた 落ちが 1件で ない');
   errs.splice(errMae, errs.length - errMae, ...errs.slice(errMae).filter((x) => !/紙を組めない（わざと）/.test(x)));
+  $('pay-err').textContent = '記録できませんでした（電波）';   /* ★別の 失敗の 知らせは PDF を 出しても 消さない★ */
   await oshu();
+  ok(/記録できませんでした/.test(txt('pay-err')), '★PDF を 出したら 入金の 失敗の 知らせが 消えた★');
+  $('pay-err').textContent = '';
   eq(built, 5, '★紙を 組む所が 投げた 後に 鍵が 残り PDF を 作れない★');
   await new Promise((r) => setTimeout(r, 120));
 });
@@ -328,6 +334,21 @@ await T('★⑬ 「印刷 / 送る」は 名前を 聞かず 落とさずに 別
   ok(opened === 'blob:test-pdf', '★納品書が 開いていない★（' + opened + '）');
   ok(/納品書/.test(txt('edit-ok')), '★納品書と 言っていない★：' + txt('edit-ok'));
   console.log('     ' + txt('edit-ok'));
+});
+
+/* ★緑と 赤を 同時に 出さない★（12-24 叩き直しの 止め：「作っています…」と「作れませんでした」が 並んだ／押し直して 出来ても 赤が 残った） */
+await T('★⑬-b 印刷 / 送る … 作れない時は 赤だけ・押し直して 出来たら 緑だけ', async () => {
+  A._go('scr-edit');
+  const btn = $('b-pdfopen'), P = win.SeikyuPdf, moto = P.build;
+  const oshu = async () => { btn.disabled = false; btn.click(); await new Promise((r) => setTimeout(r, 260)); };
+  P.build = () => Promise.reject(Object.assign(new Error('わざと'), { yomenai: true }));
+  await oshu();
+  ok(/もう1度 押してください/.test(txt('edit-err')), '★失敗を 言っていない★：' + txt('edit-err'));
+  eq(txt('edit-ok'), '', '★作れなかったのに 緑が 残っている★');
+  P.build = moto;
+  await oshu();
+  eq(txt('edit-err'), '', '★作り直せたのに 前の 赤が 残っている★');
+  ok(txt('edit-ok'), '★作れた 事を 言っていない★');
 });
 
 await T('★⑭ ここまで JSの落ちが 0（初めての人が 踏む道で 落ちない）', () => {

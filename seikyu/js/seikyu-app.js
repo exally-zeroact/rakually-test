@@ -1251,7 +1251,7 @@
   function billPdf(made, name, yobi) {
     box('bk-err', '');
     if (!pdfChuHajime()) { box('bk-ok', 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
-    box('bk-ok', yobi + 'を作っています…（' + made.length + '通・字を紙に埋め込むので 少し待ちます）');
+    pdfHajimeJi('bk-ok', yobi + 'を作っています…（' + made.length + '通・字を紙に埋め込むので 少し待ちます）');
     /* ★「渡した」印は 出来た 後だけ★（taiketsu 10-24 止2）＝作れなかった PDF で 印を 付けない。
        ★全社を まとめた PDF は 付けない★（取引先ごとに 送れない 物＝送った 証に ならない）。
        ★2026-11-09★ 前の「印刷」は 全社の まとめでも 付けていた（c88e8132 の 自分たちの 決め）＝1つに した 時に 付けない 側へ 揃えた */
@@ -1272,8 +1272,7 @@
           + (shirushi ? '' : '（全社の まとめは 取引先ごとに 送れないので「渡した」印は 付けません。取引先を 選んで 出すと 付きます）'));
       });
     }).catch(function (e) {
-      box('bk-ok', '');
-      box('bk-err', pdfDame(e, 'PDF'));
+      pdfDameJi('bk-ok', 'bk-err', e, 'PDF');
     }).then(pdfChuOwari, pdfChuOwari);
   }
   /** ★渡した 印★（一覧の「PDF」「印刷」と 同じ 決まり＝okutta）。読み直しは 最後に 1回だけ */
@@ -3127,7 +3126,7 @@
     /* ★作っている間の 2度押しで 2枚 作らない★（2026-11-19）＝請求書PDF（pdfDase）と 同じ 鍵を 使う。
        鍵は PAPER.build の 後で 取る（前だと PAPER.build が 投げた時に 鍵が 残り、全部の PDF が 断られる・taiketsu 止1） */
     if (!pdfChuHajime()) { box('pay-ok', 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
-    box('pay-ok', '領収書のPDFを作っています…（字を紙に埋め込むので 少し待ちます）');
+    pdfHajimeJi('pay-ok', '領収書のPDFを作っています…（字を紙に埋め込むので 少し待ちます）');
     PDF.build(built.html, { base: '../' }).then(function (bytes) {
       var miss = PDF.lastMissing ? PDF.lastMissing() : [];
       return (open ? OUT.pdfOpen(bytes, name, shareTextFor(pi, '領収書')) : OUT.pdfSave(bytes, name, shareTextFor(pi, '領収書'))).then(function (r) {
@@ -3140,7 +3139,7 @@
           + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : ''));
       });
     }).catch(function (e) {
-      box('pay-err', pdfDame(e, '領収書のPDF'));
+      pdfDameJi('pay-ok', 'pay-err', e, '領収書のPDF');
     }).then(pdfChuOwari, pdfChuOwari);
   }
 
@@ -4553,6 +4552,17 @@
     if (e && e.yomenai) return nani + 'が作れませんでした。PDFの 部品が 読めません。電波を 確かめて、この画面の まま もう1度 押してください。';
     return nani + 'が作れませんでした（' + (e && e.message) + '）。画面を 開き直して もう一度 お試しください。';
   }
+  /** ★緑（okId）と 赤（errId）を 同時に 出さない★（請求書・まとめ・領収書の 3つの 口・12-24 叩き直しの 止め）
+   *  始める 時＝前の「作れませんでした」だけ 消す（保存や 発行の 失敗の 赤は 残す）。窓を 移っていても 残らない よう 箱は 全部 見る */
+  function pdfHajimeJi(okId, ji) {
+    ['edit-err', 'lv-err', 'pay-err', 'bk-err'].forEach(function (id) {
+      var el = $(id);
+      if (el && /PDFが作れませんでした/.test(el.textContent || '')) { el.textContent = ''; show(el, false); }
+    });
+    box(okId, ji);
+  }
+  /** 作れなかった 時＝「作っています…」を 消してから 言う */
+  function pdfDameJi(okId, errId, e, nani) { box(okId, ''); box(errId, pdfDame(e, nani)); }
   function pdfDase(html, name, how, yobi, okId, errId, okuriJi, sumi, miruJi, toriKeshi) {
     lastPaperHtml = String(html || '');
     var PDF = global.SeikyuPdf;
@@ -4560,7 +4570,7 @@
     if (!pdfChuHajime()) { box(okId, 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
     /* how＝'open'（送る＝共有）／'view'（★未発行の 紙を 見るだけ＝共有に 渡さない★ 11-06）／'save'（落とす） */
     var open = (how === 'open' || how === 'view');
-    box(okId, yobi + 'を作っています…（字を紙に埋め込むので 少し待ちます）');
+    pdfHajimeJi(okId, yobi + 'を作っています…（字を紙に埋め込むので 少し待ちます）');
     PDF.build(html, { base: '../' }).then(function (bytes) {
       var bad = PDF.lastBadImages ? PDF.lastBadImages() : [];
       var miss = PDF.lastMissing ? PDF.lastMissing() : [];
@@ -4603,7 +4613,7 @@
       });
     }).catch(function (e) {
       /* ★逃げ道に ブラウザの 印刷を 出さない★＝紙に URL が 刷り込まれる */
-      box(errId, pdfDame(e, 'PDF'));
+      pdfDameJi(okId, errId, e, 'PDF');
     }).then(pdfChuOwari, pdfChuOwari);
   }
   /** ★開いた・保存した 時の 知らせ★（見本 exportInvoicePDF の 字と 同じ 中身・2026-11-09）
