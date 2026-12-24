@@ -211,7 +211,7 @@ const KOWASHI = [
   { na: '送り中も 欄を 見せる', ate: '(6)', f: APP, from: "show($('pay-form'), !tomari);", to: '' },
   { na: '一覧に 在っても 決めない', ate: '(7)', f: APP, from: "r = p.jotai === 'fumei' && receiptById(p.id);", to: 'r = null;' },
   { na: '別の 窓の 欄も 空に する', ate: '(9)', f: APP, from: 'if (payNoMado(p.inv)) resetPayForm(p.rc.method);', to: 'resetPayForm(p.rc.method);' },
-  { na: '箱を 描かない', ate: '(11)', f: APP, from: 'function payMachiEgaku() { payEgakinaosu(); drawNyukinBako(); kurikoshiEgaku(); }', to: 'function payMachiEgaku() { payEgakinaosu(); }' },
+  { na: '箱を 描かない', ate: '(11)', f: APP, from: '  function drawNyukinBako() {\n', to: '  function drawNyukinBako() {\n    return;\n' },
   { na: '古い 返事で 今の 控えを 消す', ate: '(12)', f: APP, from: 'if (ima()) payKimari(p, r.row, false);', to: 'if (true) payKimari(p, r.row, false);' },
   { na: '読めて いない 時も 足す', ate: '(13)', f: APP, from: 'if (S.receipts === null) return payYominaosu(v.id);', to: '' },
   { na: '読む 間の 止めを 外さない', ate: '(14)', f: APP, from: '      delete S.payYomi[id];\n', to: '' },

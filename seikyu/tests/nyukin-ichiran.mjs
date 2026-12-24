@@ -99,7 +99,7 @@ const SHIKEN = [
 const APP = 'seikyu-app.js', STO = 'seikyu-store.js';
 const KASANE = "    Object.keys(S.payOk).forEach(function (id) { if (!aru[id]) ato.push(Object.assign({}, S.payOk[id])); });\n";
 const KESHI = "    ato.forEach(function (r) { if (S.payKeshi[r.id] && !r.deleted_at) r.deleted_at = S.payKeshi[r.id]; });\n";
-const MATSU = "    nyukinWoIreru(S.receipts);\n    renderList();\n    payMachiEgaku();\n";
+const MATSU = "    nyukinWoIreru(S.receipts);\n    payMachiEgaku();\n";
 const KOWASHI = [
   { na: '記録できた 行を 重ねない', ate: '(1)', f: APP, from: KASANE, to: '' },
   { na: '消せた 行を 重ねない', ate: '(2)', f: APP, from: KESHI, to: '' },
@@ -112,7 +112,7 @@ const KOWASHI = [
   { na: '描き直しで 欄も 初めに 戻す', ate: '(9)', f: APP, from: 'try { renderPay(); } catch', to: 'try { resetPayForm(); renderPay(); } catch' },
   { na: '23505 を いつも 失敗に する', ate: '(10)', f: STO, from: 'if (isDup(w.error)) return ichigyou();', to: '' },
   { na: '0行でも ok と 言う', ate: '(10)', f: STO, from: 'return g ? dekita(g) : ichigyou();', to: 'return dekita(g);' },
-  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; S.keshiMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }', to: '' },
+  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; S.keshiMachi = {}; payMachiEgaku(); }', to: '' },
   { na: '記録の 後も 欄に 額を 残す', ate: '(12)', f: APP, from: 'if (payNoMado(p.inv)) resetPayForm(p.rc.method);', to: '' },
   { na: '読み直しを 待ってから 映す', ate: '(12)', f: APP, from: MATSU, to: '' },
   { na: '読み直しの 後に 欄を 空に する', ate: '(13)', f: APP, from: '        return reloadReceipts();\n      }\n      if (!ima()', to: '        return reloadReceipts().then(function () { resetPayForm(p.rc.method); });\n      }\n      if (!ima()' },

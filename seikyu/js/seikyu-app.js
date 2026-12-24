@@ -658,6 +658,7 @@
   function chouboReceipts() {
     var L = choubo();
     if (!L.ok || L.warn.length) return null;   // 数えられない 取引先が ある 時は 集計の 入金も「未確認」（0円と 言わない）
+    if (machiZen().length) return null;        // ★返事が 決まらない 入金が 1件でも ある★（件6）
     var out = [];
     Object.keys(L.byInv).forEach(function (id) {
       L.byInv[id].alloc.forEach(function (a) { out.push({ invoice_id: id, amount: a.amount, ymd: a.rc.ymd || '' }); });
@@ -670,6 +671,10 @@
     if (!L.ok) return DOC.paymentStateOf({ id: inv.id, grand_total: g }, null);
     if (inv && L.parts[String(inv.partner_id || '')] && L.parts[String(inv.partner_id || '')].voidWarn) {
       var sw = DOC.paymentStateOf({ id: inv.id, grand_total: g }, null); sw.voidWarn = true; return sw;   // 止めて 警告（未確認）
+    }
+    var ms = inv ? machiOf(inv.partner_id) : [];
+    if (ms.length) {                                                 // ★返事が 決まらない 入金が ある 取引先★（件6）
+      var sm = DOC.paymentStateOf({ id: inv.id, grand_total: g }, null); sm.machi = ms; return sm;
     }
     var c = inv && L.byInv[inv.id];
     if (!c) return DOC.paymentStateOf({ id: inv.id, grand_total: g }, S.receipts);   // 下書き・取り消し（帳簿の 外）
@@ -699,12 +704,16 @@
      ★相手は 今の 一覧の 紙で 見る★（送った 後に 紙の 取引先を 直した 時、その 入金は 新しい 相手の 物） */
   function machiOf(pid) {
     pid = String(pid || ''); if (!pid) return [];
+    return machiZen().filter(function (m) { return String(m.inv.partner_id || '') === pid; });
+  }
+  /** 決まって いない 控え 全部（取引先を 問わない＝集計が 使う） */
+  function machiZen() {
     var L = choubo();
     var hirou = function (hako, kesu) {
       return Object.keys(hako).map(function (k) {
         var p = hako[k], v = L.invById[p.inv];
-        return { kesu: kesu, rc: p.rc, inv: v || { id: p.inv, partner_id: p.aite, no: p.rc.invoice_no }, jotai: p.jotai };
-      }).filter(function (m) { return m.jotai !== 'kotowari' && String(m.inv.partner_id || '') === pid; });
+        return { kesu: kesu, rc: p.rc, inv: v || { id: p.inv, partner_id: p.aite, no: p.rc.invoice_no }, jotai: p.jotai, osoi: !!p.osoi };
+      }).filter(function (m) { return m.jotai !== 'kotowari'; });
     };
     return hirou(S.payMachi, false).concat(hirou(S.keshiMachi, true));
   }
@@ -913,6 +922,7 @@
       + repNote(src.list, repMonth || '')
       + (unk ? '<p class="hint">' + (choubo().warn.length
         ? esc(VOIDWARN + '（' + choubo().warn.map(function (id) { var pp = partnerById(id); return (pp && pp.data && pp.data.name) || id; }).join('・') + '）')
+        : (choubo().ok && machiZen().length) ? esc(machiJi(machiZen())).replace(/\n/g, '<br>')
         : '入金が読めていないので、入金と残りは出していません（0円ではありません）。') + '</p>' : '');
   }
 
@@ -945,6 +955,7 @@
     var s2 = reportOf(month, 'invoice', src.list);
     if (!s2 || !s2.seen) return { why: 'この月に 発行した請求書が ありません。' };
     if (s2.totals.paid === null && choubo().warn.length) return { why: VOIDWARN };
+    if (s2.totals.paid === null && choubo().ok && machiZen().length) return { why: machiJi(machiZen()) };
     if (s2.totals.paid === null) return { why: '入金が 読めていないので、集計の Excel は 作りません（入金0円の 表を 出さない為）。「もっと」の中の「読み直す」を 押してから もう一度 お試しください。' };
     var lb = month ? ymLabel(month) : 'ぜんぶ';
     /* 赤伝の 差し引きが ある 時だけ 列を 足す（画面の 表と 同じ） */
@@ -1628,6 +1639,7 @@
       drawKind();
       renderList();
       nyukinTsuita();
+      drawNyukinBako();  /* ★読み直しで × が 決まった 時は 箱も 消す★（件6） */
       payEgakinaosu();   /* ★入金の かぶせが 出ていれば 今の 帳簿で 描き直す★（一覧・請求/集計の 棚・読めた 印が 全部 新しく なった 後） */
       drawYomenai();
       if ($('b-issue')) drawIssueButton();
@@ -3228,6 +3240,9 @@
       rows += '<div class="tot-r"><span class="tot-l">この1通に充てた入金</span><span class="tot-v">（未確認）</span></div>'
         + '<div class="tot-r tot-g"><span class="tot-l">残り</span><span class="tot-v">（未確認）</span></div>'
         + (st.voidWarn ? '<p class="hint err">' + esc(VOIDWARN) + '</p>' : '');   /* ★止めた 訳を 返金を 直す 場所で 言う★ */
+      /* ★返事が 決まらない 入金の 訳★（件6）。この 1通の 足す 側は 下の 札（pay-machi）が 言うので 省く */
+      var hokaMs = (st.machi || []).filter(function (m) { return m.kesu || m.inv.id !== v.id; });
+      if (hokaMs.length) rows += '<p class="hint err">' + esc(machiJi(hokaMs)).replace(/\n/g, '<br>') + '</p>';
     } else {
       rows += '<div class="tot-r"><span class="tot-l">この1通に充てた入金</span><span class="tot-v">'
         + yen(st.paid) + ' 円' + (st.count ? '（' + st.count + '回）' : '') + '</span></div>';
@@ -3385,13 +3400,19 @@
           + '一覧の この請求書の［入金］を開いて「もう一度 確かめる」を押してください' + payWake(p);
       }
       return p.jotai === 'kotowari' ? '【' + p.dare + '】' + payKotowariJi(p) : '';
-    }).filter(Boolean).join('\n');
+    }).concat(machiZen().filter(function (m) { return m.kesu && m.osoi; }).map(function (m) { return machiJi([m]); }))   /* ★× の 返事が 遅い★（件6） */
+      .filter(Boolean).join('\n');
     ['list-nyukin', 'edit-nyukin'].forEach(function (id) {
       var e = $(id); if (!e) return;
       e.textContent = ji; e.style.whiteSpace = 'pre-line'; show(e, !!ji);
     });
   }
-  function payMachiEgaku() { payEgakinaosu(); drawNyukinBako(); kurikoshiEgaku(); }
+  /** ★入金か 控えが 動いた 後に 描く 物は この 1本★（件6）＝一覧の 状態・請求/集計（出ていれば）・入金の 窓・箱・入力の 繰越。
+   *  一覧が 描けなくても 送る・控えを 外す 手は 止めない */
+  function payMachiEgaku() {
+    try { renderList(); } catch (e) { console.error('★一覧を 描けませんでした★', e); }
+    billRedraw(); payEgakinaosu(); drawNyukinBako(); kurikoshiEgaku();
+  }
 
   /** 入金を1件 足す。★足すだけ＝前の記録を書き換えない★ */
   function addReceipt() {
@@ -3431,7 +3452,7 @@
       if (S.payOk !== oboe) return;                    // 別の 人で 入り直した 後に 着いた 返事
       if (r.ok) {                                      // ★入った 知らせは どの 回でも 効く★
         if (ima()) payKimari(p, r.row, false);
-        else { S.payOk[r.id] = r.row; nyukinWoIreru(S.receipts); renderList(); payEgakinaosu(); kurikoshiEgaku(); }
+        else { S.payOk[r.id] = r.row; nyukinWoIreru(S.receipts); payMachiEgaku(); }
         return reloadReceipts();
       }
       if (!ima() || p.kai !== kai) return;             // ★失敗は 今の 回の 物だけ★
@@ -3454,7 +3475,6 @@
     S.payOk[p.id] = row;
     if (payNoMado(p.inv)) resetPayForm(p.rc.method);
     nyukinWoIreru(S.receipts);
-    renderList();
     payMachiEgaku();
     if (!payNoMado(p.inv)) return;
     var a = DOC.receiptAmountOf(p.rc.amount);
@@ -3498,7 +3518,9 @@
     var g = receiptById(id) || {}, oboe = S.payKeshi;
     var k = S.keshiMachi[id] = { inv: g.invoice_id || vid, aite: (S.cur && S.cur.partner_id) || '',
       rc: { ymd: g.ymd || '日付なし', amount: g.amount, invoice_no: g.invoice_no || '' } };
-    payEgakinaosu(); kurikoshiEgaku();
+    /* ★期限を 過ぎても 控えが 残って いたら 箱で 言う★（件6）。止める 手は 控えを 外す 事だけ＝失敗の 返事が 来ても 読み直しが 返らない 間は 言う */
+    global.setTimeout(function () { if (S.keshiMachi[id] === k) { k.osoi = true; drawNyukinBako(); } }, PAY_KIGEN);
+    payMachiEgaku();
     return S.store.receipts.remove(id, toki).catch(function (e) {
       return { ok: false, reason: (e && e.message) || '通信できませんでした' };
     }).then(function (r) {
@@ -3509,15 +3531,14 @@
           .then(function () {
             if (S.payKeshi !== oboe) return;
             if (S.keshiMachi[id] === k) delete S.keshiMachi[id];
-            payEgakinaosu(); kurikoshiEgaku();
+            payMachiEgaku();
             if (payNoMado(vid)) box('pay-err', '消せませんでした（' + r.reason + '）');
           });
       }
       S.payKeshi[id] = toki;
       delete S.keshiMachi[id];
       nyukinWoIreru(S.receipts);
-      renderList();
-      payEgakinaosu(); kurikoshiEgaku();
+      payMachiEgaku();
       if (payNoMado(vid)) box('pay-ok', '入金の記録を1件 消しました。');
       return reloadReceipts();
     });
@@ -3557,7 +3578,7 @@
     return Promise.resolve().then(function () { return sb.auth.getSession(); }).then(function (r) {
       var id = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
       if (!id) return;
-      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; S.keshiMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }
+      if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; S.keshiMachi = {}; payMachiEgaku(); }
       S.mochinushi = id;
     }).catch(function (e) { console.error('★ログインの 持ち主を 読めませんでした★', e); });
   }
@@ -3570,9 +3591,7 @@
       console.error('★入金の 一覧を 読めませんでした★', e); return null;
     }).then(function (rs) {
       nyukinWoIreru(rs, ban);
-      renderList();
-      nyukinTsuita();
-      payEgakinaosu(); kurikoshiEgaku();
+      if (!nyukinTsuita()) payMachiEgaku();
       return S.receipts;   /* 捨てた 読みでなく 今の 一覧（payYominaosu の「読み直しました」を 嘘に しない） */
     });
   }
