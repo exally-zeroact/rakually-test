@@ -219,6 +219,11 @@ jobs:
       - name: ★自作PDFが iPhoneの中身(WebKit)でも 出るか (請求書/領収書・先頭%PDF-・化け0・20秒以内)
         if: ${{ !cancelled() }}
         run: node seikyu/tests/pdf-webkit.mjs
+      # ★紙の 字体を 機械に 入れる★（12-25）… 下の 試験は 紙を 字体の 読み込み なしで 描く＝無いと DejaVu（幅が 広い）で 測り、
+      #   客の 紙に 無い はみ出し（数字だけ 長い 振込先 14件）が 赤に なった。入れると 3206件 緑・前の CSS は 赤 546件（run 51619503949）
+      - name: ★紙の字体を CI の機械に入れる (入っていなければ赤)
+        if: ${{ !cancelled() }}
+        run: mkdir -p ~/.fonts && cp vendor/fonts/RkKami-*.ttf ~/.fonts/ && fc-cache -f && fc-match "Rk Kami:bold" | grep RkKami-Bold
       # ★（内訳）の表は 右端に 固定★（司さん 2026-10-12「振込先なかったらかってに左端に移動するし右端に固定してけや」）
       #   WebKit は 振込先が 空だと 内訳を 左へ 寄せて いた（右端 421px／合計の 右端 859px）。
       #   振込先の 箱は 左の 欄いっぱい・長い 口座は 字を 縮める（0.8 まで）→ それでも 入らなければ 名義を 2行目（行数に 数える）。

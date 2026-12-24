@@ -92,7 +92,9 @@ function mieru(o) {
 
 let fail = 0;
 await Promise.all(['chromium', 'webkit'].map(async (kind) => {
-  const b = await pwLaunch('kami-ji', await borrow('kami-ji', kind), undefined, kind);
+  /* ★CI の Linux の chromium は 字の 幅を 整数px に 丸める★＝客の 端末に 無い ずれ（1.8〜3.7px・24組とも 赤）に なる。
+     丸めを 切ると 24組とも 緑・最大 2.25px（12-25 に CI で 5通り 比べた・run 51619503949） */
+  const b = await pwLaunch('kami-ji', await borrow('kami-ji', kind), kind === 'chromium' ? { args: ['--font-render-hinting=none'] } : undefined, kind);
   const pg = await b.newPage({ viewport: { width: 900, height: 1300 } });
   let tomeru = !SELF;
   await pg.route(/RkKami-Bold/, (q) => { if (tomeru) { tomeru = false; return q.abort(); } return q.continue(); });
