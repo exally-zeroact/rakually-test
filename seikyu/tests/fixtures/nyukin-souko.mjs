@@ -35,6 +35,11 @@ function souko() {
       const r = Object.assign({}, q.v, { created_at: '2026-12-22T00:00:0' + (++ban) + 'Z' }); rows.push(r);
       return { data: q.sel ? [utsushi(r)] : null, error: null };
     }
+    if (q.op === 'upsert') {   /* id が 在れば 上書き・無ければ 足す（倉庫と 同じ） */
+      const r = rows.find((x) => x.id === q.v.id), v = utsushi(q.v);
+      if (r) Object.assign(r, v); else rows.push(Object.assign(v, { created_at: '2026-12-22T00:00:0' + (++ban) + 'Z' }));
+      return { data: null, error: null };
+    }
     const at = sb.hito ? rows.filter((r) => q.f.every((f) => f(r))) : [];   /* ★ログインが 無い＝誤りでなく 0行★（RLS と 同じ） */
     if (q.op === 'update') { at.forEach((r) => Object.assign(r, q.v)); return { data: q.sel ? utsushi(at) : null, error: null }; }
     const d = utsushi(at);

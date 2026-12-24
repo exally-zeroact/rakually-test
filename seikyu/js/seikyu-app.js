@@ -1890,6 +1890,8 @@
     var v = null;
     for (var i = 0; i < S.invoices.length; i++) if (S.invoices[i].id === id) v = S.invoices[i];
     if (!v) { box('list-err', 'この請求書が見つかりませんでした。「もっと」の中の「読み直す」を押してください。'); return; }
+    /* ★発行の 返事を 待つ 1通は 開かない★（件8c）＝開いた 窓は 下書きの 写しの まま 残り、発行の 後に 古い 額の 紙を 渡せた */
+    if (hakkoMachi(v)) { box('list-err', '発行の 返事を 待っています。少し 待ってから、もう一度 お試しください。'); return; }
     /* ★入力で 直している その 1通なら 入れ替えない★（打った 値の 紙を 見せる・閉じても 打ち続けられる） */
     var jibun = S.cur && S.cur === S.gamen && S.cur.id === id;
     if (jibun) { try { collect(); } catch (e) { /* 欄が 読めなくても 紙は 出す */ } }
@@ -4839,7 +4841,8 @@
     KURA_NI_KAKU.forEach(function (k) { if (v && (k in v)) o[k] = JSON.parse(JSON.stringify(v[k] === undefined ? null : v[k])); });
     return o;
   }
-  function ichiranNiUtsusu(utsushi, id, ban) {
+  /* hakkou＝true（発行の 返事・件8c）の 時だけ：下書きの 行にも 置く・行が 無ければ 先頭に 足す・取り消し済みには 置かない */
+  function ichiranNiUtsusu(utsushi, id, ban, hakkou) {
     if (!id || !utsushi || !Array.isArray(S.invoices)) return;
     /* ★一番 新しく 送った 分より 古い 返事は 置かない★（返事が 逆に 着いた 時に 古い 方で 上書きしない） */
     if (ban) { if ((S.utsushitaBan[id] || 0) > ban) return; S.utsushitaBan[id] = ban; }
@@ -4855,12 +4858,13 @@
         if (!gyou[i] || gyou[i].id !== id) continue;
         /* ★倉庫の 方が 先に 進んで いたら 置かない★（taiketsu 5回 止A・止B）＝返事を 待つ 間に 発行・取り消し・読み直しで 一覧の 行の 状態が
            送った 時と 変わって いれば、その 行の 方が 新しい（置くと 発行済みが 下書きに・取り消し済みが 発行済みに 戻り、集計と 繰越が ずれた） */
-        if (String(gyou[i].status || 'draft') !== String(utsushi.status || 'draft')) return null;
+        var ima = String(gyou[i].status || 'draft');
+        if (ima !== String(utsushi.status || 'draft') && !(hakkou && ima === 'draft')) return null;
         var n = gyou.slice();
         n[i] = Object.assign({}, gyou[i], JSON.parse(JSON.stringify(utsushi)));
         return n;
       }
-      return null;
+      return hakkou ? [Object.assign({ id: id }, JSON.parse(JSON.stringify(utsushi)))].concat(gyou) : null;
     };
     var mae = S.invoices, ato = (shurui === (S.listKind || S.docType || 'invoice')) ? kae(mae) : null;
     /* ★一覧が 見積の 時は 帳簿の 元（billInv）が 別の 配列★＝そちらも 替える */
@@ -4871,6 +4875,8 @@
       if (S.quotes === mae) S.quotes = ato;
       S.invoices = ato;
     }
+    /* ★発行の 前に 始まった 棚の 読みは 捨てる★（遅れて 着くと 下書きに 戻した）。まだ 読めて いなければ 読み直す（読み込み中の まま 残さない） */
+    if (hakkou && shurui === 'invoice') { if (S.billOk === true) _billNo++; else loadBillInv(); }
     if (ato || bato) kurikoshiEgaku();
   }
   /* ★★しまえなかった事を 黙らない★★（2026-10-14 指示役・taiketsu）
@@ -5158,6 +5164,9 @@
       totals: totalsOf(t),
       snapshot: snap, template_id: tplId,
     });
+    /* ★押した 時の 深い 写しを 送る★（件8c）＝data を 画面と 分け合うと、押した 後に 打った 字の 一部だけが 倉庫に 入った */
+    row = JSON.parse(JSON.stringify(row));
+    var okuttaGyo = null, okuriBan = 0, nushi = null;   /* 送った 時の 14列・番・ログインの 持ち主 */
     /* ★返事の 後は 送った 1通（hakko）に 付ける★（返事の 前に 一覧で 別の 1通を 開くと、その 1通に 発行の 番号が 付き、
        発行済みの 明細が 別の 1通の 明細で 上書きされた・taiketsu 10-23） */
     var hakko = S.cur;
@@ -5191,6 +5200,7 @@
     };
     return Promise.resolve(S.hozonChu).then(function () { return null; }, function () { return null; }).then(function () {
       if (!row.id && hakko.id) row.id = hakko.id;   /* ★しまいが 付けた id★＝その 下書きを 発行済みに する（2通に しない） */
+      okuttaGyo = gyoNoUtsushi(row); okuriBan = ++S.okuriBan; nushi = S.mochinushi;
       return S.store.invoices.issue(row, at, auto ? { noBump: true } : undefined);
     }).then(function (r) {
       owari();
@@ -5203,6 +5213,13 @@
       hakko.id = r.id; hakko.no = r.no; hakko.status = 'issued'; hakko.issued_at = at;
       ochiKesu(hakko);                 // ★発行で 中身も 倉庫に 入った＝「まだ 保存されていません」を 残さない★（taiketsu 10-14）
       hakko.snapshot = snap; hakko.totals = row.totals;
+      /* ★一覧の 読み直しを 待たずに 手元の 行も 発行済みに する★（件8c）＝読みが 遅い・落ちる 間、一覧の「確認」から 台帳 77,000 なのに 古い 66,000 の 紙を 渡せた。
+         ★上の 番号・状態・写し・合計を 入れた 後★（前に 置くと 出した 1通が 自分を 前回に 数える）・別の 人で 入り直して いたら 触らない */
+      if (r.id && r.no && S.mochinushi === nushi) {
+        okuttaGyo.no = r.no; okuttaGyo.status = 'issued'; okuttaGyo.issued_at = at;
+        ichiranNiUtsusu(okuttaGyo, r.id, okuriBan, true);
+        renderList();
+      }
       /* ★発行を 終えた 1通★（中身は 発行で 全部 倉庫に 入った＝次の「入力」は 白紙・owattaNoMama） */
       /* ★返事を 待つ 間に 打った 字は 発行の 中に 入っていない★（taiketsu 止1）＝送った 時と 同じ 中身の 時だけ
          終えた 印を 付けて「しまえた」に する。違えば 打ちかけの まま＝自動の しまいで 倉庫へ 送る */
