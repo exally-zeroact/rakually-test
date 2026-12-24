@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require_ = createRequire(import.meta.url);
 const FS = require_(path.join(ROOT, 'lib/font-slim.js'));
-const FONT = path.join(ROOT, 'vendor/fonts/BIZUDPGothic-Regular.ttf');
+const FONT = path.join(ROOT, 'vendor/fonts/RkKami-Regular.ttf');
 const SELF = process.argv.includes('--self-test');
 
 let pass = 0, fail = 0;
@@ -155,7 +155,7 @@ T('② 番号が 1つも 動いていない（対応表で 引き直す）', () 
 });
 
 /* ★③ 合成の字（部品を 組み合わせる字）★
-   ★この字体(BIZ UDPGothic)には 合成の字が 0個★（13,932字を 全部 数えた＝単体13,917・空15）。
+   ★この字体(RkKami)には 合成の字が 0個★（2026-12-24 対立役が 数えた）。
    ★0個 と 未測定を 混ぜない★ので、★合成の字を こちらで 1つ 作って★ その道を 測る。
    ＝字 A の 中身を「部品 B を 呼ぶ 合成の字」に 書き換えた 字体を 作り、
      A だけを 残すよう 頼んで ★B も 一緒に 残るか★を 見る。 */
@@ -186,6 +186,19 @@ T('③ 合成の字の 部品も 一緒に 残る（部品を 落とすと そ�
   ok(bLen >= bMoto && bLen > 0,
     '★部品が 落ちた★ 番号 ' + gB + '（元 ' + bMoto + 'B ／ 今 ' + bLen + 'B）');
   console.log('     作った 合成の字 ' + gA + ' → 部品 ' + gB + ' も 残った（' + bLen + 'B）');
+});
+
+T('⑦ 紙の字体は 数字 0〜9 が 全部 同じ幅（口座番号・金額の列が 揃う）', () => {
+  for (const f of ['RkKami-Regular.ttf', 'RkKami-Bold.ttf']) {
+    const b = fs.readFileSync(path.join(ROOT, 'vendor/fonts', f)), t = tables(b);
+    const nH = b.readUInt16BE(t.hhea.off + 34);
+    const w = [...'0123456789'].map((c) => {
+      const g = cmapLookup(b, t, c.codePointAt(0));
+      ok(g > 0, '★' + f + ' に 数字 ' + c + ' が 無い★');
+      return b.readUInt16BE(t.hmtx.off + Math.min(g, nH - 1) * 4);
+    });
+    ok(new Set(w).size === 1 && w[0] > 0, '★' + f + ' の 数字の 幅が ばらばら★ ' + w.join(','));
+  }
 });
 
 T('④ 使わない字は 空に なっている（本当に 軽くなった）', () => {

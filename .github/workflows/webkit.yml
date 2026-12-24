@@ -206,6 +206,12 @@ jobs:
       - name: ★自作PDF 紙の揃え方を そのまま写しているか (右端/左端が紙と同じ・自社4行の右端が揃う・化け0)
         if: ${{ !cancelled() }}
         run: node seikyu/tests/pdf-align.mjs
+      - name: ★紙の字と ご請求金額の下線が 画面とPDFで 揃うか (24通り・chromium と WebKit)
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/kami-ji.mjs
+      - name: ★上の見張りが わざと壊した紙を 赤に できるか
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/kami-ji.mjs --self-test
       # ★お客はiPhone＝中身はWebKit★（司さん 2026-08-30「知り合いに使ってもらう」）
       #   ★測っていない engine で「出る」と言わない★＝chromiumで出た だけでは 足りない。
       #   ここは「出る・本当にPDF・字が入る・化け0・待たされない」だけを見る

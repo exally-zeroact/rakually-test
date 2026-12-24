@@ -1273,7 +1273,7 @@
       });
     }).catch(function (e) {
       box('bk-ok', '');
-      box('bk-err', 'PDFが作れませんでした（' + (e && e.message) + '）。画面を 開き直して もう一度 お試しください。');
+      box('bk-err', pdfDame(e, 'PDF'));
     }).then(pdfChuOwari, pdfChuOwari);
   }
   /** ★渡した 印★（一覧の「PDF」「印刷」と 同じ 決まり＝okutta）。読み直しは 最後に 1回だけ */
@@ -2014,7 +2014,7 @@
     if (!v || v !== S.cur) return null;
     var pi = null;
     var kami = '';
-    try { pi = paperInputOf(v, currentTax()); if (!pi) return null; kami = PAPER.build(pi).html; } catch (e) { return null; }
+    try { pi = paperInputOf(v, currentTax()); if (!pi) return null; kami = PAPER.build(pi).html; if (global.KamiJi) kami = global.KamiJi.hazusu(kami);   /* ★画面の 字体は 紙の 中身では ない★（遅れて 読めた だけで「違う 紙」と 言わない） */ } catch (e) { return null; }
     var ran = [];
     if (v === S.gamen) ['e-no', 'e-issue', 'e-due', 'e-subject', 'e-memo'].forEach(function (id) { var el = $(id); ran.push(el ? el.value : null); });
     return JSON.stringify([kami, String(v.no || '').trim(), v.partner_id || '', ran]);
@@ -3140,8 +3140,7 @@
           + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : ''));
       });
     }).catch(function (e) {
-      box('pay-err', '領収書のPDFが作れませんでした（' + (e && e.message) + '）。'
-        + '「領収書」なら 印刷から 出せます。');
+      box('pay-err', pdfDame(e, '領収書のPDF'));
     }).then(pdfChuOwari, pdfChuOwari);
   }
 
@@ -4413,7 +4412,14 @@
   function kamiOnload() {
     /* ★表の load では いつも 縮め直す★（id を 入れ替えると 表に なった 方にも 効く） */
     if (this.id === 'pv') { fitPreview(); return; }
-    if (this.id === 'pv-ura' && kamiMachi && this.srcdoc === kamiMachi.html) kamiKaeru(kamiMachi.n);
+    if (this.id === 'pv-ura' && kamiMachi && this.srcdoc === kamiMachi.html) {
+      /* ★字体が 揃ってから 表へ★（打つたびに 代わりの 字が 一瞬 出ない）。遅い 電波は 260ms の 時計が 先に 入れ替える */
+      var n = kamiMachi.n, d = this.contentDocument, fs = [];
+      if (d && d.fonts && d.fonts.forEach) d.fonts.forEach(function (f) { fs.push(f.load()); });
+      if (!fs.length) { kamiKaeru(n); return; }
+      var go = function () { kamiKaeru(n); };
+      Promise.all(fs).then(go, go);
+    }
   }
   function kamiIkiru() {
     var v = S.cur;
@@ -4541,6 +4547,12 @@
     (m || []).forEach(function (x) { x.b.disabled = x.d; x.b.innerHTML = x.t; });
     try { applyPaperGate(); } catch (e) { /* 門は 次の 打鍵で 掛け直る */ }
   }
+  /** ★PDF が 作れない 時の 字は ここ1つ★（請求書・まとめ・領収書）。
+   *  部品・字体が 読めない＝もう1度 押せば 読み直す（画面を 開き直させない＝打ちかけを 失わせない）／ほかは 開き直し */
+  function pdfDame(e, nani) {
+    if (e && e.yomenai) return nani + 'が作れませんでした。PDFの 部品が 読めません。電波を 確かめて、この画面の まま もう1度 押してください。';
+    return nani + 'が作れませんでした（' + (e && e.message) + '）。画面を 開き直して もう一度 お試しください。';
+  }
   function pdfDase(html, name, how, yobi, okId, errId, okuriJi, sumi, miruJi, toriKeshi) {
     lastPaperHtml = String(html || '');
     var PDF = global.SeikyuPdf;
@@ -4591,8 +4603,7 @@
       });
     }).catch(function (e) {
       /* ★逃げ道に ブラウザの 印刷を 出さない★＝紙に URL が 刷り込まれる */
-      box(errId, 'PDFが作れませんでした（' + (e && e.message) + '）。'
-        + '画面を 開き直して もう一度 お試しください。');
+      box(errId, pdfDame(e, 'PDF'));
     }).then(pdfChuOwari, pdfChuOwari);
   }
   /** ★開いた・保存した 時の 知らせ★（見本 exportInvoicePDF の 字と 同じ 中身・2026-11-09）

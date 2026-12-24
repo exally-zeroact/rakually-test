@@ -18,7 +18,7 @@
  *   ＋ 字を ★埋め込む★ので 相手の端末に その字が 無くても 化けない。
  *
  * ★借り物（道具だけ）★ vendor/pdf-lib.min.js ／ vendor/fontkit.umd.min.js
- *   ／ vendor/fonts/BIZUDPGothic-Regular.ttf（OFL）
+ *   ／ vendor/fonts/RkKami-{Regular,Bold}.ttf（Noto Sans JP＋BIZ UDPゴシック・OFL）
  *   ★紙の形は 借りていない★（代行の様式は 使わない）。
  *
  * ★渡し口は 1本★＝出来たバイト列は ★FileOut.deliver★ へ渡す（ここでは 落とさない）。
@@ -42,7 +42,8 @@
   var ASSETS = {
     pdfLib: 'vendor/pdf-lib.min.js',
     fontkit: 'vendor/fontkit.umd.min.js',
-    font: 'vendor/fonts/BIZUDPGothic-Regular.ttf',
+    font: 'vendor/fonts/RkKami-Regular.ttf',
+    fontBold: 'vendor/fonts/RkKami-Bold.ttf',
   };
   var _cache = null;
 
@@ -52,15 +53,25 @@
     var b = base || '../';
     _cache = script(b + ASSETS.pdfLib, 'PDFLib')
       .then(function () { return script(b + ASSETS.fontkit, 'fontkit'); })
-      .then(function () { return fetch(b + ASSETS.font); })
-      .then(function (r) {
-        if (!r.ok) throw new Error('字が 読めません（' + b + ASSETS.font + '）');
-        return r.arrayBuffer();
-      })
-      .then(function (buf) {
-        return { PDFLib: window.PDFLib, fontkit: window.fontkit, fontBytes: buf };
+      .then(function () { return Promise.all([ASSETS.font, ASSETS.fontBold].map(function (f) {
+        return fetch(b + f).then(function (r) {
+          if (!r.ok) throw new Error('字が 読めません（' + b + f + '）');
+          return r.arrayBuffer();
+        });
+      })); })
+      .then(function (bufs) {
+        return { PDFLib: window.PDFLib, fontkit: window.fontkit, fontBytes: bufs[0], boldBytes: bufs[1] };
       });
+    /* ★読めなかった 時は 覚えない★＝電波が 戻って もう1度 押せば 読み直す（前は 画面を 開き直すまで ずっと 失敗した） */
+    _cache = _cache.catch(function (e) { throw yomenai(e); });
     return _cache;
+  }
+  /** ★部品・字体が 読めない 失敗★の 印（客への 案内＝seikyu-app の pdfDame が 分ける）。覚えた物は 捨てる */
+  function yomenai(e) {
+    _cache = null;
+    var x = new Error('PDFの 部品か 字体が 読めません：' + (e && e.message));
+    x.yomenai = true;
+    return x;
   }
   function script(src, globalName) {
     if (window[globalName]) return Promise.resolve();
@@ -179,6 +190,7 @@
           bold: (parseInt(pc.fontWeight, 10) || 400) >= 600,
           align: alignOf(pc, p),
           descent: descentOf(pc),
+          ls: parseFloat(pc.letterSpacing) || 0,      /* 字間（normal は 0） */
         });
       }
     }
@@ -266,10 +278,10 @@
     return 'left';
   }
 
-  /** 字の下に出る分（y をベースラインへ戻す為の目安） */
+  /** 字の下に出る分（y をベースラインへ戻す）。★紙の字体（RkKami）の hhea descent そのもの★・ブラウザは px に 丸める */
   function descentOf(pc) {
     var size = parseFloat(pc.fontSize) || 12;
-    return size * 0.18;                       // BIZ UD 系の 実測に近い値（下に出る分）
+    return Math.round(size * 0.288);
   }
 
   /* ═══ 色 ═══ */
@@ -300,7 +312,7 @@
       /* ★紙は まるごと1枚のHTML（<!DOCTYPE html> から）★＝
          ★iframe に そのまま 起こす★。div に入れると CSS が効かず ★真っ白になる★
          （2026-08-30 実際に 真っ白のPDFを 作った）。 */
-      return stage(html, o.css).then(function (st) {
+      return stage(html, o.css, a).then(function (st) {
         try {
           var d = st.doc;
           /* ★1枚ぶんの入れ物★＝この紙は .sheet（様式が増えても ここだけ見る） */
@@ -321,7 +333,7 @@
   }
 
   /** 紙を 画面の外で 起こす（★本物のCSSが 効いた状態★で 測る） */
-  function stage(html, extraCss) {
+  function stage(html, extraCss, a) {
     return new Promise(function (ok, ng) {
       var fr = document.createElement('iframe');
       fr.setAttribute('aria-hidden', 'true');
@@ -337,14 +349,20 @@
         var go = function () {
           ok({ doc: d, close: function () { try { document.body.removeChild(fr); } catch (e) { /* もう無い */ } } });
         };
-        /* ★字が 揃うまで 待つ★（揃う前に測ると 位置が ずれる） */
-        if (d.fonts && d.fonts.ready) d.fonts.ready.then(go, go);
-        else go();
+        /* ★刷る字体 そのもので 測る★（2026-12-24）＝下線・列・折り返しが 紙で ずれない。
+           当てられない 時は 作らない（違う幅で 測った紙を 黙って 渡さない）。 */
+        var yame = function (e) { try { document.body.removeChild(fr); } catch (e2) { /* もう無い */ } ng(yomenai(e)); };
+        try {
+          var FF = fr.contentWindow.FontFace;
+          Promise.all([[a.fontBytes, '400'], [a.boldBytes, '700']].map(function (x) {
+            return new FF('Rk Kami', x[0].slice(0), { weight: x[1] }).load().then(function (f) { d.fonts.add(f); });
+          })).then(go).catch(yame);
+        } catch (e) { yame(e); }
       };
       fr.onerror = function () { ng(new Error('紙を 起こせません')); };
       /* ★中身を 入れてから 置く★（先に置くと about:blank の load が 先に鳴って
          ★空の紙を 測ってしまう★＝2026-08-30 に 実際に 0字で 出た） */
-      fr.srcdoc = html;
+      fr.srcdoc = (window.KamiJi ? window.KamiJi.hazusu(html) : html);
       document.body.appendChild(fr);
     });
   }
@@ -400,45 +418,8 @@
          ここは ★字の 番号を 1つも 動かさず 形だけ 空にする★ので、
          合成の字も 番号も ずれようが 無い（lib/font-slim.js）。
          ★作れなければ 丸ごとに 戻す★＝軽くする為に 字を 落とさない。 */
-      var slim = null;
-      try {
-        /* ★この道具は 画面（window）に 居る★＝この lib は UMD なので global は 無い */
-        var FSL = (typeof window !== 'undefined') ? window.FontSlim : null;
-        if (!FSL) _slimInfo = { err: 'FontSlim が 読めていない' };
-        else if (!a.fontkit) _slimInfo = { err: 'fontkit が 無い' };
-        if (FSL && a.fontkit) {
-          var fk = a.fontkit.create(a.fontBytes);
-          var gid = {};
-          gid[0] = true;
-          /* ★字体が 持っていない字は 〓 に なる★（sanitize）＝その字も 要る */
-          var hiroi = ['〓'];
-          pages.forEach(function (p2) {
-            (p2.texts || []).forEach(function (t2) { hiroi.push(String(t2.s || '')); });
-          });
-          hiroi.join('').split('').forEach(function (ch) {
-            try {
-              var gs = fk.layout(ch).glyphs;
-              for (var i2 = 0; i2 < gs.length; i2++) gid[gs[i2].id] = true;
-            } catch (e2) { /* 出せない字は sanitize が 〓 に する */ }
-          });
-          /* ★字→番号の 対応表も 使う分だけに する★（番号は 元のまま＝壊れようが無い）
-             ★引けなくなった字は sanitize が 〓 に する★＝黙って 消えない。 */
-          var pairs = [], mita = {};
-          hiroi.join('').split('').forEach(function (ch) {
-            var cp = ch.codePointAt(0);
-            if (mita[cp]) return;                 /* ★同じ字を 2度 入れない★
-                                                     ＝対応表は 昇順で 重ならない事が 決まり */
-            mita[cp] = true;
-            try {
-              var gg = fk.glyphForCodePoint(cp);
-              if (gg && gg.id > 0) pairs.push([cp, gg.id]);
-            } catch (e4) { /* 持っていない字＝〓 に なる */ }
-          });
-          var list = Object.keys(gid).map(Number);
-          slim = FSL.slim(a.fontBytes, list, pairs);
-          _slimInfo = { moto: a.fontBytes.length, ato: slim ? slim.length : 0, ji: list.length, hiku: pairs.length };
-        }
-      } catch (e) { slim = null; _slimInfo = { err: String(e && e.message).slice(0, 120) }; }
+      _slimInfo = { moto: 0, ato: 0, ji: 0, hiku: 0 };
+      var slimR = slimOf(a, a.fontBytes, pages, false), slimB = slimOf(a, a.boldBytes, pages, true);
 
       return embedAll.then(function () {
         /* ★字を 使った分だけ 埋めるか★（既定は 今までどおり 丸ごと）
@@ -448,8 +429,11 @@
            ここは まだ 既定を 変えていない（下の 確かめが 通ってから 変える）。 */
         /* ★渡すのは 間引いた字体・でも subset は false★
            ＝pdf-lib の 壊れている 間引きの 道を 通らない。 */
-        return doc.embedFont(slim || a.fontBytes, { subset: (o.subset === true) });
-      }).then(function (font) {
+        var sub = { subset: (o.subset === true) };
+        return doc.embedFont(slimR || a.fontBytes, sub).then(function (r) {
+          return doc.embedFont(slimB || a.boldBytes, sub).then(function (b) { return [r, b]; });
+        });
+      }).then(function (fonts) {
         pages.forEach(function (pg) {
           var page = doc.addPage([PT_W, PT_H]);
           /* 塗り → 線 → 字 の順（後から置いた物が 上） */
@@ -472,11 +456,14 @@
               width: g.w * K, height: g.h * K });
           });
           pg.texts.forEach(function (t) {
+            var font = t.bold ? fonts[1] : fonts[0];
             var s = sanitize(t.s, font);
             if (!s) return;
+            /* ★字間も 写す★（題・口座番号）＝写さないと 画面より 詰まって 刷れた */
+            var ls = (t.ls || 0) * K, lsW = ls * Array.from(s).length;
             /* ★揃え方のとおりに 置く★（左端で置くと 右揃えが ばらける） */
             var size = t.size * K;
-            var wpt = font.widthOfTextAtSize(s, size);
+            var wpt = font.widthOfTextAtSize(s, size) + lsW;
             /* ★画面で 測った 幅に 収める★（司さん 2026-11-04「振込先の 数字と 名前も 被っとる」）
                PDF の 字体は 画面の 字体（DM Mono 等）より 幅が 広い 事が ある＝★隣の 字に 被る★。
                ⇒ 測った 幅より 広い 時だけ その 字を 小さく して 同じ 幅に 収める（狭い 時は 触らない）。 */
@@ -486,25 +473,54 @@
             var room = t.noFit ? 0 : roomOf(pg.texts, t) * K;
             if (room > 0 && wpt > room) {
               size = Math.max(size * room / wpt, t.size * K * 0.85);
-              wpt = font.widthOfTextAtSize(s, size);
+              wpt = font.widthOfTextAtSize(s, size) + lsW;
             }
             var x = t.x * K;
             if (t.align === 'right') x = t.xr * K - wpt;
             else if (t.align === 'center') x = (t.x + t.xr) / 2 * K - wpt / 2;
             var at = { x: x, y: PT_H - (t.y - t.descent) * K,
               size: size, font: font, color: rgbOf(t.color, rgb) };
+            if (ls) page.pushOperators(PDFLib.setCharacterSpacing(ls));
             page.drawText(s, at);
+            if (ls) page.pushOperators(PDFLib.setCharacterSpacing(0));
             _placed.push({ s: s, align: t.align, x: at.x, right: at.x + wpt,
               wantRight: t.xr * K, wantLeft: t.x * K, size: at.size, size0: t.size * K });
-            /* ★太字＝少しずらして もう1度★（代行と同じやり方）
-               ★取り出すと その字だけ 二重に見える★が、★紙は 正しい★。
-               字体を もう1つ 埋めると PDFが 倍（5.9MB）になるので こちらを 取る。 */
-            if (t.bold) page.drawText(s, Object.assign({}, at, { x: at.x + at.size * 0.03 }));
           });
         });
         return doc.save();
       });
     });
+  }
+
+  /** ★使う字だけ 形を 残した 字体★（太さごと・作れなければ null＝丸ごと 埋める） */
+  function slimOf(a, bytes, pages, bold) {
+    try {
+      /* ★この道具は 画面（window）に 居る★＝この lib は UMD なので global は 無い */
+      var FSL = (typeof window !== 'undefined') ? window.FontSlim : null;
+      if (!FSL || !a.fontkit) { _slimInfo.err = FSL ? 'fontkit が 無い' : 'FontSlim が 読めていない'; return null; }
+      var fk = a.fontkit.create(bytes), gid = { 0: true }, pairs = [], mita = {};
+      /* ★字体が 持っていない字は 〓 に なる★（sanitize）＝その字も 要る。
+         ★sanitize と 同じく 1単位（s[i]）ずつ 見る★ */
+      var hiroi = '〓';
+      pages.forEach(function (p2) {
+        (p2.texts || []).forEach(function (t2) { if (!!t2.bold === bold) hiroi += String(t2.s || ''); });
+      });
+      hiroi.split('').forEach(function (ch) {
+        var cp = ch.codePointAt(0);
+        if (mita[cp]) return;                 /* ★同じ字を 2度 入れない★＝対応表は 重ならない事が 決まり */
+        mita[cp] = true;
+        try {
+          fk.layout(ch).glyphs.forEach(function (g) { gid[g.id] = true; });
+          var gg = fk.glyphForCodePoint(cp);
+          if (gg && gg.id > 0) pairs.push([cp, gg.id]);
+        } catch (e) { /* 持っていない字＝sanitize が 〓 に する */ }
+      });
+      var list = Object.keys(gid).map(Number);
+      var out = FSL.slim(bytes, list, pairs);
+      _slimInfo.moto += bytes.byteLength || 0; _slimInfo.ato += out ? out.length : 0;
+      _slimInfo.ji += list.length; _slimInfo.hiku += pairs.length;
+      return out;
+    } catch (e) { _slimInfo.err = String(e && e.message).slice(0, 120); return null; }
   }
 
   /** data URL → バイト列（★外へ 取りに行かない★） */

@@ -241,7 +241,7 @@ if (process.argv.includes('--self-test')) {
 }
 
 T('★押した時だけ読む物が 本当に 在る（名前だけ 逃がしていない）', () => {
-  ['vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/fonts/BIZUDPGothic-Regular.ttf']
+  ['vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/fonts/RkKami-Regular.ttf', 'vendor/fonts/RkKami-Bold.ttf']
     .forEach(function (rel) {
       const p2 = path.join(ROOT, rel);
       ok(fs.existsSync(p2), '★' + rel + ' が 無い（押しても PDFが 作れない）★');
@@ -249,7 +249,7 @@ T('★押した時だけ読む物が 本当に 在る（名前だけ 逃がし�
     });
   const src = fs.readFileSync(path.join(ROOT, 'seikyu/lib/seikyu-pdf.js'), 'utf8');
   ok(/vendor\/pdf-lib\.min\.js/.test(src), '★読む先が 書かれていない★');
-  console.log('     押した時に読む物 3本 … 実在');
+  console.log('     押した時に読む物 4本 … 実在');
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

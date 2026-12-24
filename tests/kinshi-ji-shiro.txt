@@ -20,3 +20,5 @@ kyuyo/img/tpl_strips.png	未測定1	ef54dfe26b96bba3	給与明細の 見本の �
 kyuyo/img/tpl_vstack.png	未測定1	138ebfab5f2c3503	給与明細の 見本の 絵（人名は 作り物・会社名＝自社・決め3）
 kyuyo/img/tpl_vstack2.png	未測定1	e0176bdc05f286c0	給与明細の 見本の 絵（人名は 作り物・会社名＝自社・決め3）
 vendor/fonts/BIZUDPGothic-Regular.ttf	未測定1	0753da0963c2fa25	借り物の 字形（BIZ UDPゴシック）＝字の 形だけ・中の 名前の 欄は 作った 会社
+vendor/fonts/RkKami-Bold.ttf	未測定1	ac96414ba8ec1a3d	借り物の 字形（Noto Sans JP＋BIZ UDPゴシック）＝字の 形だけ・名前の 欄は Rk Kami
+vendor/fonts/RkKami-Regular.ttf	未測定1	9cff399a00770fe6	借り物の 字形（Noto Sans JP＋BIZ UDPゴシック）＝字の 形だけ・名前の 欄は Rk Kami

@@ -74,6 +74,9 @@
        0.5pt と 同じ 1CSSpx に 丸めるので ★絵が 1ドットも 変わらなかった★。
        司さんが 見ていた「濃い 中計」は ★2CSSpx（絵の 上で 4px）★＝1.5pt。 */
   var RULE_SUM = '1.5pt';
+  /* ★ご請求金額の下線★だけ 字と 同じ 濃さ（2026-12-24 司さん「もう少し濃くせな意味ない」）。
+     太さは 締めの線と 同じ＝1pt だと ブラウザが 1px に 丸めて 明細の 罫と 同じ 太さに なる（測った） */
+  var GRAND_SEN = RULE_SUM;
   /* ★表の外側の余白は1つ★（司さん 2026-08-16「左揃えか中央か右かきっちりやれ」）
      明細・締め・控除・（内訳）で バラバラ（1.2mm と 3mm）だったので、
      ★数字の右端が表ごとに違う位置★に来ていた。ここで1つに決める。 */
@@ -1358,13 +1361,18 @@
         + (stamp ? '<div class="rc-stamp">' + esc(stamp) + '</div>' : '');
     }
 
+    /** 画面で 見せる 字体を 紙に 書き入れる（請求書も 領収書も ここ1つ・PDF は 外して 測る＝lib/kami-ji.js） */
+    function jiWo(h) {
+      if (typeof window === 'undefined' || !window.KamiJi) return h;
+      return h.replace('</head>', function () { return window.KamiJi.faces(h) + '</head>'; });
+    }
     if (isReceipt) {
       var rcHtml = '<div class="sheet">' + freeSealHtml() + headBlock(0, '') + grandBlock() + receiptBody() + '</div>';
       return {
-        html: '<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8">'
+        html: jiWo('<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1">'
           + '<title>' + esc(docTitle) + '</title>'
-          + '<style>' + css(TH, !!sealFree(g)) + '</style></head><body>' + rcHtml + '</body></html>',
+          + '<style>' + css(TH, !!sealFree(g)) + '</style></head><body>' + rcHtml + '</body></html>'),
         title: docTitle, templateId: inv.template_id || TEMPLATE_ID,
         cols: spec, colWidths: colW, pages: 1, docKind: 'receipt',
       };
@@ -1536,7 +1544,7 @@
       + '</body></html>';
 
     return {
-      html: html, title: docTitle, templateId: inv.template_id || TEMPLATE_ID,
+      html: jiWo(html), title: docTitle, templateId: inv.template_id || TEMPLATE_ID,
       cols: spec, colWidths: colW, pages: pages.length,
     };
   }
@@ -1558,7 +1566,11 @@
     return [
       '*{box-sizing:border-box;}',
       'html,body{margin:0;padding:0;background:#FFFFFF;color:' + INK + ';',
-      "font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-serif;",
+      /* ★字体は 紙に 1つ★（2026-12-24 司さん「印刷されるものと揃える」「もっと請求書らしいフォントに」）
+         'Rk Kami'＝PDF が 測る時に 当てる 字（Noto Sans JP と 同じ形・同じ幅）／画面は Noto Sans JP（lib/kami-ji.js）。
+         ★詰め（kerning・合字）は 使わない★＝幅が PDF と 同じ「1字ずつの 足し算」に なる。 */
+      "font-family:'Rk Kami','Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;",
+      'font-kerning:none;font-variant-ligatures:none;font-feature-settings:"kern" 0,"palt" 0;',
       '-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       /* ★1ページ＝A4の紙そのもの★（中身が少なくても紙の大きさは変わらない）
          ＝2枚目が「1枚目の途中」から始まらない。見本＝代行請求 invoice-pdf.js（addPage([A4]）。 */
@@ -1657,11 +1669,11 @@
          ★紙の幅いっぱいには引かない★（何に対する線か分からなくなる）／
          ★金額の下だけにもしない★（線が途中から始まって見える＝私の読み違い）。 */
       '.grand th.grand-l{font-size:12pt;font-weight:700;color:' + INK + ';text-align:left;width:1%;',
-      'border-bottom:' + HAIR + ' solid ' + LINE + ';}',
+      'border-bottom:' + GRAND_SEN + ' solid ' + INK + ';}',
       '.grand td.grand-v{font-size:20pt;font-weight:700;color:' + TH.grandInk + ';',
       'padding:0 0 1.5mm 12mm;text-align:left;width:1%;',
-      'border-bottom:' + HAIR + ' solid ' + LINE + ';',
-      "font-family:'DM Mono',ui-monospace,monospace;letter-spacing:.02em;}",
+      'border-bottom:' + GRAND_SEN + ' solid ' + INK + ';',
+      "}",
       '.grand-x{width:98%;}',
 
       /* 表の上の小さなキャプション【…】 */
@@ -1683,7 +1695,7 @@
       '.items .c-left{text-align:left;}',
       '.items .c-center{text-align:center;}',
       '.items .c-right{text-align:right;white-space:nowrap;',
-      "font-family:'DM Mono',ui-monospace,monospace;}",
+      "}",
       '.items .c-wrap{word-break:normal;overflow-wrap:break-word;}',
       '.items .c-nowrap{white-space:nowrap;}',
       /* ★消費税の 右に すきま★（2026-09-10 司さん「消費税を もう少し 金額側に 寄せて 間をもって」）
@@ -1721,13 +1733,13 @@
          合計行の左半分だけ塗られて見えた＝2026-08-15 スクショで発見） */
       '.items tfoot .r-sum th,.items tfoot .r-sum td{background:transparent;border-top:' + RULE_SUM + ' solid ' + LINE + ';',
       'border-bottom:0;padding:' + ROW_PAD + ';line-height:' + ROW_LH + ';font-weight:700;color:' + INK + ';}',
-      '.items tfoot .r-sum td{' + "font-family:'DM Mono',ui-monospace,monospace;}",
+      '.items tfoot .r-sum td{' + "}",
       '.c-sumlabel{text-align:left;white-space:nowrap;}',
       '.bsum{width:100%;border-collapse:collapse;font-size:9.5pt;margin:0;}',
       '.bsum th{text-align:left;font-weight:700;color:' + INK + ';border:0;border-top:' + RULE_SUM + ' solid ' + LINE + ';',
       'padding:1.8mm ' + EDGE + ';white-space:nowrap;}',
       '.bsum td{text-align:right;font-weight:700;color:' + INK + ';border:0;border-top:' + RULE_SUM + ' solid ' + LINE + ';',
-      'padding:1.8mm ' + EDGE + ';white-space:nowrap;' + "font-family:'DM Mono',ui-monospace,monospace;}",
+      'padding:1.8mm ' + EDGE + ';white-space:nowrap;' + "}",
 
       /* ★② 差し引く（控除）★ ★行の高さは明細と同じ★（左右の罫線をそろえる） */
       '.ded{width:100%;border-collapse:collapse;font-size:9.5pt;table-layout:fixed;}',
@@ -1736,7 +1748,7 @@
       'white-space:normal;word-break:normal;overflow-wrap:break-word;}',
       '.ded td{text-align:right;white-space:nowrap;' + cellBorder + 'padding:' + ROW_PAD + ';',
       'height:' + ROW_H + ';line-height:' + ROW_LH + ';',
-      "font-family:'DM Mono',ui-monospace,monospace;}",
+      "}",
       /* 右の見出しの行＝左の明細の見出しと同じ高さ・同じ見た目 */
       '.ded-hd th,.ded-hd td{background:' + TH.headBg + ';color:' + TH.headInk + ';font-weight:700;',
       'font-size:8.5pt;border:0;padding:' + ROW_PAD + ';line-height:1.35;height:auto;}',
@@ -1783,7 +1795,7 @@
       '.sums th{text-align:left;color:' + SUB + ';font-weight:400;border:0;',
       'padding:1.4mm ' + EDGE + ';white-space:nowrap;}',
       '.sums td{text-align:right;border:0;padding:1.4mm ' + EDGE + ';white-space:nowrap;',
-      "font-family:'DM Mono',ui-monospace,monospace;}",
+      "}",
       /* ★紙の中で一番 大きい金額は 頭の「ご請求金額」1つだけ★（給料明細の差引支給額と同じ）。
          締めの中は ★全部 小さく★＝どれを振り込むのか迷わせない。 */
       '.sums-g th{border-top:' + HAIR + ' solid ' + LINE + ';font-size:12pt;font-weight:700;color:' + INK + ';}',
@@ -1828,7 +1840,7 @@
       '.rates .rt-r{text-align:right;}',
       '.rates td{border:0;border-bottom:' + HAIR + ' solid ' + LINE + ';padding:' + ROW_PAD + ';',
       'height:' + ROW_H + ';line-height:' + ROW_LH + ';text-align:right;',
-      "white-space:nowrap;font-family:'DM Mono',ui-monospace,monospace;}",
+      "white-space:nowrap;}",
       /* ★中身の1列目も 見出しと同じ左そろえ★
          th は既定が中央寄せなので、指定を忘れると
          ★「区分」の下の「10% 対象」だけ 27.9px 右にずれる★（2026-08-16 実測・司さんの指摘⑦）。 */
@@ -1896,7 +1908,7 @@
       /* 名義は次の行（★毎回おなじ形★＝中途半端な所で折れない） */
       '.bank-nm{display:inline-block;margin-top:.6mm;}',
       '.bank-no{font-size:13pt;font-weight:700;letter-spacing:.06em;',
-      "font-family:'DM Mono',ui-monospace,monospace;}",
+      "}",
       '.note-h{font-size:8.5pt;color:' + SUB + ';margin-bottom:.8mm;}',
       '.note-b{display:block;width:100%;min-width:60mm;font-size:9.5pt;line-height:1.9;',
       'white-space:normal;word-break:normal;overflow-wrap:break-word;}',
@@ -1904,7 +1916,7 @@
       /* 次の紙へ送る時 */
       '.cont{margin:0 0 4mm;text-align:right;}',
       '.cont-l{display:block;font-size:9.5pt;color:' + SUB + ';white-space:nowrap;}',
-      '.cont-v{margin-left:6mm;color:' + INK + ";font-family:'DM Mono',ui-monospace,monospace;}",
+      '.cont-v{margin-left:6mm;color:' + INK + ";}",
       '.cont-n{display:block;font-size:10pt;color:' + INK + ';margin-top:1.5mm;white-space:nowrap;}',
 
       /* ── 領収書だけの物 ──────────────────────────────────

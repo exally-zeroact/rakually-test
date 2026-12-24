@@ -48,7 +48,7 @@ const ENTRIES = ['seikyu/index.html', 'index.html'];
    見張りが空振りする（2026-08-26 実測）。 */
 const GUARDS = ['seikyu', 'tests', 'scripts', '.github', 'package.json', 'tests-no-ci.json',
   'vercel.json', '.gitattributes', '.gitignore', 'CLAUDE.md', 'sw.js', 'docs', 'supabase',
-  /* ★押した時だけ読む物★＝自作PDFの道具と 字体（pdf-lib / fontkit / BIZ UDPGothic）。
+  /* ★押した時だけ読む物★＝自作PDFの道具と 字体（pdf-lib / fontkit / RkKami）。
      ★数える道具（dep-count）は 見つけられない★＝押した時に 読むので 参照が 書いていない。
      2026-08-31 実測：これが 抜けていて 本番で ★PDFが1枚も作れない★所だった
      （seikyu/tests/dep-guard の「押した時だけ読む物」が 赤で 捕まえた）。 */
@@ -613,7 +613,7 @@ console.log('\n★自己診断★');
     must(true, fs.existsSync(path.join(tmp, 'kyuyo/lib/shouhizei-ritsu.js')),
       '★法定の2本（消費税）も 一緒に運ばれている★');
     /* ★押した時だけ読む物★（自作PDFの道具と字体）＝数える道具では 見つからない */
-    ['vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/fonts/BIZUDPGothic-Regular.ttf']
+    ['vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/fonts/RkKami-Regular.ttf', 'vendor/fonts/RkKami-Bold.ttf']
       .forEach((f) => must(true, fs.existsSync(path.join(tmp, f)),
         '★' + f + ' が 運ばれていない（押しても PDFが 作れない）★'));
     must(true, fs.existsSync(path.join(tmp, 'lib/LICENSES-karimono.txt')),

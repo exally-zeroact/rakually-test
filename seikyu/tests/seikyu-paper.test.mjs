@@ -430,7 +430,10 @@ T('★★振込先は枠で囲って 口座番号を大きく等幅にする（�
   const body = pt((/\.note-b\{([^}]*)\}/.exec(css) || [])[1] || '');
   ok(pt(no) > body, '★口座番号が本文と同じ大きさ（一番 読みたい所なのに）★ '
     + pt(no) + ' vs ' + body);
-  ok(/DM Mono|monospace/.test(no), '口座番号が等幅でない');
+  /* ★紙の字体は 1つ★（2026-12-24 司さん「画面と 印刷を 揃える」）＝口座番号だけ 別の 字体に しない。
+     数字が 同じ幅か（等幅）は 字体の 中を tests/font-slim.test.mjs の ⑦ が 測る */
+  ok(!/font-family/.test(no), '★口座番号だけ 別の 字体★: ' + no);
+  ok(!/DM Mono|monospace/.test(css), '★紙に 別の 等幅の 字体が 残っている（画面と 印刷で 0 の 形と 幅が 変わる）★');
   /* ★紙の中で一番 大きい数字は「ご請求金額」のまま★（口座番号に食われない） */
   const grand = pt((/\.grand-v\{([^}]*)\}/.exec(css) || [])[1] || '');
   ok(grand > pt(no), '★口座番号が 請求金額より大きい（主役が入れ替わる）★');
@@ -608,7 +611,16 @@ T('★★紙の線は 役目ごとに 1種類（色は 1つ・太さは 2つま�
        ⇒ ①色は ★1つだけ★（濃さで 遊ばない）
          ②太さは ★2つまで★（細い罫／太い締め）
          ③太い方は ★締めの 4か所だけ★（数えて 確かめる） */
-  const css = PAPER.css();
+  /* ★ご請求金額の 下線だけ 字と 同じ 濃さ★（2026-12-24 司さん「もう少し濃くせな意味ない」）＝例外は この1本（左右の 2マス）。
+     太さは 締めの 線と 同じ。ここで 確かめて 外してから、残りを 今まで通り 数える */
+  const GRAND = 'border-bottom:1.5pt solid #333333;';
+  const zenbu = PAPER.css();
+  ['.grand th.grand-l{', '.grand td.grand-v{'].forEach((sel) => {
+    const i = zenbu.indexOf(sel);
+    ok(i >= 0 && zenbu.slice(i, zenbu.indexOf('}', i)).indexOf(GRAND) >= 0, '★ご請求金額の 下線が 違う★ ' + sel);
+  });
+  eq(zenbu.split(GRAND).length - 1, 2, '★濃い線が ご請求金額の 下 以外にも 在る★');
+  const css = zenbu.split(GRAND).join('');
   const found = {};
   for (const m of css.matchAll(/border(?:-top|-bottom|-left|-right)?\s*:\s*([^;}]+)/g)) {
     const v = m[1].trim();
