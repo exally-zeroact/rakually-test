@@ -103,7 +103,7 @@ const MATSU = "    nyukinWoIreru(S.receipts);\n    renderList();\n    payMachiEg
 const KOWASHI = [
   { na: '記録できた 行を 重ねない', ate: '(1)', f: APP, from: KASANE, to: '' },
   { na: '消せた 行を 重ねない', ate: '(2)', f: APP, from: KESHI, to: '' },
-  { na: '消した 直後に 映さない', ate: '(3)', f: APP, from: "      S.payKeshi[id] = toki;\n      nyukinWoIreru(S.receipts);\n", to: "      S.payKeshi[id] = toki;\n" },
+  { na: '消した 直後に 映さない', ate: '(3)', f: APP, from: "      S.payKeshi[id] = toki;\n      delete S.keshiMachi[id];\n      nyukinWoIreru(S.receipts);\n", to: "      S.payKeshi[id] = toki;\n      delete S.keshiMachi[id];\n" },
   { na: '読めない 一覧を 0件に する', ate: '(4)', f: APP, from: 'if (!Array.isArray(rs)) { S.receipts = null; return; }', to: 'if (!Array.isArray(rs)) rs = [];' },
   { na: '0行の 時に ログインを 見ない', ate: '(5)', f: STO, from: 'return u ? yomu() : null;', to: 'return yomu();' },
   { na: '0行の 時に もう1度 読まない', ate: '(7)', f: STO, from: 'return u ? yomu() : null;', to: 'return u ? rs : null;' },
@@ -112,7 +112,7 @@ const KOWASHI = [
   { na: '描き直しで 欄も 初めに 戻す', ate: '(9)', f: APP, from: 'try { renderPay(); } catch', to: 'try { resetPayForm(); renderPay(); } catch' },
   { na: '23505 を いつも 失敗に する', ate: '(10)', f: STO, from: 'if (isDup(w.error)) return ichigyou();', to: '' },
   { na: '0行でも ok と 言う', ate: '(10)', f: STO, from: 'return g ? dekita(g) : ichigyou();', to: 'return dekita(g);' },
-  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }', to: '' },
+  { na: '人が 替わっても 覚えを 持つ', ate: '(11)', f: APP, from: 'if (S.mochinushi && S.mochinushi !== id) { S.payOk = {}; S.payKeshi = {}; S.payMachi = {}; S.keshiMachi = {}; drawNyukinBako(); kurikoshiEgaku(); }', to: '' },
   { na: '記録の 後も 欄に 額を 残す', ate: '(12)', f: APP, from: 'if (payNoMado(p.inv)) resetPayForm(p.rc.method);', to: '' },
   { na: '読み直しを 待ってから 映す', ate: '(12)', f: APP, from: MATSU, to: '' },
   { na: '読み直しの 後に 欄を 空に する', ate: '(13)', f: APP, from: '        return reloadReceipts();\n      }\n      if (!ima()', to: '        return reloadReceipts().then(function () { resetPayForm(p.rc.method); });\n      }\n      if (!ima()' },

@@ -77,7 +77,8 @@ const SHIKEN = [
   ['C 入金を 送って いる 間に 入力へ 戻る → 返事 → 36,000', async (kw) => {
     const t = await junbi(kw); await t.shita(); t.A._go('scr-list'); t.akeru();
     const h = t.sb.tomeru(IRE); t.utsu(30000); t.osu(); await nemuru(20);
-    t.$('b-pay-back').click(); t.A._go('scr-edit'); await nemuru(40); t.go66();
+    t.$('b-pay-back').click(); t.A._go('scr-edit'); await nemuru(40);
+    eq(t.goukei(), '（未確認）', '★返事が 決まらない 間の 箱（件5）★');
     h(); await nemuru(60); await t.go36();
   }],
   ['D 描き直しを 通らずに 帳簿が 替わった → 1回目は 送らず 直して 見せる・2回目に 36,000', async (kw) => {
