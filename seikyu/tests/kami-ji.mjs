@@ -92,8 +92,8 @@ function mieru(o) {
 
 let fail = 0;
 await Promise.all(['chromium', 'webkit'].map(async (kind) => {
-  const b = await pwLaunch('kami-ji', await borrow('kami-ji', kind), undefined, kind);
-  const pg = await b.newPage({ viewport: { width: 900, height: 1300 } });
+  const b = await pwLaunch('kami-ji', await borrow('kami-ji', kind), kind === 'chromium' && process.env.X_ARGS ? { args: process.env.X_ARGS.split(' ') } : undefined, kind);
+  const pg = await b.newPage({ viewport: { width: 900, height: 1300 }, deviceScaleFactor: Number(process.env.X_DSF || 1) });
   let tomeru = !SELF;
   await pg.route(/RkKami-Bold/, (q) => { if (tomeru) { tomeru = false; return q.abort(); } return q.continue(); });
   await pg.goto('http://localhost:' + srv.address().port + '/seikyu/index.html', { waitUntil: 'load' });
