@@ -100,10 +100,10 @@ await Promise.all(['chromium', 'webkit'].map(async (kind) => {
   const T = async (n, f) => { try { const t = await f(); console.log('  ✓ [' + kind + '] ' + n + (t || '')); } catch (e) { fail++; console.log('  ✗ [' + kind + '] ' + n + ' — ' + (e && e.message)); } };
   if (SELF) {
     const SEN = 'border-bottom:1.5pt solid #333333';
-    const KOWASU = [['細い 下線', SEN, 'border-bottom:0.5pt solid #333333'], ['薄い 下線', SEN, 'border-bottom:1.5pt solid #B0B0B0'],
-      ['金額より 長い 下線', 'padding:0 0 1.5mm 12mm', 'padding:0 5mm 1.5mm 12mm'],
-      ['画面だけ 別の 字体', "font-family:'Rk Kami','Noto Sans JP'", "font-family:'Rk Kami',monospace"]];
-    for (const [n, from, to] of KOWASU) {
+    const KOWASU = [['細い 下線', SEN, 'border-bottom:0.5pt solid #333333', '同じ 太さ'], ['薄い 下線', SEN, 'border-bottom:1.5pt solid #B0B0B0', '同じ 濃さで ない'],
+      ['金額より 長い 下線', 'padding:0 0 1.5mm 12mm', 'padding:0 5mm 1.5mm 12mm', '画面の 下線の 右端'],
+      ['画面だけ 別の 字体', "font-family:'Rk Kami','Noto Sans JP'", "font-family:'Rk Kami',monospace", '違う']];
+    for (const [n, from, to, wake] of KOWASU) {
       await T('赤に できる：' + n, async () => {
         const h = kami(kumi[2], 2), w = h.split(from).join(to);
         ok(w !== h, '★差し込めていない★');
@@ -111,6 +111,7 @@ await Promise.all(['chromium', 'webkit'].map(async (kind) => {
         const o = await hakaru(pg, w);
         try { mieru(o); } catch (e) { aka = e.message; }
         ok(aka, '★壊しても 緑★');
+        ok(aka.includes(wake), '★狙いと 違う 訳で 赤★ ' + aka);   /* 別の 訳の 赤で 合格に しない（12-25） */
         return ' → ' + aka;
       });
     }
@@ -125,10 +126,11 @@ await Promise.all(['chromium', 'webkit'].map(async (kind) => {
       ok(o.n > 10000, '★2度目も 失敗★ ' + o.n);
     });
     await T('①②③ 24通り', async () => {
-      let max = 0;
+      let max = 0; const aka = [];   /* ★1つ目の 赤で 止めない★（残り 23組が 未測定に なった・12-25） */
       for (const [i, c] of kumi.entries()) {
-        try { max = Math.max(max, mieru(await hakaru(pg, kami(c, i)))); } catch (e) { throw new Error(JSON.stringify(c) + ' ' + e.message); }
+        try { max = Math.max(max, mieru(await hakaru(pg, kami(c, i)))); } catch (e) { aka.push(Object.values(c).join('/') + ' ' + e.message); }
       }
+      ok(!aka.length, aka.length + '組 … ' + aka.slice(0, 6).join(' ｜ '));
       return ' … ' + kumi.length + '通り・字の ずれ 最大 ' + max.toFixed(2) + 'px';
     });
   }
