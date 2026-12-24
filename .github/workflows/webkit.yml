@@ -281,6 +281,12 @@ jobs:
       - name: 同 わざと壊して赤になるか（noopener を 戻す／スマホの 分けを 外す）
         if: ${{ !cancelled() }}
         run: node seikyu/tests/okuru-mado.mjs --self-test
+      - name: ★紙を渡さなかった時の上の帯が どの幅でも読めて閉じられる（Chromium と WebKit・280〜440・横向き・パソコン）
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/shirase-haba.mjs
+      - name: 同 わざと壊して赤になるか
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/shirase-haba.mjs --self-test
       - name: ★備考の枠を出しても 紙から はみ出さない（18通り 実測・A4 1122.5px）
         if: ${{ !cancelled() }}
         run: node seikyu/tests/memo-waku.mjs

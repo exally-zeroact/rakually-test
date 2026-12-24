@@ -90,8 +90,8 @@
      送ると Safari が 頁の blob URL を 一緒に 渡す。＝下書きも 共有の 画面に 渡す（files と text だけ・url 無し）。
      パソコン・Android は FileOut.sharePdf が 今まで通り 開く／保存（pdfView と 同じ）。
      ★取り消した 紙は ここを 通さず pdfView（見るだけ）のまま★（本物と 見分けの つかない 紙を 1押しで LINE に 出さない・taiketsu 11-16 止1）。 */
-  function pdfDraft(bytes, filename, text) {
-    return global.FileOut.sharePdf(bytes, filename, { text: text });
+  function pdfDraft(bytes, filename, text, mae) {
+    return global.FileOut.sharePdf(bytes, filename, { text: text, mae: mae });
   }
   /* ★領収書の「領収書PDF」（落とす）★＝iPhone・iPad は Safari の PDF 画面へ 行かず 共有の 画面（「ファイルに保存」「プリント」も 並ぶ）。
      パソコン・Android は 今まで通り 落とす（deliver）。 */

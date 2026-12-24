@@ -435,6 +435,10 @@ jobs:
         run: node seikyu/tests/hito-kae.mjs
       - name: ★別の人で入り直す (直しを1つずつ外すと赤かの自己確認)
         run: node seikyu/tests/hito-kae.mjs --self-test
+      - name: ★紙を作る間・帯の間に発行／取り消しが済んだら その紙は渡さない (番号が進んだ古い紙を客へ送らない)
+        run: node seikyu/tests/kami-mon.mjs
+      - name: ★紙を渡さない門 (直しを1つずつ外すと赤かの自己確認)
+        run: node seikyu/tests/kami-mon.mjs --self-test
       # ★集計★（司さん 2026-08-30「競合が当たり前にしてる事は こちらも当たり前にしてな」）
       #   請求書ソフトは どこも 集計を持っていて うちだけ 無かった。測り方は 代行請求から借りた。
       - name: ★集計 月ごと・取引先ごと (下書き/取消/見積を混ぜない・入金が読めない時は0円と書かない)

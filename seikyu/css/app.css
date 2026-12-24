@@ -191,6 +191,18 @@
   border: 1px solid #C8ECD8; border-radius: 999px; padding: 6px 14px;
 }
 #kami-waku #paper-gate { margin: 12px 0 0; }
+/* ★紙を 渡さなかった 時の 知らせ★＝画面の 一番 上（かぶせ 100・名前の 窓 130・送る 帯 1000 より 上）。テスト版の 帯が 在れば その 下 */
+#shirase-obi {
+  display: none; position: fixed; left: 0; right: 0; top: var(--envbar-h, 0px); z-index: 1100;
+  align-items: center; gap: 12px; box-sizing: border-box;
+  padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));
+  background: #FFF8E1; color: #92500A; border-bottom: 1px solid #F4D8A8;
+  font-size: 14px; font-weight: 700; line-height: 1.6;
+}
+#shirase-obi.open { display: flex; }
+#shirase-obi-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#shirase-obi button { flex: none; width: auto; margin: 0; }
+@media print { #shirase-obi { display: none !important; } }
 /* ★帯「紙を見る」★＝狭い 画面だけ・下の タブ（約 54px）の すぐ上に 貼り付く 44px */
 #kami-obi {
   display: none; position: fixed; left: 0; right: 0; z-index: 29;

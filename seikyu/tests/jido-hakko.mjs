@@ -22,13 +22,13 @@ async function junbi(kw, o) {
   let hanasu = null;
   t.win.SeikyuPdf.build = (h) => { t.kami = h; return new Promise((r) => { hanasu = () => r(new Uint8Array(3)); }); };
   /* honobi＝本物の 帯（file-out.js・iPhone で 1回目の 共有を 断られた 形） */
-  t.kyouyuu = 0;
+  t.kyouyuu = 0; t.watashita = 0;
   if (o.honobi) {
     const D = (k, v) => Object.defineProperty(t.win.navigator, k, { value: v, configurable: true }); let kai = 0;
     D('userAgent', 'iPhone'); D('canShare', () => true);
     D('share', () => { if (kai++ === 0) return Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })); t.kyouyuu++; return Promise.resolve(); });
     t.win.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
-  } else t.win.SeikyuOut.pdfOpen = (b, n, ji, tabi) => { t.tabi = tabi; return Promise.resolve(o.obi ? { how: 'need-tap' } : { how: 'open' }); };
+  } else t.win.SeikyuOut.pdfOpen = (b, n, ji, tabi) => { t.watashita++; t.tabi = tabi; return Promise.resolve(o.obi ? { how: 'need-tap' } : { how: 'open' }); };
   const osu = async (ji) => { for (const b of [...t.doc.querySelectorAll('#list-body button')].filter((x) => ji.test(x.textContent))) {
     b.click(); await nemuru(60); if (t.St.cur && t.St.cur.id === 'dr') return; if (t.$('lv-ov').classList.contains('open')) { t.$('b-lv-back').click(); await nemuru(30); } } ok(false, '前提：下書きが 開かない'); };
   if (o.iriguchi === 'nyuryoku') { await osu(/修正/); t.A._go('scr-list'); await nemuru(60); }
@@ -47,6 +47,8 @@ async function junbi(kw, o) {
   t.shirase = () => ['edit-err', 'lv-err', 'list-err'].map((i) => (t.$(i) && t.$(i).style.display !== 'none' ? t.$(i).textContent : '')).join('');
   t.hakkou = () => { eq(JSON.stringify(t.okutta), '[[66000,10000]]', '★発行に 送った 物★（' + t.shirase() + '）'); };
   t.tomaru = () => { eq(JSON.stringify(t.okutta), '[]', '★止まって いない★'); ok(KAWATTA.test(t.shirase()), '★訳★：' + t.shirase()); };
+  /* ★2026-12-25 件KAMIMON★ 紙が 出来た 時に もう 中身が 違う＝渡しも しない（前は 渡してから 発行だけ 止めた）。訳は 上の 帯 */
+  t.watasanai = () => { eq(JSON.stringify(t.okutta), '[]', '★発行した★'); eq(t.watashita, 0, '★古い 紙を 渡した★'); ok(t.$('shirase-obi').classList.contains('open') && /請求書が 変わったので 送って いません/.test(t.$('shirase-obi-t').textContent), '★上の 帯の 訳★：' + t.$('shirase-obi-t').textContent); };
   return t;
 }
 const nyukin = async (t) => { t.sb.T.pay_receipts.push(RC('r9', 30000)); await t.A._loadList(); await nemuru(40); };
@@ -58,8 +60,8 @@ const SHIKEN = [
   ['1 何も 変わらない → 66,000 で 発行（一覧から・入力から）', async (kw) => {
     for (const iriguchi of ['ichiran', 'nyuryoku']) { const t = await junbi(kw, { iriguchi }); await t.dekita(); t.hakkou(); }
   }],
-  ['2 紙を 作る 間に 入金 30,000 が 読める → 発行しない・訳が 出る（一覧から・入力から）', async (kw) => {
-    for (const iriguchi of ['ichiran', 'nyuryoku']) { const t = await junbi(kw, { iriguchi }); await nyukin(t); await t.dekita(); t.tomaru(); }
+  ['2 紙を 作る 間に 入金 30,000 が 読める → 渡さない・発行しない・訳が 出る（一覧から・入力から）', async (kw) => {
+    for (const iriguchi of ['ichiran', 'nyuryoku']) { const t = await junbi(kw, { iriguchi }); await nyukin(t); await t.dekita(); t.watasanai(); }
   }],
   ['3 帯で 待つ 間（need-tap）に 入金が 読める → 送れた 後も 発行しない／読めない ままなら 発行', async (kw) => {
     let t = await junbi(kw, { obi: true }); await t.dekita(); eq(t.okutta.length, 0, '前提：まだ 送って いない'); await nyukin(t); t.tabi(); await nemuru(60); t.tomaru();
@@ -80,28 +82,29 @@ const SHIKEN = [
     let t = await junbi(kw, { mae2: async (x) => { x.A._pickSealUrl(IRO); await nemuru(20); } });
     ok(t.kami.includes(IRO), '前提：保存前の 印が 紙に 出て いない');
     await t.A._saveSealForTest(); await nemuru(40); eq(t.St.org.sealDataUrl, IRO, '前提：保存'); await t.dekita(); t.hakkou();
-    t = await junbi(kw); t.St.org = Object.assign({}, t.St.org, { sealDataUrl: IRO }); await t.dekita(); t.tomaru();
+    t = await junbi(kw); t.St.org = Object.assign({}, t.St.org, { sealDataUrl: IRO }); await t.dekita(); t.watasanai();
   }],
   ['7 明細・相手の 名前・会社の 住所が 変わる → 発行しない', async (kw) => {
-    let t = await junbi(kw); t.St.cur.lines[0].price = '20000'; await t.dekita(); t.tomaru();
-    t = await junbi(kw); t.St.partners[0].data.name = 'B商事'; await t.dekita(); t.tomaru();
-    t = await junbi(kw); t.St.org.addr = '別の県'; await t.dekita(); t.tomaru();
+    let t = await junbi(kw); t.St.cur.lines[0].price = '20000'; await t.dekita(); t.watasanai();
+    t = await junbi(kw); t.St.partners[0].data.name = 'B商事'; await t.dekita(); t.watasanai();
+    t = await junbi(kw); t.St.org.addr = '別の県'; await t.dekita(); t.watasanai();
   }],
   ['8 明細が 崩れて 紙が 組めない → 発行しない', async (kw) => {
-    const t = await junbi(kw); t.St.cur.lines[0].price = 'あ'; await t.dekita(); t.tomaru();
+    const t = await junbi(kw); t.St.cur.lines[0].price = 'あ'; await t.dekita(); t.watasanai();
   }],
-  ['9 別の 1通に 替わった → 発行しない・訳は「開いている 1通が 変わった」', async (kw) => {
-    const t = await junbi(kw); t.$('b-lv-back').click(); await nemuru(40); await t.dekita();
+  ['9 別の 1通に 替わった → 作る 間なら 渡さない／帯で 待つ 間なら 発行しない・訳は「開いている 1通が 変わった」', async (kw) => {
+    let t = await junbi(kw); t.$('b-lv-back').click(); await nemuru(40); await t.dekita(); t.watasanai();
+    t = await junbi(kw, { obi: true }); await t.dekita(); t.$('b-lv-back').click(); await nemuru(40); t.tabi(); await nemuru(60);
     eq(JSON.stringify(t.okutta), '[]', '★止まって いない★'); ok(/開いている 1通が 変わった/.test(t.shirase()), '★訳★：' + t.shirase());
   }],
-  ['11 帯を 残した まま 手で 発行 → 帯を 押しても 古い 紙を 送らない・「発行していません」と 言わない（入金あり・なし × 一覧・入力）', async (kw) => {
+  ['11 帯を 残した まま 手で 発行 → 帯が 消えて 古い 紙を 送れない・「発行していません」と 言わない（入金あり・なし × 一覧・入力）', async (kw) => {
     for (const iriguchi of ['ichiran', 'nyuryoku']) for (const ari of [true, false]) {
       const t = await junbi(kw, { honobi: true, iriguchi }); await t.dekita(); ok(t.obi(), '前提：帯が 出ない');
       t.St.store.invoices.issue = async (row) => { t.okutta.push(row.snapshot.carry.grandTotal); Object.assign(t.sb.T.pay_invoices.find((x) => x.id === 'dr'), JSON.parse(JSON.stringify(row)), { status: 'issued' }); return { ok: true, id: 'dr', no: row.no, bumped: 0 }; };
       t.$('b-lv-back').click(); await nemuru(30); if (ari) await nyukin(t);
       await t.osu(/修正/); t.$('b-issue').click(); await nemuru(80);
       eq(t.okutta.join(), ari ? '36000' : '66000', '前提：手で 発行した 額');
-      await t.obiOsu(); t.okuranai(); eq(t.okutta.length, 1, '発行の 回数');
+      eq(t.obi(), null, '★古い 紙の 帯が 残った★'); eq(t.kyouyuu, 0, '★古い 紙を 送った★'); eq(t.okutta.length, 1, '発行の 回数');
       ok(!/発行していません/.test(t.shirase()), '★嘘の 訳★：' + t.shirase());
     }
   }],
@@ -125,18 +128,19 @@ const f = 'seikyu-app.js';
 const KURABE = 'if (S.cur === held && (!katami || kamiKata(held) !== katami)) {';
 const MAE = "if (S.cur === held && DOC.statusOf(held) === 'draft' && katami && kamiKata(held) === katami) return '';";
 const KOWASHI = [
-  { ate: '2', na: '発行の 前の 比べ', f, from: KURABE, to: 'if (false) {' },
+  { ate: '2', na: '渡す 前の 比べ', f, from: "|| (mae ? mae() : '')", to: '' },
   { ate: '3', na: '発行の 前の 比べ', f, from: KURABE, to: 'if (false) {' },
   { ate: '1 ', na: '同じ 時は 通す', f, from: KURABE, to: 'if (S.cur === held) {' },
   { ate: '4', na: '元の 値を 並べて 比べる（前の 形）', f, from: 'kami, String(v.no', to: 'JSON.stringify(orgPartnerOf(v)), String(v.no' },
   { ate: '5', na: '同じ 時は 通す', f, from: KURABE, to: 'if (S.cur === held) {' },
-  { ate: '8', na: '紙が 組めない 時は 違うと 見る', f, from: KURABE, to: 'if (S.cur === held && kamiKata(held) && kamiKata(held) !== katami) {' },
+  { ate: '8', na: '紙が 組めない 時は 違うと 見る', f, from: MAE, to: "if (S.cur === held && (!kamiKata(held) || kamiKata(held) === katami)) return '';" },
   { ate: '6', na: '角印の「保存前」の 印を 比べる（前の 形）', f, from: 'kami, String(v.no', to: 'kami, sealPending ? 1 : 0, String(v.no' },
   { ate: '7', na: '紙を 比べる', f, from: 'kami, String(v.no', to: 'String(v.no' },
+  { ate: '9', na: '作る 間に 替わった', f, from: MAE, to: "if (S.cur !== held || (DOC.statusOf(held) === 'draft' && katami && kamiKata(held) === katami)) return '';" },
   { ate: '9', na: '替わった 時の 訳', f, from: 'if (S.cur === held && (', to: 'if ((' },
-  { ate: '11', na: '帯の 前の 比べ', f, from: MAE, to: "if (true) return '';" },
-  { ate: '11', na: '帯の 前の 下書きか', f, from: MAE, to: "if (S.cur !== held || (katami && kamiKata(held) === katami)) return '';" },
-  { ate: '12', na: '帯へ 渡す', f: 'seikyu-out.js', from: ', mae: mae }', to: ' }' },
+  { ate: '11', na: '手の 発行で 帯を 消す', f, from: 'tabi.parentNode.removeChild(tabi);', to: '' },
+  { ate: '12', na: '帯の 前の 比べ', f, from: MAE, to: "if (true) return '';" },
+  { ate: '12', na: '帯へ 渡す', f: 'seikyu-out.js', from: 'onShared: onShared, mae: mae }', to: 'onShared: onShared }' },
   { ate: '12', na: '帯で 止める', f: 'file-out.js', from: 'if (dame) {', to: 'if (false) {' },
   { ate: '12', na: '同じ 時は 送る', f, from: MAE, to: '' },
   { ate: '10', na: '名前を 戻す', f, from: 'function kamiKata(v) {', to: 'function jidoKata(v) {' },

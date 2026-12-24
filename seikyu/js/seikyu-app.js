@@ -4565,7 +4565,39 @@
   }
   /** 作れなかった 時＝「作っています…」を 消してから 言う */
   function pdfDameJi(okId, errId, e, nani) { box(okId, ''); box(errId, pdfDame(e, nani)); }
-  function pdfDase(html, name, how, yobi, okId, errId, okuriJi, sumi, miruJi, toriKeshi) {
+  /* ═══ 紙を 作る 間・帯の 間に 発行／取り消しが 済んだら その 紙は 渡さない（2026-12-25 件KAMIMON）═══
+     PDF を 作る 間に「発行する」を 押すと 番号が N→N+1 に 進み、N の 紙が 客へ・台帳は N+1 に なった。
+     ★番号は 見ない★＝台帳の 番号が 動くのは 発行の 時だけ＝必ず 状態も 変わる（下書きの 番号の 打ち直しは 今まで通り 渡る） */
+  function kamiGyo(id) {
+    var g = id ? (S.invoices || []).filter(function (x) { return x && x.id === id; })[0] : null;
+    return g ? DOC.statusOf(g) : '';
+  }
+  /** 紙を 組んだ 時の 控え（kamiMon に 渡す） */
+  function kamiOshita(held) { return { held: held, jotai: DOC.statusOf(held), id: held.id || '', gyo: kamiGyo(held.id) }; }
+  var KAMI_MACHI = '発行の 返事を 待って いるので、紙は 出して いません。返事の 後で もう一度 押してください。';
+  var KAMI_KAWATTA = 'この 紙を 作る 間に 請求書が 発行 または 取り消しに なったので、紙は 出して いません。もう一度 押してください。';
+  /** 渡して よければ ''・渡さない 時は その 訳の 字 */
+  function kamiMon(o) {
+    if (hakkoMachi(o.held)) return KAMI_MACHI;
+    if (DOC.statusOf(o.held) !== o.jotai) return KAMI_KAWATTA;
+    var ima = kamiGyo(o.id);
+    if (o.gyo && ima && ima !== o.gyo) return KAMI_KAWATTA;   /* 写しで 開いた 1通・別の 端末の 発行 */
+    return '';
+  }
+  /** ★画面の 上の 帯★＝どの 画面・かぶせの 上でも 見える。［閉じる］か 次の 印刷/送る・発行 まで 残る（recalc・fillEdit・loadList は 消さない） */
+  function shiraseObi(text) {
+    var b = $('shirase-obi'); if (!b) return;
+    $('shirase-obi-t').textContent = text || '';
+    b.classList.toggle('open', !!text);
+  }
+  /** 紙の ボタンを 押した 時＝前の 帯を 消し、返事待ちなら 断る（true＝断った） */
+  function kamiOsuMae(held) {
+    shiraseObi(held && hakkoMachi(held) ? KAMI_MACHI : '');
+    return !!(held && hakkoMachi(held));
+  }
+
+  /* mon＝渡す 直前（と 帯を 押した 時）に 呼ぶ 門。字を 返したら 渡さない（請求書の 紙だけ・領収書は 無し） */
+  function pdfDase(html, name, how, yobi, okId, errId, okuriJi, sumi, miruJi, toriKeshi, mon, held) {
     lastPaperHtml = String(html || '');
     var PDF = global.SeikyuPdf;
     if (!PDF) { box(errId, 'PDFを作る部品が読めていません。画面を開き直してください。'); return; }
@@ -4576,11 +4608,14 @@
     PDF.build(html, { base: '../' }).then(function (bytes) {
       var bad = PDF.lastBadImages ? PDF.lastBadImages() : [];
       var miss = PDF.lastMissing ? PDF.lastMissing() : [];
+      var dame = mon ? mon() : '';
+      if (dame) { box(okId, ''); shiraseObi(dame); return; }   /* 窓・共有・保存の 前＝「送った」印も 自動の 発行も 無し */
       /* 帯から 送れた 時＝印を 付けて 箱の 字も「渡しました」に（任a） */
       var tabiSumi = function () { kyouyuModotta(); if (typeof sumi === 'function') sumi(); box(okId, shareMsg({ how: 'share' }, yobi)); };
       /* ★下書きの 見るだけは iPhone・iPad で 共有へ（url 無し）・取り消した 紙は 今まで通り 見るだけ★（2026-11-16） */
-      return (how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi, sumi && sumi.mae) : OUT.pdf(bytes, name)).then(function (r) {
+      return (how === 'view' ? (toriKeshi ? OUT.pdfView(bytes, name) : OUT.pdfDraft(bytes, name, okuriJi, mon)) : open ? OUT.pdfOpen(bytes, name, okuriJi, tabiSumi, mon) : OUT.pdf(bytes, name)).then(function (r) {
         kyouyuNoAto(r);
+        if (held && r && r.how === 'need-tap' && $('fo-share')) $('fo-share')._kami = held;   /* どの 1通の 帯か（発行を 押したら 消す） */
         /* ★「送った」印は 済んだ 時だけ★（見るだけ・やめた・帯で 待つ 時は 付けない＝帯で 送れたら onShared で 付く） */
         if (how !== 'view' && typeof sumi === 'function' && !(r && (r.cancelled || r.how === 'need-tap'))) sumi();
         /* ★見るだけ（未発行）の 知らせ★＝共有ボタンから 送れ とは 言わない（blob の 窓から 送ると LINE に 開けない URL が 届く・taiketsu 11-06 止4） */
@@ -4628,6 +4663,7 @@
 
   /* sumi＝共有（か 開く）が 済んだ 後に 呼ぶ（「送った」印）。やめた・帯で 待つ・作れなかった 時は 呼ばない */
   function doPdf(name, how, docKind, yobi, sumi) {
+    if (kamiOsuMae(S.cur)) return;
     var pi = paperInput();
     if (!pi) { box('edit-err', '中身がまだ整っていないので、PDFが作れません。上の赤い印を直してください。'); return; }
     /* ★納品書は 同じ1通を 別の顔で出すだけ★（棚は増やさない） */
@@ -4640,7 +4676,7 @@
        ＝請求書の 下書きで、今の 発行と 同じ 検査（issueBlockReason）を 通る 時だけ。通らない 時は 今まで通り 見るだけ（発行しない）。
        「出た」＝共有で 送れた・窓が 開いた・保存した（やめた・作れなかった は 発行しない）。帯で 待つ 時は 送れた 時。 */
     /* ★確認の 窓の 後ろで 別の 1通を 打ちかけの 時は 発行しない★（発行の 描き直しで 打ちかけが 消える・taiketsu-naoshi 止1） */
-    var held = S.cur;
+    var held = S.cur, oshita = kamiOshita(held), mae = null;
     var jido = how === 'open' && !docKind && !!held && (held.doc_type || 'invoice') === 'invoice'
       && DOC.statusOf(held) === 'draft' && !issueBlockReason() && !(S.lookMae && S.lookMae.dirty);
     if (jido) {
@@ -4661,26 +4697,30 @@
         });
       };
       /* ★帯が 残って いる 間に 手で 発行した・入金が 読めた・別の 1通を 開いた★＝古い 紙を 送らない（送った 後に 比べても 遅い・2026-12-22 taiketsu 止1） */
-      sumi.mae = function () {
+      mae = function () {
         if (S.cur === held && DOC.statusOf(held) === 'draft' && katami && kamiKata(held) === katami) return '';
         return 'この PDF を 作った 後に 請求書が 変わったので 送って いません。閉じて もう一度「印刷 / 送る」を 押してください。';
       };
     } else if (how === 'open' && DOC.statusOf(S.cur) !== 'issued') how = 'view';
     var miruJi = (DOC.statusOf(S.cur) === 'void') ? '取り消した 見るだけの 紙' : 'まだ 発行していない 見るだけの 紙';
     pdfDase(built.html, name, how, yobi || (docKind === 'delivery' ? '納品書' : 'PDF'),
-      'edit-ok', 'edit-err', shareTextFor(pi, docKind === 'delivery' ? '納品書' : null), sumi, miruJi, DOC.statusOf(S.cur) === 'void');
+      'edit-ok', 'edit-err', shareTextFor(pi, docKind === 'delivery' ? '納品書' : null), sumi, miruJi, DOC.statusOf(S.cur) === 'void',
+      function () { return kamiMon(oshita) || (mae ? mae() : ''); }, held);
   }
 
   function doExcel(name) {
+    if (kamiOsuMae(S.cur)) return;
     var pi = paperInput(); if (!pi) return;
     /* ★自社のExcelを 覚えていれば そちらに 入れて出す★（覚えていなければ 今まで通り） */
-    var b = bookExcel(name);
+    var oshita = kamiOshita(S.cur);
+    var b = bookExcel(name, function () { return kamiMon(oshita); });
     if (b) {
       box('edit-ok', '自社の Excel に 入れています…');
       b.then(function (out) {
         box('edit-ok', '自社の Excel に 入れて 出しました（書いたセル ' + out.wrote.length + '個'
           + (out.skipped.length ? '／入れられなかった ' + out.skipped.length + '個' : '') + '）。');
       }).catch(function (e) {
+        if (e && e.kamiStop) { box('edit-ok', ''); shiraseObi(e.message); return; }
         if (e && e.dedStop) { box('edit-ok', ''); box('edit-err', e.message); return; }
         box('edit-err', '自社の Excel に 入れられませんでした（' + (e && e.message) + '）。'
           + '設定の「自社の請求書（Excel）を使う」で 読み直してください。');
@@ -5103,6 +5143,7 @@
       return Promise.resolve();
     }
     atoKesu();
+    shiraseObi('');
     /* ★押せない時は何もしない（歯止め。見た目＝灰色だけで守らない）★
        ここで断る時の言葉は ★下の元の検査がそのまま出す★。
        ボタンの中の短い理由と、押した後の長い説明を ★別々に書かない★
@@ -5181,6 +5222,9 @@
     if (jidoTimer) { clearTimeout(jidoTimer); jidoTimer = null; }
     S.hakkoChu = hakko;
     S.hakkoNo = row.no;
+    /* ★その 1通の 紙の 帯が 残って いれば 消す★（発行で 番号が 進むと 帯の 紙は 古い・別の 1通や 領収書の 帯は 触らない） */
+    var tabi = $('fo-share');
+    if (tabi && tabi._kami && hakkoMachi(tabi._kami)) tabi.parentNode.removeChild(tabi);
     var maeDirty = S.dirty;           /* 押した 時に 打ちかけ だったか */
     var owari = function () {
       if (S.hakkoChu === hakko) { S.hakkoChu = null; S.hakkoNo = ''; }
@@ -5868,7 +5912,7 @@
     });
   }
   /** 覚えた Excel に 値を入れて 出す（覚えていなければ null＝今まで通り） */
-  function bookExcel(name) {
+  function bookExcel(name, mon) {
     var B = bookLib(), saved = bookSaved();
     if (!B || !saved) return null;
     var pi = paperInput(); if (!pi) return null;
@@ -5888,7 +5932,7 @@
     }
     var vals = bookVals(pi);
     var bytes = b64ToBytes(saved.b64);
-    return bookFill(B, saved, bytes, vals, name, pi);
+    return bookFill(B, saved, bytes, vals, name, pi, mon);
   }
   var BOOK_DED_MSG = 'この請求書には 控除が あります。覚えた 自社の Excel には 控除を 入れる 場所が 無いので、'
     + '出すと 控除前の 額に なります。PDF で 出すか、設定で「Rakunallyの紙に 戻す」と Rakunally の Excel で 控除まで 出せます。';
@@ -5941,7 +5985,8 @@
       grandTotal: Number(tax.grandTotal || 0),
     };
   }
-  function bookFill(B, saved, bytes, vals, name, pi) {
+  /* mon＝保存の 直前の 門（入力の「Excel」だけ・まとめの Excel は 渡さない） */
+  function bookFill(B, saved, bytes, vals, name, pi, mon) {
     var inv = pi.inv || {}, tax = pi.tax || {};
     /* ★読み直してから 書く★＝fill は「入れる先のマスが 元のファイルに在るか」を
        ★srcInfo で 確かめてから★ 書く作り。渡さないと ★全部のマスが「無い」と見えて 断られる★
@@ -5953,6 +5998,8 @@
       return B.fill(bytes, saved.plan, vals, lineMap, info);
     }).then(function (out) {
       if (!out || !out.ok) throw new Error((out && out.reason) || '書けませんでした');
+      var dame = mon ? mon() : '';
+      if (dame) { var ek = new Error(dame); ek.kamiStop = true; throw ek; }
       return OUT.pdf(out.bytes, name.replace(/\.[A-Za-z0-9]+$/, '') + '.xlsx').then(function () {
         return out;
       });
@@ -8022,6 +8069,7 @@
     /* ★確認で 出した 紙の ボタン★＝作り方は 入力画面と 同じ 1本（doPdf/doOkuru）。
        ★S.cur は lookPaper が すでに その1通に している★ので そのまま 使える。 */
     /* ★戻る道は 1つ★＝「← 一覧へ戻る」。下のタブの「一覧」でも 戻れる。 */
+    if ($('b-shirase-tojiru')) $('b-shirase-tojiru').onclick = function () { shiraseObi(''); };
     if ($('b-lv-back')) $('b-lv-back').onclick = function () { lookClose(); };
     if ($('b-pay-back')) $('b-pay-back').onclick = function () { payClose(); };
     if ($('pay-ov')) $('pay-ov').onclick = function (e) { if (e.target === this) payClose(); };
