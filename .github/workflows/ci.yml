@@ -427,6 +427,10 @@ jobs:
         run: node seikyu/tests/hakko-gyou.mjs
       - name: ★発行した行の写し (直しを1つずつ外すと赤かの自己確認)
         run: node seikyu/tests/hakko-gyou.mjs --self-test
+      - name: ★取引先ごとに選んだ振込口座を発行の控えにも残す (発行した後の紙だけ会社の口座が全部載るのを防ぐ)
+        run: node seikyu/tests/kouza-utsushi.mjs
+      - name: ★振込口座の選びの控え (直しを1つずつ外すと赤かの自己確認)
+        run: node seikyu/tests/kouza-utsushi.mjs --self-test
       # ★集計★（司さん 2026-08-30「競合が当たり前にしてる事は こちらも当たり前にしてな」）
       #   請求書ソフトは どこも 集計を持っていて うちだけ 無かった。測り方は 代行請求から借りた。
       - name: ★集計 月ごと・取引先ごと (下書き/取消/見積を混ぜない・入金が読めない時は0円と書かない)

@@ -75,7 +75,7 @@ const NOT_TESTS = {
   'tests/fake-supa.js': 'テスト用のSupabaseモック（他テストが読む部品）',
   'kyuyo/tests/_kyaku_no_michi_de_katazukeru.mjs': '★試験が 足した 人を「客の 道」で 片づける 手順★（確定を取り消す→札を開く→詳細設定→削除・全部 本物のclick）。5本の 実ブラウザ試験が 読む 部品で、単体では 走らない（ブラウザが 要る）。★中身は 5本が 走るたび 実際に 使われる＝走っていない 紙では ない★。_hairu.mjs と 同じ扱い。',
   'seikyu/tests/fixtures/tpl-kumi-osu.mjs': '★設定 ▸ 紙の様式で 型と［No.］［備考］［控除］の 釦を 押して 様式を 選ぶ 手順★（TPL-KIRIKAE・12-21）。tpl-ask-ui／tpl-kiku-ui／seikyu-ui／settei-wake-ui が 読む 部品で 単体では 走らない（テストではない）',
-  'seikyu/tests/fixtures/nyukin-souko.mjs': '★入金の 試験の 偽の 倉庫と 支度★（12-22）。nyukin-ichiran／nyukin-2do／kuri-egaki／yomi-jun／hakko-tome／shuukei-tome／hakko-gyou が 読む 部品で 単体では 走らない（テストではない）',
+  'seikyu/tests/fixtures/nyukin-souko.mjs': '★入金の 試験の 偽の 倉庫と 支度★（12-22）。nyukin-ichiran／nyukin-2do／kuri-egaki／yomi-jun／hakko-tome／shuukei-tome／hakko-gyou／kouza-utsushi が 読む 部品で 単体では 走らない（テストではない）',
   'tests/_takasa.mjs': '★押す物の 決めた 高さと 押せる所の 物差し★（botan-takasa と 請求書の 試験3本が 読む 部品・テストではない・11-20）',
   'tests/repo-supa.mjs': 'このリポジトリの接続先(js/supa-config.js)を返す部品。実DBに触る道具が読む（テストではない）',
   'tests/dbtest-seed.mjs': 'DB-testに種データを入れる手動ツール（CIから叩かない）',
