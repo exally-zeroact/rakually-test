@@ -115,7 +115,9 @@
 
     function uid() {
       return Promise.resolve(sb.auth.getUser()).then(function (r) {
-        return (r && r.data && r.data.user && r.data.user.id) || null;
+        var id = (r && r.data && r.data.user && r.data.user.id) || null;
+        /* ★opts.hito＝この 画面を 開いた 人★（請求書が 渡す・2026-12-25 件HITO）＝別の 人に 替わったら 書かない。渡さない 画面は 今と 同じ */
+        return (opts.hito && id !== opts.hito) ? null : id;
       }).catch(function () { return null; });
     }
     function me() {

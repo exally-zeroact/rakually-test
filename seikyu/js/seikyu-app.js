@@ -8420,10 +8420,10 @@
   }
 
   /* ログインが済んでから呼ばれる（seikyu/js/auth.js） */
-  function attach(sb) {
+  function attach(sb, hito) {
     S.sb = sb;
-    S.suite = global.SuiteData.create({ client: sb });
-    S.store = global.SeikyuStore.create({ client: sb, suite: S.suite });
+    S.suite = global.SuiteData.create({ client: sb, hito: hito || null });
+    S.store = global.SeikyuStore.create({ client: sb, suite: S.suite, hito: hito || null });
     hydrateShouhizei(sb);
     bind();
     /* ★消した 取引先の 名前も 読む★（2026-10-23 ⑤）＝読めなくても 止めない（前の 出方に 戻るだけ） */
@@ -8463,8 +8463,14 @@
     });
   }
 
+  /* ★倉庫に まだ 無い 物が 在るか★（ログインの 札が 言う・2026-12-25 件HITO）＝確認の 窓の 後ろの 1通と 返事待ちの 発行も 数える */
+  function uchikake() {
+    return !!(S.dirty || (S.lookMae && S.lookMae.dirty) || S.hakkoChu || Object.keys(S.ochita || {}).length);
+  }
+
   global.SeikyuApp = {
     attach: attach,
+    uchikake: uchikake,
     _state: S,          // テストから中を見るため（画面の外からは使わない）
     _go: goScreen,
     _new: newInvoice,

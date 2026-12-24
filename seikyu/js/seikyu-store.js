@@ -61,9 +61,12 @@
     };
     var nowIso = opts.now || function () { return new Date().toISOString(); };
 
+    /* ★最初の 人の 物だけ★（2026-12-25 件HITO）＝同じ 画面で 別の 人に 替わったら 居ない 事に する（前の 人の 中身を 次の 人の 倉庫へ 書かない） */
+    var hito = opts.hito || null;
+    function sonoHito(id) { if (!id) return null; if (!hito) hito = id; return id === hito ? id : null; }
     function uid() {
       return Promise.resolve(sb.auth.getUser())
-        .then(function (r) { return (r && r.data && r.data.user && r.data.user.id) || null; })
+        .then(function (r) { return sonoHito(r && r.data && r.data.user && r.data.user.id); })
         .catch(function () { return null; });
     }
 

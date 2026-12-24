@@ -13,7 +13,7 @@ export const ok = (c, m) => { if (!c) throw new Error(m); };
 const utsushi = (x) => JSON.parse(JSON.stringify(x));
 
 /* 作り物の 倉庫：★答えは 呼ばれた 時の 中身★で 決まり、tomeru した 1本だけ 後から 返る（＝古い 読みの 後着） */
-function souko() {
+export function souko() {
   const T = {
     pay_org: [{ account_id: 'u1', data: { yago: '自社' } }],
     pay_partners: [{ id: 'pB', account_id: 'u1', sort: 0, data: { name: 'B社', honor: '御中' }, deleted_at: null }],
@@ -30,17 +30,20 @@ function souko() {
     const i = sb.tsugi.findIndex((x) => x.kagi === kagi);
     if (i >= 0) return sb.tsugi.splice(i, 1)[0].fn(q);
     const rows = T[t] || (T[t] = []);
+    /* ★sb.kabe＝人ごとの 壁（RLS）★（hito-kae.mjs だけが 立てる）＝自分の 行だけ 見える・他人の 名前では 書けない */
+    if (sb.kabe && (q.op === 'insert' || q.op === 'upsert') && (!sb.hito || q.v.account_id !== sb.hito)) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
     if (q.op === 'insert') {
       if (rows.some((r) => r.id === q.v.id)) return { data: null, error: { code: '23505', message: 'duplicate key value' } };
       const r = Object.assign({}, q.v, { created_at: '2026-12-22T00:00:0' + (++ban) + 'Z' }); rows.push(r);
       return { data: q.sel ? [utsushi(r)] : null, error: null };
     }
     if (q.op === 'upsert') {   /* id が 在れば 上書き・無ければ 足す（倉庫と 同じ） */
-      const r = rows.find((x) => x.id === q.v.id), v = utsushi(q.v);
+      const r = rows.find((x) => (t === 'pay_org' ? x.account_id === q.v.account_id : x.id === q.v.id)), v = utsushi(q.v);
+      if (r && sb.kabe && r.account_id !== sb.hito) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
       if (r) Object.assign(r, v); else rows.push(Object.assign(v, { created_at: '2026-12-22T00:00:0' + (++ban) + 'Z' }));
       return { data: null, error: null };
     }
-    const at = sb.hito ? rows.filter((r) => q.f.every((f) => f(r))) : [];   /* ★ログインが 無い＝誤りでなく 0行★（RLS と 同じ） */
+    const at = sb.hito ? rows.filter((r) => (!sb.kabe || r.account_id === sb.hito) && q.f.every((f) => f(r))) : [];   /* ★ログインが 無い＝誤りでなく 0行★（RLS と 同じ） */
     if (q.op === 'update') { at.forEach((r) => Object.assign(r, q.v)); return { data: q.sel ? utsushi(at) : null, error: null }; }
     const d = utsushi(at);
     return q.hitotsu ? { data: d[0] || null, error: null } : { data: d, count: d.length, error: null };
