@@ -3827,7 +3827,7 @@ await TA('7b. ★確認の 窓の 後ろで 別の 1通が 打ちかけなら �
   eq(db.pay_invoices.filter((x) => x.status === 'issued').length, n0, '★打ちかけの 別の 1通が あるのに 発行された★');
 });
 
-await TA('7b. ★確認の 窓を 閉じた 後に 発行が 断られたら 一覧に 知らせが 見える（taiketsu 11-17 止2＝紙は 出たのに 台帳は 下書きの まま・知らせは 入力の 箱で 誰も 読めない）', async () => {
+await TA('7b. ★紙を 作る 間に 確認の 窓を 閉じたら 紙を 渡さず・発行せず、訳が 画面の 上の 帯に 見える（taiketsu 11-17 止2・件KAMIMON＝前は 紙だけ 出て 台帳は 下書きの まま）', async () => {
   await jidoNyuryoku();
   const st = win.SeikyuApp._state;
   const J = { id: 'iv_J_betsu', account_id: 'u1', doc_type: 'invoice', no: 'J-001', status: 'draft', partner_id: 'pt_b',
@@ -3847,13 +3847,16 @@ await TA('7b. ★確認の 窓を 閉じた 後に 発行が 断られたら 一
     st.listKind = 'invoice'; st.listReadOk = true;
     const issueTxt = String(win.SeikyuApp._issueBlockReasonForTest());
     const modosu = jidoPdfNise();
+    const O = win.SeikyuOut, maeO = [O.pdfOpen, O.pdfDraft, O.pdfView]; let watashita = 0;
+    O.pdfOpen = O.pdfDraft = O.pdfView = () => { watashita++; return Promise.resolve({ how: 'open' }); };
     $('b-pdfopen').click();      /* ★PDF を 作る 間に 窓を 閉じる（帯・戻るの 道）★ */
     $('b-lv-back').click();
     await sleep(1500);
-    modosu();
+    modosu(); [O.pdfOpen, O.pdfDraft, O.pdfView] = maeO;
     const row = db.pay_invoices.find((x) => x.id === 'iv_J_betsu');
-    eq(row.status, 'draft', '前提：発行された（断られる 道に ならなかった）');
-    ok(/発行していません/.test($('list-err').textContent || ''), '★知らせが 入力の 箱だけで 一覧に 出ない（客は 一覧に いる）★ list-err=' + $('list-err').textContent.slice(0, 60) + ' edit-err=' + $('edit-err').textContent.slice(0, 60) + ' lv-err=' + $('lv-err').textContent.slice(0, 60) + ' edit-ok=' + $('edit-ok').textContent.slice(0, 50) + ' cur=' + (st.cur && st.cur.id) + ' open=' + $('lv-ov').classList.contains('open') + ' nIssued=' + db.pay_invoices.filter((x) => x.status === 'issued').length + ' b-issue=' + issueTxt);
+    eq(row.status, 'draft', '★紙を 渡して いないのに 発行された★');
+    eq(watashita, 0, '★閉じた 窓の 紙を 渡した★');
+    ok($('shirase-obi').classList.contains('open') && /送って いません/.test($('shirase-obi-t').textContent), '★訳が 上の 帯に 出ない（客は 一覧に いる）★ 帯=' + $('shirase-obi-t').textContent.slice(0, 60) + ' list-err=' + $('list-err').textContent.slice(0, 60) + ' edit-err=' + $('edit-err').textContent.slice(0, 60) + ' lv-err=' + $('lv-err').textContent.slice(0, 60) + ' edit-ok=' + $('edit-ok').textContent.slice(0, 50) + ' cur=' + (st.cur && st.cur.id) + ' open=' + $('lv-ov').classList.contains('open') + ' nIssued=' + db.pay_invoices.filter((x) => x.status === 'issued').length + ' b-issue=' + issueTxt);
   } finally {
     for (let i = db.pay_invoices.length - 1; i >= 0; i--) if (db.pay_invoices[i].id === 'iv_J_betsu') db.pay_invoices.splice(i, 1);
     await win.SeikyuApp._loadList(); await sleep(10);
