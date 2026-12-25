@@ -89,7 +89,7 @@
     var LB = (PAPER && PAPER.labelsOf) ? PAPER.labelsOf(o) : { dedHead: '控除', dedSum: '控除計', finalLabel: '合計' };
     /* ★頭の額は 紙の grandBlock と 同じ式★＝繰越を足し、控除を引いた後 */
     var headBilled = (showDeduct && deduct === null) ? null : DOC.billedOf(tax, carry, deduct);
-    var gr = push([(isQuote ? '御見積金額（税込）' : '御請求金額（税込）'), headBilled === null ? '（未確認）' : headBilled]);
+    var gr = push([(isQuote ? (o.theme && o.theme.kyuKao ? '御' : 'ご') + '見積金額（税込）' : (o.theme && o.theme.kyuKao ? '御' : 'ご') + '請求金額（税込）'), headBilled === null ? '（未確認）' : headBilled]);
     if (headBilled !== null) money(gr, 1);
     if (inv.data && inv.data.subject) push(['件名', inv.data.subject]);
     push([]);

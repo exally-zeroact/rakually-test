@@ -265,10 +265,10 @@ T('★選べる① 締めの並び（型A＝既定／型B）★', () => {
 
 T('★選べる② ¥記号／（税込）／消費税の一言★', () => {
   const on = textOf(build().html);
-  ok(on.some((x) => /御請求金額（税込）/.test(x)), '既定に（税込）が無い');
+  ok(on.some((x) => /ご請求金額（税込）/.test(x)), '既定に（税込）が無い');
   ok(!on.some((x) => /^消費税は/.test(x)), '★既定で 消費税の一言が出ている★（既定は 出さない）');
   const off = textOf(build({}, { style: { yenMark: false, zeikomiTag: false, taxNote: '消費税は10%とします。' } }).html);
-  ok(off.some((x) => /^御請求金額$/.test(x)), '★（税込）を外したのに 残っている★');
+  ok(off.some((x) => /^ご請求金額$/.test(x)), '★（税込）を外したのに 残っている★');
   ok(off.some((x) => /^消費税は10%とします。$/.test(x)), '消費税の一言が出ていない');
   ok(!/¥/.test(sumsOf(build({}, { style: { yenMark: false } }).html)), '★¥を外したのに 残っている★');
 });

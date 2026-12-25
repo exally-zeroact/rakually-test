@@ -257,7 +257,7 @@ T('★紙の見出しは items のとおりに、順番も含めて出る', () =
   const cols = { items: ['日付', '行き先', '金額', '備考'], widths: { 日付: 64, 行き先: 240, 金額: 100, 備考: 80 } };
   const t = TPL.totalsOf({ inv: invOf({ data: { cols } }), lines: realOne() });
   const html = PAPER.build({ inv: invOf({ data: { cols } }), tax: t, partner: PARTNER, org: ORG, cols }).html;
-  const heads = [...html.matchAll(/<th class="c-col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+  const heads = [...html.matchAll(/<th class="c-col(?: c-gap-r)?"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
   eq(JSON.stringify(heads), JSON.stringify(cols.items), '見出しが items と違う');
   ok(!/品名・内容/.test(html), '使っていない列が紙に残っている');
 });

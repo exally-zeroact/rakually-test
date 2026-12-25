@@ -180,7 +180,7 @@ T('見積書は呼び方が変わる（シート名も）', () => {
   eq(s.name, '見積書');
   const j = JSON.stringify(s.aoa);
   ok(j.includes('見積日'), '日付の呼び方が請求書のまま');
-  ok(j.includes('御見積金額（税込）'), '金額の呼び方が請求書のまま');
+  ok(j.includes('ご見積金額（税込）'), '金額の呼び方が請求書のまま');
   // ★番号のラベルは紙と同じ「No.」（うちの語彙）★
   ok(j.includes('"No."'), '番号のラベルが「No.」でない');
   ok(!j.includes('請求番号') && !j.includes('見積番号'), 'うちの語彙に無いラベルが出ている');
@@ -188,9 +188,9 @@ T('見積書は呼び方が変わる（シート名も）', () => {
 
 T('★紙とExcelで言葉づかいがそろっている（突き合わせできる）', () => {
   const j = JSON.stringify(SH.aoa);
-  ['No.', '請求日', 'お支払期限', '御請求金額（税込）', '小計', '消費税', '合計', '区分', 'お振込先', '備考']
+  ['No.', '請求日', 'お支払期限', 'ご請求金額（税込）', '小計', '消費税', '合計', '区分', 'お振込先', '備考']
     .forEach((w) => ok(j.includes(w), 'Excelに「' + w + '」が無い'));
-  ok(!j.includes('ご請求金額'), '紙と違う言い方（ご請求金額）が出ている');
+  ok(!j.includes('御請求金額'), '紙と違う言い方（御請求金額）が出ている');
 });
 
 T('★網羅：税率の組み合わせ×内外×丸め を全部書き出して、合計が Excel の中でも一致', () => {
@@ -395,7 +395,7 @@ T('★★振込先の名義は Excel でも次の行（紙と同じ分け方を�
    紙は控除を引いて 281,260・Excel は 292,600 と書いていた（seikyu-aoa.js が o.deduct を一度も読まなかった）。
    ★額は紙の見出し（grand-v）と Excel の見出しを 突き合わせる★＝どこかに同じ数が在るだけでは証しにならない。 */
 const dedTax_ = () => TAX.compute({ lines: [{ name: '運転代行', amount: 266000, rate: STD }], taxMode: 'exclusive', rounding: 'floor' });
-const headOf_ = (rows) => { const r = rows.find((x) => x[0] === '御請求金額（税込）'); return r ? r[1] : undefined; };
+const headOf_ = (rows) => { const r = rows.find((x) => x[0] === 'ご請求金額（税込）'); return r ? r[1] : undefined; };
 const valOf_ = (rows, label) => { const r = rows.find((x) => x.includes(label)); return r ? r[r.indexOf(label) + 1] : undefined; };
 /* 締めの行（同じ字の 一番 下＝控除の一覧の 見出し「控除」と 取り違えない） */
 const lastOf_ = (rows, label) => { const r = rows.filter((x) => x.includes(label)).pop(); return r ? r[r.indexOf(label) + 1] : undefined; };

@@ -723,7 +723,7 @@
     var heading = isReceipt ? '領　収　書' : isDelivery ? '納　品　書'
       : isQuote ? '見　積　書' : '請　求　書';
     /* 金額のラベルは様式が持つ（ご／御）。★どちらでもよい＝縛らない★ */
-    var go = TH.grandGo || 'ご';
+    var go = TH.kyuKao ? (TH.grandGo || 'ご') : 'ご';   /* ★頭の札は どの様式でも「ご請求金額」★。kyuKao＝直す前に 発行した紙（出した時の 顔のまま） */
     /* ★「（税込）」を付けるか★（会社が選べる・焼き付けない／既定は付ける）
        ★根拠★ 国税庁の記載事項は「税抜価額 又は 税込価額」＝どちらでもよい。
        ★どちらの額かが 読む人に分かる★ので 既定は「付ける」。 */
@@ -846,7 +846,7 @@
       if (firstVal === 0) cells = '';       // 1列目が金額＝ラベルを置く所が無い（下で値だけ並べる）
       for (var c = (firstVal === 0 ? 0 : firstVal); c < spec.items.length; c++) {
         var v = (c === iAmount) ? comma(amountSum) : (c === iTax) ? comma(taxSum) : '';
-        cells += '<td class="c-col c-' + COLS.alignOf(spec, spec.items[c]) + '">' + v + '</td>';
+        cells += '<td class="c-col c-' + COLS.alignOf(spec, spec.items[c]) + (TH.kyuKao ? '' : gapR(spec, c)) + '">' + v + '</td>';
       }
       return '<tfoot><tr class="r-sum">' + cells + '</tr></tfoot>';
     }
@@ -906,7 +906,8 @@
     function gapR(sp, i) {
       var items = (sp && sp.items) || [];
       if (i < 0 || i + 1 >= items.length) return '';
-      if (COLS.roleOfIn(sp, items[i]) !== 'tax') return '';
+      var r = COLS.roleOfIn(sp, items[i]);
+      if (r !== 'tax' && (TH.kyuKao || r !== 'amount')) return '';   /* 型3＝金額の 右隣が 備考 */
       return (COLS.roleOfIn(sp, items[i + 1]) === 'memo') ? ' c-gap-r' : '';
     }
 
@@ -1700,7 +1701,7 @@
       '.items .c-nowrap{white-space:nowrap;}',
       /* ★消費税の 右に すきま★（2026-09-10 司さん「消費税を もう少し 金額側に 寄せて 間をもって」）
          ＝右寄せの 数字が 右へ 寄り切らない＝金額の 側に 寄る。 */
-      '.items .c-gap-r{padding-right:5mm;}',
+      '.items .c-gap-r,.items tfoot .r-sum td.c-gap-r{padding-right:5mm;}',
       '.c-empty{text-align:center;color:' + SUB + ';padding:6mm 2mm;}',
 
       /* ★足元＝左に振込先／右に合計（表の2列＝文が縦に割れない）★ */
