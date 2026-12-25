@@ -6180,7 +6180,8 @@
     var mae = null;
     try { mae = global.localStorage.getItem(SET_PV_KEY); } catch (e) { mae = null; }
     /* ★狭い画面の 既定は 畳む★（前に 自分で 押していれば その通りにする） */
-    var semai = (global.innerWidth || 0) <= 600;
+    /* 背の低い画面（スマホの横向き）も 畳む＝開いたまま 貼り付くと 下の設定に 触れない */
+    var semai = Math.min(global.innerWidth || 0, global.innerHeight || 0) <= 600;
     setPvHiraku(mae === null ? !semai : mae === '1');
     t.onclick = function () {
       var c = $('set-pv-card');
