@@ -3677,7 +3677,9 @@
         else if (r === 'memo') { val = ln.memo; }
         else { val = (ln.extra || {})[k]; }         // ★会社が足した列＝自由枠に入れる
         var num = (r === 'qty' || r === 'price' || r === 'amount') ? ' num' : '';
-        var f = r ? ('data-f="' + r + '"') : ('data-x="' + esc(k) + '"');
+        /* ★「日付」は 会社が足した列と 同じ 自由枠（extra）に 書く★＝値を 読む所（上の val）も 保存（cleanLines）も extra。
+           data-f="date" で ln.date に 書くと どこも 写さず、打った日付が 保存で 消える（Z4）。 */
+        var f = (r && r !== 'date') ? ('data-f="' + r + '"') : ('data-x="' + esc(k) + '"');
         /* ★狭い幅では表の見出しが消える★ので、欄そのものに名前を持たせる
            （CSSが ::before で出す＝広い画面では出さない） */
         return '<td class="' + cls + ' l-c-' + (r || 'x') + '" data-label="' + esc(k) + '">'
