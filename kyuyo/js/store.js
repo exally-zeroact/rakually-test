@@ -133,7 +133,10 @@
          onEvent は (ev,s) をそのまま渡す＝PASSWORD_RECOVERY の合図を落とさない（onChange は s だけ）。 */
       resetPassword:function(email,opt){ return sb.auth.resetPasswordForEmail(email,opt); },
       updatePassword:function(attrs){ return sb.auth.updateUser(attrs); },
-      onEvent:function(cb){ return sb.auth.onAuthStateChange(cb); }
+      onEvent:function(cb){ return sb.auth.onAuthStateChange(cb); },
+      /* ★再設定の札が「今の人」を確かめる素の口★（2026-12-25 PWRESET-HITO）＝控えから復元する session() は使わない */
+      initialize:function(){ return sb.auth.initialize(); },
+      getSession:function(){ return sb.auth.getSession(); }
     };
   }
   /* ★★ロード側 newer-wins の 判じ（純関数・副作用0・★supabase 有無に関わらず 常に定義★・2026-10-07 棚(d)）★★

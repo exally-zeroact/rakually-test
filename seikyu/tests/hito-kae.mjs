@@ -17,6 +17,8 @@ const KIERU = '開き直すと まだ 保存していない 請求書は 消え�
 const IN = 'data:image/png;base64,QUFB';
 /* A の 物の 目印＝B の 画面・紙・行の どこにも 在っては いけない 字 */
 const A_NO = ['ひみつ', '1111111', 'QUFB'];
+/* メールの リンク＝券の 中の 人（sub）が 読める 物（2026-12-25 PWRESET-HITO：目印だけでは 札を 出さない） */
+const LINK = (u) => '?pwreset=1#access_token=h.' + Buffer.from(JSON.stringify({ sub: u })).toString('base64url') + '.s&type=recovery';
 const HITO = { 'a@x.jp': 'u1', 'b@x.jp': 'u2' };
 const KAKU = ['pay_invoices/upsert', 'pay_invoices/insert', 'pay_receipts/insert', 'pay_org/upsert', 'pay_partners/upsert', 'pay_partners/insert'];
 
@@ -38,6 +40,7 @@ function kura() {
   sb.aizu = (e) => kiku.slice().forEach((f) => f(e, ses()));
   sb.kae = (u, e) => { sb.hito = u; sb.aizu(e || (u ? 'SIGNED_IN' : 'SIGNED_OUT')); };
   sb.idNashi = false;
+  sb.auth.initialize = async () => ({ error: null });
   sb.auth.getSession = () => Promise.resolve({ data: { session: ses() } });
   sb.auth.onAuthStateChange = (f) => { kiku.push(f); setTimeout(() => { if (kiku.includes(f)) f('INITIAL_SESSION', ses()); }, 0); return { data: { subscription: { unsubscribe() {} } } }; };
   sb.auth.signInWithPassword = async ({ email, password }) => {
@@ -167,7 +170,7 @@ const SHIKEN = [
     const sb = kura(); sb.hito = null; const t = await hiraku(sb, kw); eq(t.fuda(), true, '★札★'); eq(t.mada(), '', '★初めてなのに 言う★');
     await t.hairu('b@x.jp'); eq(t.yominaoshi, 0, '★初めてで 読み直した★'); eq(t.$('app').hidden, false, '★入れない★'); eq(t.St.org.yago, 'ビー自社', '★会社★');
     const u = await aGaUtsu(kw); u.$('b-logout').click(); await nemuru(40); eq(u.yominaoshi, 1, '★ログアウト★'); eq(u.mada(), '', '★自分で 押したのに 言う★');
-    const r = await hiraku(kura(), kw, 'http://localhost/seikyu/index.html?pwreset=1'); ok(r.$('loginReset'), '★再設定の 札★'); eq(r.$('app').hidden, true, '★再設定の 前に 入れた★');
+    const r = await hiraku(kura(), kw, 'http://localhost/seikyu/index.html' + LINK('u1')); ok(r.$('loginReset'), '★再設定の 札★'); eq(r.$('app').hidden, true, '★再設定の 前に 入れた★');
     r.$('loginNew').value = 'atarashii'; r.$('btnSetPass').click(); await nemuru(80); eq(r.yominaoshi, 0, '★再設定で 読み直した★'); eq(r.$('app').hidden, false, '★再設定の 後に 入れない★');
   }],
 ];

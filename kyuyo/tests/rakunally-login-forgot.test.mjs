@@ -4,8 +4,8 @@
 //   - メール未入力で押したら 送らずに言葉で返す
 //   - 送ったら「送りました」の札。★その住所が登録されているかは言わない★
 //   - 戻り先(redirectTo)に ★自分の目印 pwreset=1★ が付いている
-//   - メールから戻ってきた人（?pwreset=1 / #type=recovery / 合図PASSWORD_RECOVERY）は
-//     ★新しいパスワードを決める札★ が最初から出る
+//   - メールから戻ってきた人（券 access_token の付いたリンク）は
+//     ★新しいパスワードを決める札★ が最初から出る／合図PASSWORD_RECOVERY だけでは出さない（2026-12-25 PWRESET-HITO）
 //   - 6文字未満は updateUser を呼ばない／決めたら onLogin が呼ばれ 目印がURLから消える
 //   - 回帰: ふつうのログイン・新規登録は前のまま
 //  依存: jsdom。使い方: node kyuyo/tests/rakunally-login-forgot.test.mjs
@@ -30,11 +30,16 @@ function loadLogin(url) {
   ok(win.RakunallyLogin && win.RakunallyLogin.mount, 'RakunallyLogin.mount 露出');
   return win;
 }
+// メールのリンクの券＝中の人（sub）が読める物。今の人も同じ id
+const KEN = 'h.' + Buffer.from(JSON.stringify({ sub: 'hito-a' })).toString('base64url') + '.s';
+const LINK = 'http://localhost/app.html?pwreset=1#access_token=' + KEN + '&type=recovery';
 // mock supabase auth。呼ばれた回数と 渡された中身を記録する。
 function makeSb(opt) {
   const o = opt || {};
   const calls = { reset: 0, update: 0, signIn: 0, signUp: 0, resetArgs: null, updateArgs: null };
   const auth = {
+    initialize: function () { return Promise.resolve({ error: null }); },
+    getSession: function () { return Promise.resolve({ data: { session: { user: { id: 'hito-a', email: 'a@b.com' } } }, error: null }); },
     signInWithPassword: function () { calls.signIn++; return Promise.resolve(o.signIn || { data: { user: { email: 'a@b.com' } } }); },
     signUp: function () { calls.signUp++; return Promise.resolve(o.signUp || { data: { user: {}, session: { access_token: 't' } } }); },
     updateUser: function (a) { calls.update++; calls.updateArgs = a; return Promise.resolve(o.update || { data: { user: { email: 'a@b.com' } } }); },
@@ -117,8 +122,8 @@ runs.push(T('送信が失敗したら 札を出さず 言葉で返す', async fu
   ok(/つながりません/.test(win.document.getElementById('loginErr').textContent), '読める言葉で返す');
 }));
 
-for (const [name, url] of [['?pwreset=1', 'http://localhost/app.html?pwreset=1'],
-                           ['#type=recovery', 'http://localhost/app.html#type=recovery&access_token=x']]) {
+for (const [name, url] of [['?pwreset=1＋券', 'http://localhost/app.html?pwreset=1#access_token=' + KEN],
+                           ['#type=recovery＋券', 'http://localhost/app.html#type=recovery&access_token=' + KEN]]) {
   runs.push(T('メールから戻ってきた人（' + name + '）は ★新しいパスワードの札★ が最初に出る', async function () {
     const win = loadLogin(url);
     win.RakunallyLogin.mount({ app: '給料明細', sb: makeSb({}), onLogin: function () {} });
@@ -128,18 +133,18 @@ for (const [name, url] of [['?pwreset=1', 'http://localhost/app.html?pwreset=1']
   }));
 }
 
-runs.push(T('合図 PASSWORD_RECOVERY でも ★新しいパスワードの札★ に切り替わる', async function () {
+runs.push(T('合図 PASSWORD_RECOVERY では ★札を出さない★（合図は関係ないタブにも届く）', async function () {
   const win = loadLogin();
   const sb = makeSb({});
   win.RakunallyLogin.mount({ app: '給料明細', sb, onLogin: function () {} }).show();
   ok(win.document.getElementById('btnLogin'), 'はじめはログインの札');
-  ok(typeof sb.calls.onAuth === 'function', '合図を受け取る用意がある');
-  sb.calls.onAuth('PASSWORD_RECOVERY', {});
-  ok(win.document.getElementById('loginReset'), '再設定の札に切り替わる');
+  if (sb.calls.onAuth) sb.calls.onAuth('PASSWORD_RECOVERY', {});
+  ok(!win.document.getElementById('loginReset'), '再設定の札を出さない');
+  ok(win.document.getElementById('btnLogin'), 'ログインの札のまま');
 }));
 
 runs.push(T('6文字未満は ★倉庫を呼ばない★・言葉で返す', async function () {
-  const win = loadLogin('http://localhost/app.html?pwreset=1');
+  const win = loadLogin(LINK);
   const sb = makeSb({});
   win.RakunallyLogin.mount({ app: '給料明細', sb, onLogin: function () {} });
   win.document.getElementById('loginNew').value = '12345';
@@ -149,7 +154,7 @@ runs.push(T('6文字未満は ★倉庫を呼ばない★・言葉で返す', as
 }));
 
 runs.push(T('決めたら 倉庫に渡す／onLogin が呼ばれる／★目印がURLから消える★', async function () {
-  const win = loadLogin('http://localhost/app.html?pwreset=1');
+  const win = loadLogin(LINK);
   const sb = makeSb({});
   let loggedIn = 'まだ';
   win.RakunallyLogin.mount({ app: '給料明細', sb, onLogin: function (u) { loggedIn = u; } });
@@ -162,7 +167,7 @@ runs.push(T('決めたら 倉庫に渡す／onLogin が呼ばれる／★目印�
 }));
 
 runs.push(T('決めるのに失敗したら 入れない・言葉で返す', async function () {
-  const win = loadLogin('http://localhost/app.html?pwreset=1');
+  const win = loadLogin(LINK);
   const sb = makeSb({ update: { error: { message: 'Password should be at least 6 characters' } } });
   let loggedIn = null;
   win.RakunallyLogin.mount({ app: '給料明細', sb, onLogin: function (u) { loggedIn = u; } });

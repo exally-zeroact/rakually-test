@@ -261,6 +261,36 @@ if (BU === 1) {
     catch (e) { console.log('  🟡 ' + na + ' ログインの 札 … ★未測定★（出なかった）'); mihakari++; await pg.close(); continue; }
     await sleep(400); await hakaru(pg, na + ' ログインの 札');
     await pg.close();
+    /* ★再設定の 札の 3つの 知らせ（PWRESET-HITO）★＝メールの リンクの 形（偽の 券）で 開く。/auth/v1/user だけ 偽の 返事。出なければ 赤 */
+    for (const [ji3, sel, moji] of [['つながらない', '#loginResetErr', 'つながりませんでした。'], ['変えられない', '#loginErr', 'このリンクでは変えられませんでした。'], ['まだ分からない', '#loginResetErr', '変わったか、まだ分かりません。']]) {
+      const p3 = await atarashii(), n3 = na + ' 再設定「' + ji3 + '」';
+      const hito = '00000000-0000-4000-8000-00000000000a', b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), ima = Math.floor(Date.now() / 1000);
+      const ken = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: hito, exp: ima + 3600, iat: ima, role: 'authenticated' }) + '.c2ln';
+      await p3.route(/\/auth\/v1\/user/, (route) => {
+        const rq = route.request();
+        if (rq.method() === 'OPTIONS') return route.continue();
+        if (ji3 === 'つながらない') return route.abort();
+        if (rq.method() === 'PUT') return undefined;   /* 返事が 来ない まま */
+        return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify({ id: hito, aud: 'authenticated', role: 'authenticated', email: 'link@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }) });
+      });
+      /* 30秒 待って 出る 字は、その 待ちだけ 縮める */
+      await p3.addInitScript(() => { const s = window.setTimeout; window.setTimeout = function (f, ms, ...a) { return s.call(window, f, ms === 30000 ? 300 : ms, ...a); }; });
+      let deta = false;
+      try {
+        await p3.goto(ORIGIN + url + '?pwreset=1#access_token=' + ken + '&expires_at=' + (ima + 3600) + '&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery', { waitUntil: 'domcontentloaded' });
+        await p3.waitForSelector('#loginNew', { state: 'visible', timeout: 20000 });
+        if (ji3 !== 'つながらない') {
+          await p3.waitForFunction(() => Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)), null, { timeout: 10000 });
+          /* 別の タブで 別の 人が 入った 形＝しまって ある 券の 人を 替える */
+          if (ji3 === '変えられない') await p3.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^sb-.+-auth-token$/.test(x)), s = JSON.parse(localStorage.getItem(k)); s.user.id = '00000000-0000-4000-8000-00000000000b'; localStorage.setItem(k, JSON.stringify(s)); });
+          await p3.fill('#loginNew', 'abcdef12'); await p3.click('#btnSetPass');
+        }
+        await p3.waitForFunction(([s, m]) => { const e = document.querySelector(s); return !!(e && e.getClientRects().length && e.textContent.startsWith(m)); }, [sel, moji], { timeout: 10000 });
+        deta = true;
+      } catch (e) { console.log('  ✗ ' + JI_NA[JI] + n3 + ' … ★知らせが 出ない★ ' + String((e && e.message) || e).split('\n')[0].slice(0, 90)); akai++; }
+      if (deta) await hakaru(p3, n3, [...HABA, { width: 360, height: 740 }, { width: 390, height: 740 }, { width: 440, height: 740 }]);
+      await p3.close();
+    }
   }
 }
 if (BU === 2) {

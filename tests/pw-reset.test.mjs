@@ -32,16 +32,22 @@ let JSDOM;
 try { ({ JSDOM } = await import('jsdom')); }
 catch { console.log('★jsdomが入っていません。この検証は飛ばせません。npm install してください。'); process.exit(1); }
 
+/* ★券（access_token）は 中の 人（sub）が 読める 物★（2026-12-25 PWRESET-HITO）＝札は 券の 人で 決まる。偽の 倉庫の 今の 人も 同じ id */
+const KEN = 'h.' + Buffer.from(JSON.stringify({ sub: 'hito-a' })).toString('base64url') + '.s';
+const LINK = '#access_token=' + KEN + '&type=recovery';
+const HITO_A = { id: 'hito-a', email: 'a@example.com' };
+
 /* ★偽の Supabase★＝メールから来た時と 同じ形（セッションが すでに在る） */
 function fakeSb(opts) {
   const o = opts || {};
   const handlers = [];
   const session = o.session === undefined
-    ? { user: { email: 'a@example.com' } } : o.session;
+    ? { user: HITO_A } : o.session;
   return {
     _fire(ev, s) { handlers.forEach((h) => h(ev, s)); },
     _updated: null,
     auth: {
+      initialize() { return Promise.resolve({ error: null }); },
       getSession() { return Promise.resolve({ data: { session } }); },
       onAuthStateChange(fn) { handlers.push(fn); return { data: { subscription: { unsubscribe() {} } } }; },
       signInWithPassword() { return Promise.resolve({ data: {}, error: null }); },
@@ -84,7 +90,7 @@ T('★② 合図が あとから来ても 入られない（onAuthStateChange �
 
 /* ── ③ 画面：メールから来た形で 開くと 再設定の欄が 出る ───────────── */
 {
-  const { win, doc } = await boot('#access_token=xxx&type=recovery');
+  const { win, doc } = await boot(LINK);
   const login = win.RakunallyLogin.mount({ sb: fakeSb() });
   await new Promise((r) => setTimeout(r, 50));
   const el = (id) => doc.getElementById(id);
@@ -97,7 +103,7 @@ T('★② 合図が あとから来ても 入られない（onAuthStateChange �
 
 /* ── ④ 決めたら 中へ入る（ok が呼ばれる）───────────────────────── */
 {
-  const { win, doc } = await boot('#access_token=xxx&type=recovery');
+  const { win, doc } = await boot(LINK);
   const sb = fakeSb();
   let entered = 0;
   win.RakunallyLogin.mount({ sb: sb, onLogin: function () { entered++; } });
@@ -142,6 +148,8 @@ async function bootPage(kind, url, session, SRC) {
       resetPassword: (e, o) => sb.auth.resetPasswordForEmail(e, o),
       updatePassword: (a) => sb.auth.updateUser(a),
       onEvent: (cb) => sb.auth.onAuthStateChange(cb),
+      initialize: () => sb.auth.initialize(),
+      getSession: () => sb.auth.getSession(),
     } };
   } else {
     win.SUPA = { url: 'https://x.supabase.co', key: 'k' };
@@ -165,13 +173,13 @@ async function bootPage(kind, url, session, SRC) {
   };
 }
 
-const SESS = { user: { email: 'a@example.com' } };
+const SESS = { user: HITO_A };
 const EXP = 'このリンクは使えません';
 async function pageCases(SRC, TT) {
   for (const kind of Object.keys(PAGES)) {
     const base = kind === 'root' ? '/' : '/' + kind + '/';
     { // 本物のリンク（セッションが その場で出来る）
-      const p = await bootPage(kind, base + '?pwreset=1#access_token=x&type=recovery', SESS, SRC);
+      const p = await bootPage(kind, base + '?pwreset=1' + LINK, SESS, SRC);
       const s = p.st();
       TT(`★[${kind}] 本物のリンク＋セッション在り＝再設定の札が 見えている`, s.open && s.newPw, JSON.stringify(s));
       const inp = p.doc.getElementById('loginNew');
@@ -199,8 +207,13 @@ async function pageCases(SRC, TT) {
       TT(`★[${kind}] 目印あり・セッション無し・エラー印なし＝ログインの札＋1文`,
         s.open && s.loginBtn && !s.newPw && s.err.indexOf(EXP) >= 0, JSON.stringify(s));
     }
+    { // リンクの 人は 読めるが セッションが 作れない（1時間過ぎた 等・網のせいで ない）＝auth.js の 蓋が ログインの札へ 戻す
+      const s = (await bootPage(kind, base + '?pwreset=1' + LINK, null, SRC)).st();
+      TT(`★[${kind}] 本物のリンク・セッション無し＝ログインの札＋1文・目印と#が消える`,
+        s.open && s.loginBtn && !s.newPw && s.err.indexOf(EXP) >= 0 && !/pwreset|#/.test(s.href), JSON.stringify(s));
+    }
     { // 再設定の札から 戻る道
-      const p = await bootPage(kind, base + '?pwreset=1#access_token=x&type=recovery', SESS, SRC);
+      const p = await bootPage(kind, base + '?pwreset=1' + LINK, SESS, SRC);
       const b = p.doc.getElementById('btnResetBack');
       if (b) b.click();
       const s = p.st();
@@ -228,7 +241,7 @@ if (SELF) {
     ['root: セッション無しの蓋', 'root', /    if \(inRecovery\(\) && !s\) \{ noSessionInRecovery\(\); return; \}\n/],
     ['seikyu: セッション無しの蓋', 'seikyu', /    if \(inRecovery\(\) && !s\) \{ noSessionInRecovery\(\); return; \}\n/],
     ['kyuyo: セッション無しの蓋', 'kyuyo', /    if\(inRecovery\(\) && !s\)\{[^\n]*\n/],
-    ['部品: 使用済みリンクの判じ', 'login', /if \(isRecovery\(\) && linkError\(\)\) expired\(EXPIRED_MSG\);\n\s*else /],
+    ['部品: 使用済みリンクの判じ', 'login', /if \(kigen\) expired\(EXPIRED_MSG\);\n\s*else /],
     ['部品: 戻るボタン', 'login', /\n\s*\+ '<button[^\n]*btnResetBack[^\n]*/],
     ['給与: 忘れた口', 'kyuyo', /\n\s*resetPasswordForEmail: A\.resetPassword[^\n]*/],
   ];

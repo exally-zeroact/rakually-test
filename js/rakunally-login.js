@@ -79,6 +79,16 @@
   // 出す言葉は全アプリ共通。生のエラー文をそのまま見せない。
   /* ★使えないリンクで来た人への1文★（2026-12-07 PWRESET）＝打っても通らない窓に閉じ込めない */
   var EXPIRED_MSG = "このリンクは使えません（期限切れか使用済み）。もう一度［パスワードを忘れた］から送ってください";
+  /* ★再設定の札が言う3つ★（2026-12-25 PWRESET-HITO）㋐まだ送っていない ㋑このリンクでは出来ない ㋒送ったが返事が無い */
+  var AMI_MSG = "つながりませんでした。電波の良い所で、このページを読み直してください。";
+  var DAME_MSG = "このリンクでは変えられませんでした。下の「パスワードを忘れた」から、もう一度メールを送ってください。";
+  var MACHI_MSG = "変わったか、まだ分かりません。新しいパスワードでログインできるか試してください。";
+  /* ★網のせいか★＝待てば通る物だけ true（リンクが欠けている・券が無効 は false） */
+  function net(e) {
+    var n = e && e.name;
+    if (n === "AuthRetryableFetchError") return true;
+    return n === "AuthApiError" && (e.status === 429 || e.status >= 500);
+  }
   function friendly(e) {
     var m = String((e && e.message) || e || "");
     if (/Auth session missing/i.test(m)) return EXPIRED_MSG;
@@ -94,41 +104,108 @@
     return m;
   }
 
-  /* ★「メールから戻ってきた人」の見分け方を3通り持つ★
-       ①自分で付けた目印 pwreset=1（? でも # でも拾う）
-       ②Supabase が付ける type=recovery
-       ③Supabase からの合図 PASSWORD_RECOVERY（mount の中で拾う）
-     1つの拾い方だけにすると、版が変わった日に静かに袋小路になる。 */
+  /* ★再設定の札を出すのは「リンクの人」が居るタブだけ★（2026-12-25 PWRESET-HITO）
+       リンクの人＝メールのリンク（#access_token）の券に書いてある人。★今ログインしている人からは決めない★
+       前は 目印の字と Supabase の合図でも出していた＝合図は全部のタブに届くので 関係ないタブにも札が出て、
+       別のタブで入った B のパスワードが 残った札で変わった。
+     ★この部品は createClient より前に読む★（Supabase が # を読んで消す前に見る・給与は store.js の上） */
   var RESET_MARK = "pwreset=1";
-  var recoveryOn = false;
-  function isRecovery() {
-    if (recoveryOn) return true;
+  var KEY_HITO = "rakunally-pw-hito";   /* リンクの人＋券の指紋（読み直しても残す・このタブだけ） */
+  var KEY_SUMI = "rakunally-pw-sumi";   /* 使い終わった券の指紋（端末の「戻る」で札を出さない） */
+  var hito = null;                      /* { s:人, f:指紋 }。sessionStorage が使えない端末は この画面の中だけ */
+  var sumi = [];
+  var kigen = false;                    /* 使えないリンクで開いた＝札に「期限切れ」を出す */
+  function shimau(k, v) {
     try {
-      var h = String(location.hash || "") + "&" + String(location.search || "");
-      if (h.indexOf(RESET_MARK) >= 0) return true;
-      return /(^|[#&?])type=recovery(&|$)/.test(h);
-    } catch (e) {
-      return false;
-    }
+      if (v == null) root.sessionStorage.removeItem(k);
+      else root.sessionStorage.setItem(k, JSON.stringify(v));
+    } catch (e) { /* 使えない端末 */ }
   }
-  // 決め終わったら目印を消す（再読み込みで また再設定画面が出るのを防ぐ）
-  //   ★# も一緒に消す★（使えないリンクの #error=… や 空の # を残さない）
+  function dasu(k) {
+    try { return JSON.parse(root.sessionStorage.getItem(k)); } catch (e) { return null; }
+  }
+  function param(ji, k) {
+    var m = new RegExp("(?:^|[#&?])" + k + "=([^&]*)").exec(String(ji || ""));
+    return m ? m[1] : "";
+  }
+  function mark(ji) { return param(ji, "pwreset") === "1"; }
+  /* 券の中の人（sub）。読めなければ "" */
+  function subOf(token) {
+    try {
+      var b = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (b.length % 4) b += "=";
+      var v = JSON.parse(root.atob(b)).sub;
+      return typeof v === "string" ? v : "";
+    } catch (e) { return ""; }
+  }
+  /* 券の指紋（券そのものは しまわない） */
+  function yubi(token) {
+    var a = 5381, b = 52711;
+    for (var i = 0; i < token.length; i++) {
+      a = (Math.imul(a, 33) ^ token.charCodeAt(i)) >>> 0;
+      b = (Math.imul(b, 31) + token.charCodeAt(i)) >>> 0;
+    }
+    return a.toString(36) + "-" + b.toString(36) + "-" + token.length;
+  }
+  function isRecovery() { return !!hito; }
+  function hitoIre(v) { hito = v; shimau(KEY_HITO, v); }
+  // 目印と 再設定の # を消す（再読み込みで また再設定画面が出るのを防ぐ）。他の ? と # は残す
   function cleanUrl() {
     try {
-      if (!history || !history.replaceState) return;
-      var q = String(location.search || "").replace(RESET_MARK, "").replace(/\?&+/, "?").replace(/&&+/g, "&").replace(/[?&]+$/, "");
-      if (q === "?") q = "";
-      history.replaceState(null, "", location.pathname + q);
+      var q = String(location.search || "").replace(/^\?/, "").split("&")
+        .filter(function (x) { return x && x !== RESET_MARK; }).join("&");
+      var h = String(location.hash || "");
+      if (mark(h) || /[#&](access_token|type=recovery|error|error_code|error_description)(=|&|$)/.test(h)) h = "";
+      history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + h);
     } catch (e) { /* 消せなくても 動きは止めない */ }
   }
-  /* ★Supabase が「このリンクは使えない」と返した印★（12-07 試験の倉庫で実測：
-       使用済み＝?pwreset=1#error=access_denied&error_code=otp_expired&…） */
-  function linkError() {
-    try {
-      var h = String(location.hash || "") + "&" + String(location.search || "");
-      return /(^|[#&?])error_code=/.test(h) || /(^|[#&?])error=access_denied(&|$)/.test(h);
-    } catch (e) { return false; }
+  /* ★再設定を終える唯一の口★＝人・目印・# を消し、券を使い終わりにする */
+  function owari() {
+    if (hito && hito.f && sumi.indexOf(hito.f) < 0) { sumi.push(hito.f); shimau(KEY_SUMI, sumi); }
+    hitoIre(null);
+    cleanUrl();
   }
+  /* 使い終わりの券が URL に在れば消す（端末の「戻る」・同じリンクをもう1度） */
+  function sumiNoKen() {
+    var at = param(location.hash, "access_token");
+    if (!at || sumi.indexOf(yubi(at)) < 0) return false;
+    cleanUrl();
+    return true;
+  }
+  /* 読んだ時に1回だけ：このタブは 誰の再設定か */
+  function hajime() {
+    var h = String(location.hash || ""), q = String(location.search || "");
+    var m = mark(q) || mark(h), type = param(h, "type") || param(q, "type"), at = param(h, "access_token");
+    var v = dasu(KEY_SUMI);
+    if (Array.isArray(v)) sumi = v;
+    /* Supabase が「使えない」と返した印（12-07 実測：?pwreset=1#error=access_denied&error_code=otp_expired&…） */
+    if ((m || type === "recovery") && (param(h, "error") || param(h, "error_code") || param(q, "error") || param(q, "error_code"))) {
+      kigen = true; hitoIre(null); cleanUrl(); return;
+    }
+    if (at && sumiNoKen()) { hitoIre(null); return; }
+    if (at && (type === "recovery" || (m && !type))) {
+      var s = subOf(at);
+      if (!s) { hitoIre(null); cleanUrl(); return; }
+      hitoIre({ s: s, f: yubi(at) });
+      /* 目印は ? に足す（# は Supabase が空にする＝読み直しで拾えない） */
+      if (!mark(q)) {
+        try { history.replaceState(null, "", location.pathname + (q.length > 1 ? q + "&" : "?") + RESET_MARK + h); } catch (e) { /* 足せない端末は 読み直すと普通の起動 */ }
+      }
+      return;
+    }
+    if (m && !at) {                      /* 目印だけ＝読み直し */
+      v = dasu(KEY_HITO);
+      if (v && v.s) hito = v; else { kigen = true; cleanUrl(); }
+      return;
+    }
+    hitoIre(null);                       /* ふつうの起動・別の入口へ移ったタブ */
+  }
+  try {
+    if (root.location && root.document) {
+      hajime();
+      root.addEventListener("popstate", function () { try { sumiNoKen(); } catch (e) { /* 読めない */ } });
+    }
+  } catch (e) { /* 判じられない端末は ふつうのログイン */ }
 
   function mount(opt) {
     var o = opt || {};
@@ -319,22 +396,52 @@
       showResetSent(email);
     }
 
+    /* ★決める★（2026-12-25 PWRESET-HITO）＝★今ログインしている人がリンクの人の時だけ 倉庫へ送る★
+         ban＝この札の番号。札を替えた・諦めた 後に着いた返事は 何もしない（諦めた後に送らない） */
+    var okuri = false, ban = 0;
+    function fudaErr(msg) { var e = $("loginResetErr"); if (e) e.textContent = msg || ""; }
+    function kagi(kimeru, modoru) {
+      if ($("btnSetPass")) $("btnSetPass").disabled = !kimeru;
+      if ($("btnResetBack")) $("btnResetBack").disabled = !modoru;
+    }
+    function modosu(msg) { okuri = false; kagi(true, true); fudaErr(msg); }
     async function setNewPass() {
+      if (okuri || !isRecovery()) return;
       var pw = $("loginNew").value;
       if (!pw || pw.length < 6) {
-        $("loginResetErr").textContent = "6文字以上で決めてください";
+        fudaErr("6文字以上で決めてください");
         return;
       }
-      $("loginResetErr").textContent = "";
-      $("btnSetPass").disabled = true;
-      var r = await sb.auth.updateUser({ password: pw });
-      $("btnSetPass").disabled = false;
-      if (r && r.error) {
-        $("loginResetErr").textContent = friendly(r.error);
-        return;
-      }
-      recoveryOn = false;
-      cleanUrl();
+      fudaErr("");
+      okuri = true;
+      kagi(false, false);
+      var kono = ++ban, au = (sb && sb.auth) || {}, dare = "", e = null, r;
+      var tokei = setTimeout(function () { if (kono === ban) { ban++; modosu(AMI_MSG); } }, 29000);
+      try {
+        if (au.initialize && au.getSession && au.updateUser) {
+          r = await au.initialize();
+          e = r && r.error;
+          if (!e) {
+            r = await au.getSession();
+            e = r && r.error;
+            var u = r && r.data && r.data.session && r.data.session.user;
+            dare = (u && u.id) || "";
+          }
+        }
+      } catch (x) { e = x || {}; }
+      clearTimeout(tokei);
+      if (kono !== ban) return;
+      if (net(e)) { modosu(AMI_MSG); return; }
+      if (e || !dare || dare !== hito.s) { expired(DAME_MSG); return; }
+      /* ここから先は倉庫に届いているかもしれない＝30秒返事が無くても 2本目は送らせない */
+      tokei = setTimeout(function () { if (kono === ban) { kagi(false, true); fudaErr(MACHI_MSG); } }, 30000);
+      try { r = await au.updateUser({ password: pw }); } catch (x) { r = { error: x || {} }; }
+      clearTimeout(tokei);
+      if (kono !== ban) return;
+      if (r && r.error) { modosu(friendly(r.error)); return; }
+      okuri = false;
+      owari();
+      showLoginForm();                   /* 隠れた札を残さない＝後で札が出る時は ログインの札 */
       // 決め終わった時点で もう入れている＝ログイン画面に戻さない
       ok((r && r.data && r.data.user) || null);
     }
@@ -350,8 +457,9 @@
     /* ★再設定をやめてログインの札へ★（使えないリンク・セッションが無い・自分で戻る）
        ＝目印も # も消す＝再読み込みでまた再設定の札にならない。msg が在れば札に出す。 */
     function expired(msg) {
-      recoveryOn = false;
-      cleanUrl();
+      ban++;
+      okuri = false;
+      owari();
       showLoginForm();
       show();
       if (msg) err(msg);
@@ -364,21 +472,24 @@
       };
     }
 
-    if (isRecovery() && linkError()) expired(EXPIRED_MSG);
+    if (kigen) expired(EXPIRED_MSG);
     else if (isRecovery()) showResetForm();
     else showLoginForm();
-    /* ★Supabase 側からの合図でも受ける★＝目印が消えても袋小路にしない */
-    try {
-      if (sb && sb.auth && sb.auth.onAuthStateChange) {
-        sb.auth.onAuthStateChange(function (ev) {
-          if (ev === "PASSWORD_RECOVERY") { recoveryOn = true; showResetForm(); }
-        });
+    /* ★券が無い と auth.js が言った時★＝網のせいなら 札も # も残す（読み直せば 同じリンクで決められる） */
+    async function kenNashi() {
+      show();
+      if (isRecovery() && sb && sb.auth && sb.auth.initialize) {
+        var kono = ban, e = null;
+        try { var r = await sb.auth.initialize(); e = r && r.error; } catch (x) { e = x; }
+        if (!isRecovery() || okuri || kono !== ban) return;   /* 待つ間に 決めた・戻った */
+        if (net(e)) { fudaErr(AMI_MSG); return; }
       }
-    } catch (e) { /* 合図が無い版でも 目印で拾えるので止めない */ }
+      expired(EXPIRED_MSG);
+    }
 
     /* expired()＝auth.js が「目印は在るのにセッションが無い」と分かった時に呼ぶ（12-07 PWRESET） */
     return { show: show, hide: hide, error: err, el: ov, isRecovery: isRecovery,
-             expired: function () { expired(EXPIRED_MSG); } };
+             expired: function () { kenNashi(); } };
   }
 
   root.RakunallyLogin = { mount: mount, friendly: friendly };

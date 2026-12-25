@@ -18,7 +18,10 @@
          メールのリンクで戻っても 新しいパスワードを決められない（updateUser が無い）。 */
       resetPasswordForEmail: A.resetPassword ? function(email,opt){ return A.resetPassword(email,opt); } : undefined,
       updateUser: A.updatePassword ? function(attrs){ return A.updatePassword(attrs); } : undefined,
-      onAuthStateChange: A.onEvent ? function(cb){ return A.onEvent(cb); } : undefined
+      onAuthStateChange: A.onEvent ? function(cb){ return A.onEvent(cb); } : undefined,
+      /* ★決める前に「今の人」を確かめる口★（2026-12-25 PWRESET-HITO）＝無ければ 部品は送らない */
+      initialize: A.initialize ? function(){ return A.initialize(); } : undefined,
+      getSession: A.getSession ? function(){ return A.getSession(); } : undefined
     } },
     note: 'ログインすると、どの端末でも同じ内容で使えます。',
     onLogin: function(user){ afterLogin((user && user.email) || ''); }

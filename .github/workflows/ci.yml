@@ -323,6 +323,10 @@ jobs:
         run: node tests/pw-reset.test.mjs
       - name: ★同 蓋の1行を外したら赤になるか
         run: node tests/pw-reset.test.mjs --self-test
+      - name: ★残った再設定の札で 別の人のパスワードを変えない (3入口・正解＝倉庫へ届いた券の人と札の字)
+        run: node tests/pw-hito.test.mjs
+      - name: ★同 守りを1つずつ外したら赤になるか
+        run: node tests/pw-hito.test.mjs --self-test
       # ★借りた道具★（司さん 2026-08-30「ハンコの情報あるんやけんやれや」）
       #   白抜きの hanko.js は 代行請求/Exally に前から在った物を 1文字も変えずに借りた。
       #   ★コピペして置きっぱなしにしない★＝正本と中身が同じかを 機械で照らす。
