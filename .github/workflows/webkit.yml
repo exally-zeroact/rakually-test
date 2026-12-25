@@ -287,6 +287,12 @@ jobs:
       - name: 同 わざと壊して赤になるか
         if: ${{ !cancelled() }}
         run: node seikyu/tests/shirase-haba.mjs --self-test
+      - name: ★設定の保存中は面を触れず 釦と知らせの字がどの幅でも切れない（Chromium と WebKit・280〜440・横向き・パソコン）
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/settei-men.mjs
+      - name: 同 わざと壊して赤になるか（設定の保存中）
+        if: ${{ !cancelled() }}
+        run: node seikyu/tests/settei-men.mjs --self-test
       - name: ★備考の枠を出しても 紙から はみ出さない（18通り 実測・A4 1122.5px）
         if: ${{ !cancelled() }}
         run: node seikyu/tests/memo-waku.mjs

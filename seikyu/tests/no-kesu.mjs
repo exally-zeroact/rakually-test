@@ -136,7 +136,8 @@ T('★④ 設定の 欄が 在り、読み書きが つながっている', () =
   ok(a.indexOf("$('s-no').value = (st.noOn === false)") > 0, '★倉庫から 画面へ 戻していない★');
   ok(a.indexOf("$('s-no').value === 'off'") > 0, '★画面から 倉庫へ 書いていない★');
   /* ★既定は 出す★＝「出す」を 選んだ時に 何も 書かない（false だけ 持つ） */
-  ok(a.indexOf('o.noOn = false;') > 0, '★切った時に false を 書いていない★');
+  /* 送る 形は setYomu（K1b）。null＝鍵を 持たない。倉庫に 入る 値は settei-2dai の B1「No.」が 両向きで 見る */
+  ok(a.indexOf("noOn: ($('s-no') && $('s-no').value === 'off') ? false : null") > 0, '★切った時に false を 書いていない★');
 });
 
 T('★⑥ 畳んだ 引き出しの 中に 隠れていない（探して 見つかる所に 在る）', () => {

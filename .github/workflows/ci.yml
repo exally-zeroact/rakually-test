@@ -435,6 +435,10 @@ jobs:
         run: node seikyu/tests/hito-kae.mjs
       - name: ★別の人で入り直す (直しを1つずつ外すと赤かの自己確認)
         run: node seikyu/tests/hito-kae.mjs --self-test
+      - name: ★古い画面の設定の保存で別の端末の設定を戻さない (繰越・税が黙って戻り請求額が変わるのを防ぐ)
+        run: node seikyu/tests/settei-2dai.mjs
+      - name: ★古い画面の設定の保存 (直しを1つずつ外すと赤かの自己確認)
+        run: node seikyu/tests/settei-2dai.mjs --self-test
       - name: ★紙を作る間・帯の間に発行／取り消しが済んだら その紙は渡さない (番号が進んだ古い紙を客へ送らない)
         run: node seikyu/tests/kami-mon.mjs
       - name: ★紙を渡さない門 (直しを1つずつ外すと赤かの自己確認)

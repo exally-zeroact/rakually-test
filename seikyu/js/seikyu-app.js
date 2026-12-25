@@ -253,8 +253,8 @@
   }
 
   /* ═══ 設定（自社の data に同居させる） ═══ */
-  function settings() {
-    var d = S.org || {};
+  function settings(naka) {
+    var d = naka || S.org || {};
     var nb = (d.numbering && d.numbering.invoice) || {};
     return {
       format: nb.format || 'ym-seq',
@@ -6339,17 +6339,76 @@
     });
   }
 
-  function fillSettings() {
-    var s = settings();
-    drawOrgView();
+  /* ═══ ★古い 画面の 保存で 別の 端末の 変更を 戻さない★（K1b・2026-12-25） ═══
+     前は 触って いない 欄も 毎回 全部 送って いた＝先に 開いた 画面で 番号だけ 直しても、
+     別の 端末が 変えた 繰越・税・端数が 戻り、請求額が 変わった（11,000円 ⇔ 66,000円）。
+     ・setHikae＝最後に 描いた 値。これと 違う 組だけが「触った」
+     ・setMachi＝押したのに 倉庫に 入ったと 確かめて いない 組。描く 時に 重ね、次の 保存で 必ず 送る
+     ・setChu＝保存の 返事待ち（同時に 1本だけ・その間 テンプレートの 面は 触れない）
+     様式の 3鍵（invoiceTemplate・At・Cols）は 今まで通り 毎回 送る（別の件）。 */
+  var SET_KIGEN = 20000;      // 返事を 待つ 長さ（過ぎたら 訳を 出す。面は 返事まで 戻さない＝遅い 書き込みが 後の 保存を 上書きしない）
+  var setHikae = null, setMachi = {}, setChu = null;
+  /* 組と 画面での 名（番号の 形と 年で 戻すは 1組＝別々に 重ねると 発行できない 組が 出来る） */
+  var SET_KUMI = [['no', '番号の形'], ['taxMode', '税の入れ方'], ['taxRounding', '円未満の丸め方'], ['invoiceCarry', '繰越'],
+    ['invoiceVoidPay', '取り消した請求書の入金'], ['invoicePaperRows', '明細の行数'], ['invoiceDeductRows', '控除の行数'],
+    ['sumsOrder', '締めの並び'], ['noOn', '請求番号を紙に出す'], ['taxNote', 'ひとこと']];
+  var SET_STYLE = ['sumsOrder', 'noOn', 'taxNote'];      // invoiceStyle の 中の 鍵（null＝既定＝鍵を 持たない）
+  /** 画面の 10組を「送る 形」で 読む */
+  function setYomu() {
+    var smOn = document.querySelector('input[name="s-sumsorder"]:checked');
+    return {
+      no: { format: $('s-format').value, resetYearly: $('s-reset').checked },
+      taxMode: $('s-taxmode').value,
+      taxRounding: $('s-round').value,
+      invoiceCarry: $('s-carry').checked,
+      invoiceVoidPay: $('s-voidpay').checked ? 'count' : 'ignore',
+      invoicePaperRows: rowsSetting($('s-rows').value),
+      invoiceDeductRows: rowsSetting($('s-dedrows').value),
+      sumsOrder: (smOn && smOn.value === 'B') ? 'B' : null,
+      noOn: ($('s-no') && $('s-no').value === 'off') ? false : null,
+      taxNote: String($('s-taxnote').value || '').trim() || null,
+    };
+  }
+  function setOnaji(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  /** 会社の 中身 moto に 組を 重ねる 分だけ（画面から 外した 古い 鍵は 倉庫の まま） */
+  function setPatch(moto, kumi) {
+    var o = {}, style = null;
+    Object.keys(kumi).forEach(function (k) {
+      if (k === 'no') o.numbering = Object.assign({}, moto.numbering || {}, { invoice: kumi.no });
+      else if (SET_STYLE.indexOf(k) >= 0) {
+        style = style || Object.assign({}, moto.invoiceStyle || {});
+        if (kumi[k] === null) delete style[k]; else style[k] = kumi[k];
+      } else o[k] = kumi[k];
+    });
+    if (style) o.invoiceStyle = style;
+    return o;
+  }
+  /** 返事待ちの 間 テンプレートの 面を 触れなくする（古い iOS は inert が 無い＝pointer-events と saveSettings の 頭で 守る） */
+  function setFusagu(on) {
+    var p = $('set-p-tpl');
+    if (on) {
+      if (document.activeElement && p.contains(document.activeElement)) document.activeElement.blur();
+      p.setAttribute('inert', '');
+    } else p.removeAttribute('inert');
+    p.style.pointerEvents = on ? 'none' : '';
+    $('b-set-save').textContent = on ? '保存しています' : '保存';
+  }
+  /** 設定を 開いた 時の 知らせ */
+  function setShirase() {
+    if (setChu) { if (setChu.osoi) box('set-err', '保存できたか、まだ分かりません。アプリを閉じて開き直し、設定を確かめてください。'); return; }
+    if (!Object.keys(setMachi).length) return;
+    box('set-ok', '');
+    box('set-err', '前の保存ができていません。もう一度「保存」を押してください。');
+  }
+  /** 10組を 描く＝倉庫の 値の 上に 待ちを 重ねる。描いた 値が 次の 控え */
+  function drawSetKumi() {
+    var s = settings(Object.assign({}, S.org || {}, setPatch(S.org || {}, setMachi)));
     fillSelect($('s-format'), DOC.NUMBER_FORMATS.map(function (f) {
       return { v: f.key, t: f.label };   /* ★見本の 番号は 欄の 下の 一言へ★（欄の 中だと 280px で 切れた・12-08） */
     }), s.format);
     $('s-reset').checked = s.resetYearly;
     $('s-taxmode').value = s.taxMode;
     fillSelect($('s-round'), TAX.ROUNDINGS.map(function (k) { return { v: k, t: ROUND_LABEL[k] }; }), s.rounding);
-    $('s-bank').value = s.bank;
-    drawBankRows(bankRows().length);
     $('s-carry').checked = s.carry;
     $('s-voidpay').checked = s.voidPay === 'count';
     $('s-rows').value = (s.paperRows === null ? '' : s.paperRows);
@@ -6421,8 +6480,18 @@
          ＝様式が すでに 持っている／合計の 呼び名は 半分しか 効いていなかった。
            倉庫の 値は 消していないので、入れてある 会社の 紙は そのまま。 */
     })();
+    setHikae = setYomu();
     rowsHint();
     settingsHint();
+  }
+
+  function fillSettings() {
+    var s = settings();
+    drawOrgView();
+    $('s-bank').value = s.bank;
+    drawBankRows(bankRows().length);
+    drawSetKumi();
+    setShirase();
 
     fillPtSelect('');
     fillSelect($('s-pterm'), DOC.PAY_TERMS.map(function (t) { return { v: t.key, t: t.label }; }), 'none');
@@ -7767,51 +7836,47 @@
     });
   }
   function saveSettings() {
-    var patch = {
-      numbering: Object.assign({}, (S.org && S.org.numbering) || {}, {
-        invoice: { format: $('s-format').value, resetYearly: $('s-reset').checked },
-      }),
-      taxMode: $('s-taxmode').value,
-      taxRounding: $('s-round').value,
-      /* お振込先は 自社情報の「保存」だけが しまう（saveBankOnly）＝テンプレートの 保存で 打ちかけの 口座を 入れない */
-      invoiceCarry: $('s-carry').checked,
-      invoiceVoidPay: $('s-voidpay').checked ? 'count' : 'ignore',
-      invoicePaperRows: rowsSetting($('s-rows').value),
-      invoiceDeductRows: rowsSetting($('s-dedrows').value),
+    if (setChu) return setChu.p;      /* ★同時に 1本だけ★ */
+    var ima = setYomu();
+    /* お振込先は 自社情報の「保存」だけが しまう（saveBankOnly）＝テンプレートの 保存で 打ちかけの 口座を 入れない */
+    var yoshiki = {
       invoiceTemplate: settings().template,
       invoiceTemplateAt: (S.org && S.org.invoiceTemplateAt) || null,
       invoiceCols: COLS.normalizeSpec((S.org && S.org.invoiceCols) || TPL.getOrDefault(settings().template).cols),
-      /* ★選ばなかった物は 持たない★＝様式の既定が効く（空の値を保存して 既定を上書きしない） */
-      invoiceStyle: (function () {
-        var o = {};
-        var st0 = (settings().paperStyle) || {};      /* ★今 倉庫に 入っている 決め★ */
-        var smOn = document.querySelector('input[name="s-sumsorder"]:checked');
-        if (smOn && smOn.value === 'B') o.sumsOrder = 'B';
-        /* ★外した 5つは 倉庫の 値を そのまま 引き継ぐ★
-           ＝保存を 押した とたんに ★前に 入れた 決めが 消える★のを 止める
-             （画面から 外した＝その人の 紙を 変えてよい、では ない）。 */
-        ['yenMark', 'zeikomiTag', 'subjectOn', 'dedHead', 'dedSum'].forEach(function (k) {
-          if (st0[k] !== undefined) o[k] = st0[k];
-        });
-        /* ★出す時は 何も 書かない★（既定＝出す）／切った時だけ false を 持つ */
-        if ($('s-no') && $('s-no').value === 'off') o.noOn = false;
-        if (String($('s-taxnote').value || '').trim()) o.taxNote = String($('s-taxnote').value).trim();
-        return o;
-      })(),
     };
-    var errs = DOC.validateNumbering({ format: patch.numbering.invoice.format, resetYearly: patch.numbering.invoice.resetYearly, partnerCode: 'A001' });
-    var cerrs = COLS.validate(patch.invoiceCols.items);
+    var errs = DOC.validateNumbering({ format: ima.no.format, resetYearly: ima.no.resetYearly, partnerCode: 'A001' });
+    var cerrs = COLS.validate(yoshiki.invoiceCols.items);
     if (cerrs.length) errs = errs.concat(cerrs);
-    /* ★押した 時に 前の 知らせを 両方 消す★（taiketsu 10-23 止3＝前の「保存しました。」が 残ったまま 落ちると、
-       成功と 失敗が 同時に 出ていた） */
+    /* ★押した 時に 前の 知らせを 両方 消す★（taiketsu 10-23 止3＝成功と 失敗が 同時に 出ていた） */
     box('set-ok', '');
     if (errs.length) { box('set-err', errs.join(' ')); return Promise.resolve(); }
     box('set-err', '');
-    return S.store.org.save(patch).then(function (r) {
-      if (!r.ok) { box('set-err', '保存できませんでした（' + ptWhy(r.reason) + '）'); return; }
-      S.org = r.data;
-      box('set-ok', '保存しました。');
+    /* ★触った 組（控えと 違う）と、前に 入ったと 確かめて いない 組だけ★ */
+    Object.keys(ima).forEach(function (k) {
+      if (!setHikae || !setOnaji(ima[k], setHikae[k]) || (k in setMachi)) setMachi[k] = ima[k];
     });
+    setHikae = ima;
+    var okuru = Object.assign({}, setMachi), chu = setChu = { osoi: false, p: null };
+    setFusagu(true);
+    var tokei = global.setTimeout(function () { chu.osoi = true; setShirase(); }, SET_KIGEN);
+    chu.p = Promise.resolve().then(function () { return S.store.org.get(); }).then(function (naka) {
+      /* ★「行が 無い」は 新しい 会社だけ 信じる★（ログイン切れも 0行で 返る＝空の 会社と 読んで 上書き しない） */
+      if (naka) S.orgGyou = 'aru';
+      else if (S.orgGyou === 'aru') return { ok: false, reason: 'no-user' };
+      else if (S.orgGyou === 'fumei') return { ok: false, ji: '自社の情報が読めていません。「読み直す」を押してから、もう一度「保存」を押してください。' };
+      return S.store.org.save(Object.assign(setPatch(naka || {}, okuru), yoshiki));
+    }).catch(function (e) { return { ok: false, reason: (e && e.message) || '' }; }).then(function (r) {
+      global.clearTimeout(tokei); setChu = null; setFusagu(false);
+      if (!r || !r.ok) { box('set-err', (r && r.ji) || '保存できませんでした（' + ptWhy(r && r.reason) + '）'); return; }
+      S.org = r.data; S.orgGyou = 'aru'; setMachi = {};
+      drawSetKumi();
+      dedRowsShow();
+      /* ★触って いない 設定が 替わったら 名を 言う★（請求額が 変わる 物が 黙って 替わらない） */
+      var kawatta = SET_KUMI.filter(function (k) { return !(k[0] in okuru) && !setOnaji(ima[k[0]], setHikae[k[0]]); }).map(function (k) { return k[1]; });
+      box('set-err', '');
+      box('set-ok', '保存しました。' + (kawatta.length ? '別の端末で変わった設定に合わせました（' + kawatta.join('・') + '）。' : ''));
+    });
+    return chu.p;
   }
 
   /* ★その場で相手を作る★（司さん 2026-08-17「Rakually は別アプリ」）
@@ -8500,6 +8565,7 @@
         return new Promise(function (res) { global.setTimeout(res, 500); }).then(function () { return loadMasters(true); });
       }
       S.orgReadOk = r[0].ok;
+      S.orgGyou = !r[0].ok ? 'fumei' : (r[0].v ? 'aru' : 'nai');      // 会社の 行＝在った／無い（新しい 会社）／分からない（設定の 保存が 見る）
       S.org = r[0].ok ? (r[0].v || {}) : null;      // ★読めなかったら null。{} にしない
       S.partners = r[1].ok ? (r[1].v || []) : [];
       S.partnersReadOk = r[1].ok;
@@ -8523,6 +8589,7 @@
     _go: goScreen,
     _new: newInvoice,
     _fillSettings: fillSettings,
+    _setKigenForTest: function (ms) { SET_KIGEN = ms; },         // テスト用: 設定の 保存の 返事を 待つ 長さを 縮める
     _showSetSegForTest: function (k) { return showSetSeg(k); },   // テスト用: 設定の 切り替え（取引先／自社情報／テンプレート）
     _openRowsForTest: function () { return openRowsSetting(); },  // テスト用: 入力の「枠を増やす」と 同じ 道
     _ptAddKigenForTest: function (ms) { PT_ADD_KIGEN = ms; },     // テスト用: 取引先を 足す 確かめの 期限を 縮める

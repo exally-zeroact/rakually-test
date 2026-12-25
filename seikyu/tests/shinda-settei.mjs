@@ -63,13 +63,15 @@ T('★① どの 欄も 倉庫へ 書く 側で 触られている（片道に �
 });
 
 T('★② 倉庫へ しまう 決めを 誰かが 読んでいる（死んだ 決めを 作らない）', () => {
-  /* saveSettings が invoiceStyle に 入れる 名前を 拾い、
-     ★紙の ライブラリが その名前を 読んでいるか★を 見る。 */
-  const i = app.indexOf('invoiceStyle: (function () {');
-  ok(i > 0, '★紙の書き方を しまう 所が 見つからない★');
-  const j = app.indexOf('})(),', i);
-  const blk = app.slice(i, j);
-  const kime = [...blk.matchAll(/o\.([A-Za-z][A-Za-z0-9]*)\s*=/g)].map((m) => m[1]);
+  /* 紙の 書き方（invoiceStyle）に 入れる 名前は SET_STYLE の 名簿だけ（K1b・2026-12-25〜）。
+     ★紙の ライブラリが その名前を 読んでいるか★と、画面から 読む 側（setYomu）に 在るかを 見る。 */
+  const m = app.match(/var SET_STYLE = \[([^\]]*)\]/);
+  ok(m, '★紙の書き方を しまう 所が 見つからない★');
+  const kime = [...m[1].matchAll(/'([A-Za-z][A-Za-z0-9]*)'/g)].map((x) => x[1]);
+  const i = app.indexOf('function setYomu()');
+  const yomu = app.slice(i, app.indexOf('function setOnaji', i));
+  const nai = kime.filter((k) => yomu.indexOf(k + ':') < 0);
+  ok(i > 0 && nai.length === 0, '★名簿に 在るのに 画面から 読んでいない 決め★: ' + nai.join(' / '));
   ok(kime.length >= 3, '★決めが 少なすぎ＝拾えていない★ ' + kime.join(','));
   const shinda = kime.filter((k) => libs.indexOf(k) < 0);
   ok(shinda.length === 0,
