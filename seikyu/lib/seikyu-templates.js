@@ -328,6 +328,7 @@
   /** ★出した紙（写しの 列が 無い 物）の 列★＝変える前の 列が 在れば それ、無ければ 様式の 列 */
   function colsMaeOf(id) {
     var k = String(id || '');
+    if (kHako()[k]) return clone(kHako()[k].cols);   /* k- の 組は 見出しを 変えた 後に 出来た＝前の 列は 無い */
     if (!TEMPLATES[k]) k = DEFAULT_ID;
     return COLS_MAE[k] ? clone(COLS_MAE[k]) : getOrDefault(k).cols;
   }
@@ -335,7 +336,8 @@
   var DEFAULT_ID = 'std1';
 
   function get(id) {
-    var t = TEMPLATES[String(id || '')] || null;
+    var k = String(id || '');
+    var t = TEMPLATES[k] || kHako()[k] || null;
     return t ? clone(t) : null;
   }
   function getOrDefault(id) { return get(id) || get(DEFAULT_ID); }
@@ -430,7 +432,8 @@
   }
   /** id → 組（知らない id は 既定の 組） */
   function kumiOf(id) {
-    var c = KUMI_OF[String(id || '')] || KUMI_OF[DEFAULT_ID];
+    var k = kHako()[String(id || '')];
+    var c = (k && k.kumi) || KUMI_OF[String(id || '')] || KUMI_OF[DEFAULT_ID];
     return { kata: c.kata, no: c.no, memo: c.memo, koujo: c.koujo };
   }
   /** 組 → 選べる id（★当たる 様式が 無ければ null＝今は 見本だけ★）。elegant は 返さない */
@@ -443,7 +446,10 @@
   /** 組 → 紙の 様式（当たる id が 在れば ★その 様式 そのもの★＝見本が 本物と ずれない） */
   function kumiTemplate(c) {
     var id = kumiId(c);
-    if (id) return get(id);
+    return id ? get(id) : kumiKumitate(c);
+  }
+  /** 6つに 当たらない 組の 紙を 組み立てる（見本と k- の 箱が 同じ 物を 使う＝ずれない） */
+  function kumiKumitate(c) {
     var kata = KATA.filter(function (x) { return x.k === c.kata; })[0] || KATA[0];
     var items = (c.no ? ['#'] : []).concat(kata.items, c.memo ? ['備考'] : []);
     var wk = [c.no ? 'no' : '', c.memo ? 'memo' : ''].filter(Boolean).join(',');
@@ -453,6 +459,29 @@
     t.id = ''; t.label = ''; t.note = '';
     t.cols = { items: items, widths: clone(KUMI_W[c.kata][wk]), aligns: {} };
     return t;
+  }
+  /* ★★残り 18組の 名＝k-型-No-備考-控除（例 k-kin-0-0-0）★★（TPL24-A1・2026-12-25）
+     ★この段は「読める」だけ★＝kumiId は まだ 返さない（画面では 選べない）。先に 読める版を 出しておくのは、
+     選べる版から 戻した時に 出した紙の 顔が 変わらない ように。
+     ★TEMPLATES に 混ぜない★＝取引先の 列が どの様式の 物かの 判じ（seikyu-app の ptColsTpls）と 一覧が 変わる。
+     ★出した後は 列も theme も 変えない★（出した紙の 顔）。6つに 当たる 組の k- の名は 作らない＝知らない名の まま。 */
+  var K_HAKO = null;
+  function kHako() {
+    if (K_HAKO) return K_HAKO;
+    var h = Object.create(null);
+    KATA.forEach(function (x) {
+      [true, false].forEach(function (no) { [true, false].forEach(function (memo) { [true, false].forEach(function (koujo) {
+        var c = { kata: x.k, no: no, memo: memo, koujo: koujo };
+        if (kumiId(c)) return;
+        var t = kumiKumitate(c);
+        t.id = 'k-' + kumiKey(c).split('|').join('-');
+        t.label = x.label + (no ? '＋No.' : '') + (memo ? '＋備考' : '') + (koujo ? '＋控除' : '');
+        h[t.id] = t;
+        Object.defineProperty(t, 'kumi', { value: c });   /* 写し（clone）には 出ない */
+      }); }); });
+    });
+    K_HAKO = h;
+    return h;
   }
   function kataList() { return KATA.map(function (x) { return { k: x.k, label: x.label }; }); }
 
