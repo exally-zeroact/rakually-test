@@ -193,6 +193,33 @@
   Store.kuchiKanri = function(){ _kuchiKanri = true; };
   Store.setKakuKuchi = function(u){ _kakuKuchi = (typeof u === 'string' && u) ? u : null; };
   Store.kakuKuchi = function(){ return _kakuKuchi; };
+  /* ★★HITO＝この 頁の 人★★（2026-12-25 件KYUYO-HITO）札・session・getUser の どれでも 最初に 分かった id を 1回だけ 決め、後から 変えない。
+     ★違う id が 来たら 幕★（画面が 渡す _makuFn・出口は 開き直しだけ・同じ 人に 戻っても 外さない）。画面が 届け出た 時（kuchiKanri）だけ 効く。
+     「揃う」＝HITO が 在り 書く 口（_kakuKuchi）と 同じ・幕が 出て いない。 */
+  var _hito = null, _hitoKawatta = false, _makuFn = null;
+  Store.hito = function(){ return _hito; };
+  Store.hitoKawatta = function(){ return _hitoKawatta; };
+  Store.setMakuFn = function(fn){ _makuFn = (typeof fn === 'function') ? fn : null; };
+  Store.hitoTomeru = function(){ _hitoKawatta = true; };   /* 幕と 同じ 止めだけ（すぐ 読み直す 時） */
+  Store.hitoMaku = function(){ _hitoKawatta = true; if(_makuFn) _makuFn(); };
+  /* 返り＝続けて よいか。id が 取れない 時は 決めない・幕も 出さない */
+  Store.hitoKimeru = function(id){
+    if(_kuchiKanri && id){ id = String(id); if(!_hito) _hito = id; else if(id !== _hito) Store.hitoMaku(); }
+    return !_hitoKawatta;
+  };
+  function _hitoMiru(uid){ if(_hito && uid && uid !== _hito) Store.hitoMaku(); }   /* getUser の 答えを 見る（まだ 誰も 決まって いない 時は 決めない＝決めるのは 札と 読み込み） */
+  function _soroi(){ return !_kuchiKanri || !!(_hito && _kakuKuchi === _hito && !_hitoKawatta); }
+  function _soroeErr(){ var e = new Error('ログインの 確かめが 済んでいません'); e.noUser = true; e.kuchiMada = true; return e; }
+  function _hitoDake(q){ return _kuchiKanri ? q.eq('account_id', _hito) : q; }   /* ★この 頁の 人の 行だけ★ */
+  /* ★42501（壁）か 0行の 時に 今の 人を 1回 引き直す★＝違う：幕＋投げる／同じ：戻る（今と 同じ）／取れない：投げる（今の 失敗の 字） */
+  function _hitoKakunin(){
+    if(!_kuchiKanri) return Promise.resolve();
+    return sb.auth.getUser().then(function(r){
+      var uid = r && r.data && r.data.user && r.data.user.id;
+      if(!uid){ var ae = r && r.error, e = new Error(ae ? 'つながりません' : 'ログインしていません'); e.noUser = !ae || ae.name === 'AuthSessionMissingError'; throw e; }
+      if(uid !== _hito){ Store.hitoMaku(); throw _soroeErr(); }
+    });
+  }
   function _kuchiChigau(uid){ return _kuchiKanri && (!_kakuKuchi || _kakuKuchi !== uid); }
   var _kuchiMadaKai = { kaisha:0, meisai:0, hazushi:0 };   /* ★診断＝門で 止めた 回数（読むだけ・判じに 使わない）★ */
   Store.kuchiMadaKai = function(){ return { kaisha:_kuchiMadaKai.kaisha, meisai:_kuchiMadaKai.meisai, hazushi:_kuchiMadaKai.hazushi }; };
@@ -243,7 +270,7 @@
   // ── アプリ状態をクラウドへ(棚分け: pay_companies=会社/設定・pay_employees=従業員) ──
   // RLSで本人(account_id=auth.uid)のみ。未ログイン時はnull/no-op(app.js側はlocalStorageで動作)
   if(hasSupa){
-    function curUid(){ return sb.auth.getUser().then(function(r){ return r.data && r.data.user && r.data.user.id; }); }
+    function curUid(){ return sb.auth.getUser().then(function(r){ var uid = r.data && r.data.user && r.data.user.id; _hitoMiru(uid); return uid; }); }
     // ★このセッションでクラウドと同期できたか(読めた or 書けた)。差分削除はこれがtrueの時だけ許可
     //  =クラウド読込に失敗した古い/空の端末が、本番の従業員を物理削除するのを防ぐ(データ消失対策)。
     var cloudSynced = false;
@@ -954,6 +981,8 @@
     // 管理画面で「誰か」を表示するため email も入れる(自分の行のみ)。
     Store.ensureAccount = function(){
       return sb.auth.getUser().then(function(r){ var u=r.data&&r.data.user; var uid=u&&u.id; if(!uid) return null; var email=u.email||null;
+        /* ★この 頁の 人と 違う★＝足さずに 幕（投げると 関所の catch が 通す） */
+        if(_hito && uid !== _hito){ Store.hitoMaku(); return { hito:true }; }
         /* ★読めない時は 作りに 行かない・作れなかったら「作った」と 言わない・在る行は 本当の plan を 返す★（2026-11-15・js/suite-data.js の ensure と 同じ形） */
         return sb.from('exally_entitlements').select('account_id,plan').eq('account_id',uid).eq('app',APP).maybeSingle().then(function(rr){
           if(rr.error) return { plan:null, existed:false, error:(rr.error.message||'error') };
@@ -1037,6 +1066,7 @@
           _ne.noUser = !_ae || _ae.name === 'AuthSessionMissingError';
           throw _ne;
         }
+        _hitoMiru(uid);
         if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');   /* ★画面が 決めた 口だけ★（受け手 saveFailed は noUser で 黙る） */
         /* ★確かめと 書きは 倉庫の 関数 1本で 一度に★（supabase/meisai-kaku.sql）＝読んでから 書くと 間に 別の 端末の 確定が 入る。
            会社（p_account_id）は 今 引いた uid を 渡す＝違う 人の 口なら RLS が 断る。
@@ -1107,6 +1137,7 @@
       return _mae.then(function(){ var _ym = _yomenaiNara('明細の 確定の 外し'); if(_ym) throw _ym; return sb.auth.getUser(); }).then(function(r){ var uid=r.data&&r.data.user&&r.data.user.id;
         if(!uid){ var _ae=r&&r.error; var _ne=new Error(_ae ? 'つながりません（明細の 確定を 外せません）' : 'ログインしていません（明細の 確定を 外しません）'); _ne.noUser = !_ae || _ae.name==='AuthSessionMissingError'; throw _ne; }
         /* ★画面が 決めた 口だけ★（taiketsu S2＝前の 人の 取り消しの 控えを 別の 口へ 送ると、0行で ok に なり 控えが 黙って 消えた）＝noUser で 投げる＝控えは 残る */
+        _hitoMiru(uid);
         if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細の 確定の 外し');
         return sb.from('pay_payslips').select('id,data,updated_at').eq('id', id).maybeSingle().then(function(g){
           if(g && g.error) throw new Error((g.error.message)||'明細を 読めません');
@@ -1136,6 +1167,8 @@
     /* ★確定の 記録が 1つでも 在る・読めない＝1行も 消さない★（DAICHO-KIE 12-25）＝消す 条件にも confirmed=false を 置く（読んだ 後に 確定が 着いても 残る） */
     if(!employeeId) return Promise.resolve({ ok:false, n:0, naze:'だれの 分か 分からない' });
     if(hasSupa && _yomiOchitaUid) return Promise.resolve({ ok:false, n:0, naze:'クラウドを 読み込めて いない', yomenai:true });   /* ★読めない 間は 消さない★ */
+    var soroiMada=function(){ return { ok:false, n:0, naze:_soroeErr().message }; };   /* ★揃わない 時は 書かない★（件KYUYO-HITO）＝読む 前と 消す 直前の 2回 */
+    if(hasSupa && !_soroi()) return Promise.resolve(soroiMada());
     var dame=function(k, n){
       if(!k.ok) return { ok:false, n:n, naze:k.naze, yomenai:true };
       return kirokuAru(k) ? { ok:false, n:n, naze:'確定した 記録が 在る', kakutei:true, kiroku:k } : null;
@@ -1144,9 +1177,11 @@
       var d=dame(k, 0); if(d) return d;
       var kesu;
       if(hasSupa){
-        kesu=sb.from('pay_payslips').delete().eq('employee_id', employeeId).eq('data->>confirmed','false').select('id').then(function(r){
+        if(!_soroi()) return soroiMada();
+        kesu=_hitoDake(sb.from('pay_payslips').delete().eq('employee_id', employeeId).eq('data->>confirmed','false')).select('id').then(function(r){
           if(r.error) throw new Error(r.error.message);
-          return (r.data||[]).length;
+          var nn=(r.data||[]).length;
+          return nn ? nn : _hitoKakunin().then(function(){ return nn; });   /* ★0行＝「無かった」か「別の 人に 替わった」か★ */
         });
       } else {
         var arr=psAll(), nokoru=arr.filter(function(x){ return x.employee_id!==employeeId || !(x.data && x.data.confirmed===false); });
@@ -1168,6 +1203,7 @@
     return sb.auth.getUser().then(function(r){
       var uid=r&&r.data&&r.data.user&&r.data.user.id;
       if(!uid) throw new Error('ログインを 確かめられない');
+      _hitoMiru(uid);
       if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
       return sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle().then(function(c){
         if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
@@ -1283,6 +1319,7 @@
   Store.deleteMeisaiPubOf = function(employeeId){
     if(!employeeId) return Promise.resolve({ ok:false, n:0, naze:'だれの 分か 分からない' });
     if(!hasSupa) return Promise.resolve({ ok:true, n:0, nokoshita:0, souko:false });
+    if(!_soroi()) return Promise.resolve({ ok:false, n:0, nokoshita:0, naze:_soroeErr().message });
     return sb.from('pay_meisai_pub').select('token').eq('employee_id', employeeId).then(function(r){
       if(r.error) throw new Error(r.error.message);
       var toks=(r.data||[]).map(function(x){ return x.token; });
@@ -1290,9 +1327,10 @@
       return pubNokosu(toks).then(function(nokosu){
         var kesu=toks.filter(function(t){ return nokosu.indexOf(t)<0; });
         if(!kesu.length) return { ok:true, n:0, nokoshita:nokosu.length, souko:true };
-        return sb.from('pay_meisai_pub').delete().eq('employee_id', employeeId).in('token', kesu).select('token').then(function(d){
+        return _hitoDake(sb.from('pay_meisai_pub').delete().eq('employee_id', employeeId).in('token', kesu)).select('token').then(function(d){
           if(d.error) throw new Error(d.error.message);
-          return { ok:true, n:(d.data||[]).length, nokoshita:nokosu.length, souko:true };
+          var _n = { ok:true, n:(d.data||[]).length, nokoshita:nokosu.length, souko:true };
+          return _n.n ? _n : _hitoKakunin().then(function(){ return _n; });
         });
       });
     }).catch(function(e){ return { ok:false, n:0, nokoshita:0, naze:String(e&&e.message||e) }; });
@@ -1372,20 +1410,26 @@
   Store.publishMeisai = function(items, opt){
     opt = opt || {};
     if(hasSupa){ // 会社側=authセッション必須(account_id=auth.uid()・RLS)。既存pub(employee_id)は保持し無ければinit_code付きで作成→doc upsert
+      /* ★揃わない 時は 書かずに 投げる／行の 持ち主は この 頁の 人を 名指しで 送る★（件KYUYO-HITO）＝別の 人に 替わって いれば 倉庫の 壁（42501）が 断る */
+      if(!_soroi()) return Promise.reject(_soroeErr());
+      var _nushi = _kuchiKanri ? { account_id:_hito } : {}, _kk = null;
+      var _ochi = function(er, ji){ var e = new Error(er.message || ji); if(er.code !== '42501') throw e;
+        return (_kk || (_kk = _hitoKakunin())).then(function(){ throw e; }); };
       return Promise.all((items||[]).map(function(it){
         return sb.from('pay_meisai_pub').select('token').eq('employee_id', it.employeeId).limit(1).then(function(r){
+          if(r.error) throw new Error(r.error.message||'Web明細の リンクを 読めません');   /* ★読めない を「無い」に しない★ */
           var ex=(r.data&&r.data[0]);
           var pubP = ex ? Promise.resolve(ex.token)
-            : sb.from('pay_meisai_pub').insert({ employee_id:it.employeeId, init_code:rndCode() }).select('token').single().then(function(ir){ return ir.data&&ir.data.token; });
+            : sb.from('pay_meisai_pub').insert(Object.assign({ employee_id:it.employeeId, init_code:rndCode() }, _nushi)).select('token').single().then(function(ir){ if(ir.error) return _ochi(ir.error, 'Web明細の リンクを 作れません'); return ir.data&&ir.data.token; });
           return pubP.then(function(token){
             /* ★リンクが 作れない 人を 黙って 抜かさない★（2026-10-12）＝前は null で 抜け、残りの 人数で「N名 公開しました」と 言った */
             if(!token) throw new Error((it.name||'')+' さんの Web明細の リンクを 作れません');
             var id='md_'+token+'_'+it.ym+'_'+it.kind;
-            var _row = { id:id, token:token, ym:it.ym, kind:it.kind, data:it.data };
+            var _row = Object.assign({ id:id, token:token, ym:it.ym, kind:it.kind, data:it.data }, _nushi);
             if(opt.naoshi){ _row.opened_at = null; }   /* ★直し＝未読に 戻す★ */
             return sb.from('pay_meisai_docs').upsert(_row).then(function(ur){
               /* ★紙が 倉庫で 落ちたら 投げる★（2026-10-12・明細の 行と 同じ）＝前は {error} でも「公開しました」に なった。受け手は「Web明細を 公開できませんでした」を 言う */
-              if(ur && ur.error) throw new Error((ur.error.message)||'Web明細を クラウドに 保存できません');
+              if(ur && ur.error) return _ochi(ur.error, 'Web明細を クラウドに 保存できません');
               return { employeeId:it.employeeId, name:it.name, token:token, link:'meisai.html?t='+token };
             });
           });
@@ -1443,12 +1487,14 @@
   Store.unpublishMonth = function(ym, kind){
     if(!ym) return Promise.resolve({ ok:false, n:0 });
     if(hasSupa){
-      var q = sb.from('pay_meisai_docs').delete().eq('ym', ym);
+      if(!_soroi()) return Promise.resolve({ ok:false, n:0, err:_soroeErr().message });
+      var q = _hitoDake(sb.from('pay_meisai_docs').delete().eq('ym', ym));
       if(kind) q = q.eq('kind', kind);
       return q.select('id').then(function(r){
         if(r.error) return { ok:false, n:0, err:r.error.message };
-        return { ok:true, n:(r.data||[]).length };
-      }).catch(function(e){ return { ok:false, n:0, err:String(e&&e.message||e) }; });
+        var _n = { ok:true, n:(r.data||[]).length };
+        return _n.n ? _n : _hitoKakunin().then(function(){ return _n; });   /* ★0行＝「無かった」か「別の 人に 替わった」か★ */
+      }).catch(function(e){ return { ok:false, n:0, err:String(e&&e.message||e), noUser:!!(e&&e.noUser), kuchiMada:!!(e&&e.kuchiMada) }; });
     }
     try{
       var docs=mDoc(), mae=docs.length;
@@ -1492,8 +1538,12 @@
   Store.unpublishMeisai = function(employeeId){
     if(!employeeId) return Promise.resolve({ ok:false });
     if(hasSupa){
-      return sb.from('pay_meisai_pub').update({ init_code:null, device_tokens:[], consent_at:null, fail_count:0, locked_until:null })
-        .eq('employee_id', employeeId).then(function(r){ return { ok:!r.error }; }).catch(function(){ return { ok:false }; });
+      if(!_soroi()) return Promise.resolve({ ok:false });
+      return _hitoDake(sb.from('pay_meisai_pub').update({ init_code:null, device_tokens:[], consent_at:null, fail_count:0, locked_until:null })
+        .eq('employee_id', employeeId)).select('token').then(function(r){
+          if(r.error || (r.data&&r.data.length)) return { ok:!r.error };
+          return _hitoKakunin().then(function(){ return { ok:true }; });   /* 0行＝公開して いない 人（今と 同じ） */
+        }).catch(function(){ return { ok:false }; });
     }
     try{ var pubs=mPub(); var changed=false; pubs.forEach(function(p){ if(p.employeeId===employeeId){ p.initCode=null; p.deviceTokens=[]; p.consentAt=null; changed=true; } }); if(changed) mPubW(pubs); }catch(e){}
     return Promise.resolve({ ok:true });
@@ -1572,13 +1622,14 @@
   };
   // 会社: 初回コード再発行(＝旧パスワード/記憶を無効化・本人が再設定)。返り={ok,initCode}
   Store.reissueMeisaiInit = function(token){
-    if(hasSupa){ var code=rndCode(); // 会社側=RLSで自分の行のみ。旧PW/端末記憶/同意/ロックを全リセット(別人が再設定→前任者の同意を引き継がない=電子交付要件)
-      return sb.from('pay_meisai_pub').update({ init_code:code, pw_hash:null, device_tokens:[], consent_at:null, fail_count:0, locked_until:null }).eq('token', token).select('token').then(function(r){
+    if(hasSupa){ if(!_soroi()) return Promise.resolve({ ok:false, reason:_soroeErr().message });
+      var code=rndCode(); // 会社側=RLSで自分の行のみ。旧PW/端末記憶/同意/ロックを全リセット(別人が再設定→前任者の同意を引き継がない=電子交付要件)
+      return _hitoDake(sb.from('pay_meisai_pub').update({ init_code:code, pw_hash:null, device_tokens:[], consent_at:null, fail_count:0, locked_until:null }).eq('token', token)).select('token').then(function(r){
         /* ★書けた 行を 数える★（2026-11-14）＝0行（ログイン切れ・もう無い リンク）でも error は 無い＝使えない コードを「再発行しました」と 渡していた（kagikire-0gyo） */
         if(r.error) return { ok:false, reason:(r.error.message||'つながりません') };
         if(!(r.data&&r.data.length)) return { ok:false, reason:'ログインが切れたか、このリンクがもう在りません。開き直してください' };
         return { ok:true, initCode:code };
-      });
+      }).then(function(k){ var f=function(){ return k; }; return k.ok ? k : _hitoKakunin().then(f, f); });   /* ★0行＝別の 人に 替わったなら 幕★（字は 今の まま） */
     }
     var f=findPub(token); if(!f.p) return Promise.resolve({ ok:false });
     f.p.initCode=rndCode(); f.p.pwHash=null; f.p.deviceTokens=[]; f.p.consentAt=null; mPubW(f.pubs); // ★同意もリセット=別人が再設定した時に前任者の同意を引き継がない(電子交付要件)

@@ -637,8 +637,9 @@
     var SD = window.SuiteData, cl = window.Store && window.Store._client;
     if(!SD || !cl) return Promise.resolve({ ok:false, reason:'共有データ層が無い' });
     var sd;
-    try { sd = SD.create({ client: cl }); } catch(e){ return Promise.resolve({ ok:false, reason:String(e&&e.message||e) }); }
+    try { sd = SD.create({ client: cl, hito: (Store.hito && Store.hito()) || null }); } catch(e){ return Promise.resolve({ ok:false, reason:String(e&&e.message||e) }); }
     return Promise.resolve(sd.org.get()).then(function(o){
+      if(makuNaka()) return { ok:false, reason:'別の 人に 替わった' };   /* ★読んで いる 間に 幕＝入れない★ */
       if(!o) return { ok:true, found:false };            // 未作成＝写しはそのまま
       var ch=false;
       if(typeof o.yago==='string' && o.yago!==state.company.name){ state.company.name=o.yago; ch=true; }
@@ -2234,7 +2235,7 @@
   var HAZUSHI_MEJIRUSHI = '確定の 取り消し';
   /* ★控えは 端末にも 書く★（taiketsu 10-12 B＝メモリだけだと 開き直した 時に 黙り、その月は 二度と 送られない） */
   var HAZUSHI_KEY = 'payslip_hazushi_v1';
-  function _hazushiKaku(){ try{ localStorage.setItem(HAZUSHI_KEY, JSON.stringify(_hazushi)); }catch(e){ console.error('★確定の 取り消しの 控えを 端末に 書けません★', e); } }
+  function _hazushiKaku(){ if(makuNaka()) return; try{ localStorage.setItem(HAZUSHI_KEY, JSON.stringify(_hazushi)); }catch(e){ console.error('★確定の 取り消しの 控えを 端末に 書けません★', e); } }
   function _hazushiYomu(){ try{ var o=JSON.parse(localStorage.getItem(HAZUSHI_KEY)||'null'); if(o && typeof o==='object'){ for(var k in o){ if(o[k]==='ochi') _hazushi[k]='ochi'; else if(o[k]==='machi'||o[k]==='fumei') _hazushi[k]='fumei';   /* ★送る 途中で 閉じた 物＝届いたか 分からない★（taiketsu 10-12【2】） */ } } }catch(e){ console.error('★確定の 取り消しの 控えを 読めません★', e); } }
   /* ★明細の 保存の 約束（最後の 1本）★＝月の 取り消しの 札が 明細の 結果を 待つ 為（taiketsu 10-12） */
   var _saigoSlipP = null;
@@ -2288,7 +2289,7 @@
     return Promise.all(_ps);
   }
   function _hazushiOchita(ym, id, err){
-    if(err && err.noUser) return;                  /* ★ログインして いない 時は 言わない★（saveFailed と 同じ 決め） */
+    if(err && err.noUser){ if(!err.kuchiMada && _hazushi[ym+'|'+id]) _okuriOchita=true; return; }                  /* ★ログインして いない 時は 言わない★（saveFailed と 同じ 決め） */
     var k=ym+'|'+id; if(!_hazushi[k]) return;      /* ★確定から 外した 人 だけ★＝一度も 確定して いない 下書きは 言わない */
     _hazushi[k]='ochi'; _hazushiKaku(); _hazushiObi();
   }
@@ -2318,7 +2319,37 @@
     for(var ym in c){ if(Object.prototype.hasOwnProperty.call(c,ym) && c[ym] && c[ym][id]) out.push(ym); }
     return out.sort();
   }
-  function toast(msg){ try{ var t=document.getElementById('app-toast'); if(!t){ t=document.createElement('div'); t.id='app-toast'; t.style.cssText='position:fixed;left:50%;bottom:88px;transform:translateX(-50%);'+'max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;'+'white-space:normal;overflow-wrap:anywhere;line-height:1.6;text-align:center;'+'background:#2E7D54;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;'+'box-shadow:0 4px 16px rgba(0,0,0,.22);z-index:9999;opacity:0;transition:opacity .25s;pointer-events:none'; document.body.appendChild(t); } t.textContent=msg; t.style.opacity='1'; clearTimeout(t._h); t._h=setTimeout(function(){ t.style.opacity='0'; },2200); }catch(e){} }
+  /* ★★別の 人に 替わった 幕（2026-12-25 件KYUYO-HITO）★★＝ホーム（js/auth.js の maku）と 同じ 字・同じ 見た目。外さない・出口は 開き直しだけ・下は 隠して 押せなく する。
+     確定・取り消し・公開・源泉票を 送って いる 途中か、ログアウトで 送りが 落ちた 後なら 1文 足す（途中まで 書けて いる かも しれない）。 */
+  var _okuriChu=0, _okuriOchita=false;
+  function makuNaka(){ return !!(window.Store && Store.hitoKawatta && Store.hitoKawatta()); }
+  function okuriNaka(p){   /* ★送って いる 間を 数える だけ★＝約束は そのまま 返す */
+    _okuriChu++;
+    var ow=function(r){ _okuriChu--; if(r && r.noUser && !r.kuchiMada) _okuriOchita=true; };
+    Promise.resolve(p).then(ow, ow); return p;
+  }
+  function makuDasu(){
+    if(document.getElementById('hito-maku')) return;
+    try{ if(document.activeElement) document.activeElement.blur(); }catch(e){ /* 焦点が 無い */ }
+    var m=document.createElement('div'); m.id='hito-maku'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
+    m.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:10000;background:#fff;overflow:auto;padding:24px 16px;box-sizing:border-box;text-align:center;';
+    var st=document.createElement('style'); st.textContent='body>*:not(#hito-maku){display:none!important}';
+    var d=document.createElement('div'); d.style.cssText='max-width:420px;margin:15vh auto 16px;font-size:16px;line-height:1.7;text-align:left;';
+    d.textContent='別の メールで ログイン されました。開き直すと 保存していない 字は 消えます。'+((_okuriChu>0||_okuriOchita)?'送っている途中でした。前のメールで入り直して、確定と Web公開を見直してください。':'');
+    var b=document.createElement('button'); b.type='button'; b.id='hito-hiraku'; b.className='btn'; b.textContent='開き直す'; b.onclick=function(){ location.reload(); };
+    Array.prototype.forEach.call(document.body.children, function(x){ x.setAttribute('inert',''); });
+    document.head.appendChild(st); m.appendChild(d); m.appendChild(b); document.body.appendChild(m); b.focus();
+  }
+  try{ if(window.Store && Store.setMakuFn) Store.setMakuFn(makuDasu); }catch(e){ console.error('★幕の 口を 渡せません★', e); }
+  /* ★この 頁の 人（HITO）と 書く 口が まだ 揃って いないか★。kibishii＝誰も 決まって いない 間も 止める（公開・源泉票）。倉庫の 無い 形では 効かせない */
+  function kuchiMada(kibishii){
+    if(!(window.Store && Store.hito && Store.kakuKuchi && Store.mode==='supabase')) return false;
+    var h=Store.hito(); return makuNaka() || (h ? Store.kakuKuchi()!==h : !!kibishii);
+  }
+  function kuchiIma(){ return (window.Store && Store.kakuKuchi) ? Store.kakuKuchi() : null; }
+  /* ★窓を 開いた 時と OK の 時の 口が 違う★＝窓の 中身は 前の 人の 物＝何も しない。返り＝止めた */
+  function kuchiKawatta(mae){ if(kuchiIma()===mae) return false; toast('画面が新しくなりました。もう一度押してください。'); return true; }
+  function toast(msg){ if(makuNaka()) return; try{ var t=document.getElementById('app-toast'); if(!t){ t=document.createElement('div'); t.id='app-toast'; t.style.cssText='position:fixed;left:50%;bottom:88px;transform:translateX(-50%);'+'max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;'+'white-space:normal;overflow-wrap:anywhere;line-height:1.6;text-align:center;'+'background:#2E7D54;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;'+'box-shadow:0 4px 16px rgba(0,0,0,.22);z-index:9999;opacity:0;transition:opacity .25s;pointer-events:none'; document.body.appendChild(t); } t.textContent=msg; t.style.opacity='1'; clearTimeout(t._h); t._h=setTimeout(function(){ t.style.opacity='0'; },2200); }catch(e){} }
   /* ★保存できなかった人を まとめて1回だけ言う★（2026-08-21）
      前は try{...}catch(_e){} で囲むだけ＝★約束の失敗は捕まらない★ので、
      ★台帳にも年調にも入っていないのに「確定しました」と出ていた★。
@@ -2343,7 +2374,7 @@
   function saveFailed(err){
     /* ★ログインしていない 時は 言わない★（2026-10-12 taiketsu）＝persistSave の no-user（未ログイン＝クラウド対象外）と 同じ 決め。
        言うと ログイン画面の 上に「保存できませんでした」が 出る（札 9999 ＞ 入口 400）。store.js が noUser の 印を 付けて 投げる */
-    if(err && err.noUser) return;
+    if(err && err.noUser){ if(!err.kuchiMada) _okuriOchita=true; return; }
     /* ★読めない 間は 書かなかった★（2026-10-14）＝帯（load-failed）が もう 言って いる＝重ねて「保存できませんでした」を 出さない */
     if(err && err.yomenai){ _saveFailKei++; return; }   /* ★数えは する★（確定の 札の「但し N名分は…」が 黙らない・taiketsu 10-14） */
     _saveFailN++; _saveFailKei++;
@@ -2754,6 +2785,7 @@
        ★理由を 灰色に するだけで 言わないのは ×★＝札の 中に そのまま 書く。
        ★案Dだけだと 遅い時に 人が 先に 手を 出せる★＝出た瞬間に 3737px 動いた のと 同じ事故。 */
     var soukoTomeru = soukoMachi() ? '読み込み中です' : (soukoNG() ? 'クラウドに つながりません' : '');
+    if(!soukoTomeru && kuchiMada()) soukoTomeru='読み込み中です';
     /* ★★「今月を確定」も 下に 貼り付く★★（2026-09-25 司さんの 条件・上の 帯と 同じ 訳）
        ★背景を 必ず 持たせる★＝持たせないと ★下の 札が 透けて 字が 重なる★
        ★`bottom:0`★＝窓の 一番 下／`z-index` は 上の 帯と 同じ 30 */
@@ -3067,6 +3099,7 @@
        前は 月次（soukoTomeru）だけ 止め、賞与は 押せた＝明細は 読めない 間 書かれず（件1）、札は「年調・台帳に反映」と 逆を 言い、
        読めた 後も 賞与の 行は 二度と 送られなかった（押した 時しか 送らない）。理由は ボタンの 中に 出す。 */
     var _soukoB = soukoMachi() ? '読み込み中です' : (soukoNG() ? 'クラウドに つながりません' : '');
+    if(!_soukoB && kuchiMada()) _soukoB='読み込み中です';
     var footer = anyBonus
       ? '<div class="card" style="padding:12px;margin-top:6px"><button class="btn-primary" data-confirm-bonus style="width:100%"'
         +((_machi||_soukoB)?' disabled':'')+'>'
@@ -4449,7 +4482,7 @@
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
       +'<button class="btn-ghost" data-nxlsx="1" style="padding:8px 12px;font-size:12px">年末調整一覧<span class="kugiri">（源泉徴収簿）をExcel出力</span></button><span class="help-i" data-help="genzenbo">💡</span>'
       +'<button class="btn-ghost" data-ngensen="1" style="padding:8px 12px;font-size:12px">源泉徴収票を印刷 / PDF保存</button>'
-      +'<button class="btn-ghost" data-ngensenweb="1" style="padding:8px 12px;font-size:12px">源泉徴収票を従業員へWeb交付</button>'
+      +'<button class="btn-ghost" data-ngensenweb="1" style="padding:8px 12px;font-size:12px"'+(kuchiMada(true)?' disabled':'')+'>源泉徴収票を従業員へWeb交付'+(kuchiMada(true)?'（'+(soukoNG()?'クラウドに つながりません':'読み込み中です')+'）':'')+'</button>'
       +'<button class="btn-ghost" data-ngyoyo="1" style="padding:8px 12px;font-size:12px">給与支払報告書<span class="kugiri">（市区町村提出）をExcel出力</span></button></div></div>';
     if(!emps.length) return head+'<div class="card"><p class="hint">対象の従業員がいません。</p></div>';
     return head+emps.map(function(e){ return nenEmpHTML(e, recs); }).join('');
@@ -4664,9 +4697,12 @@
     var year=nenYear(); var emps=state._nenEmps||[];
     if(!emps.length){ uiAlert('対象の従業員がいません。'); return; }
     if(!(window.Store&&Store.publishMeisai)) return;
-    uiConfirm(emps.length+'名の源泉徴収票を、従業員のWeb明細で交付します（電磁的方法・所得税法226条等）。\n・従業員はログイン＋電子交付の同意後に閲覧・PDF保存/印刷できます\n・本人交付用のためマイナンバーは記載されません\n・書面（紙）を希望する従業員には、別途書面で交付してください\nよろしいですか？').then(function(ok){ if(!ok) return;
+    var _tome=function(){ if(!kuchiMada(true)) return false; toast('クラウドに つながらないので、源泉徴収票は まだ 交付していません。「もう一度 読み込む」を 押してください。'); return true; };
+    if(_tome()) return;
+    var _k0=kuchiIma();
+    uiConfirm(emps.length+'名の源泉徴収票を、従業員のWeb明細で交付します（電磁的方法・所得税法226条等）。\n・従業員はログイン＋電子交付の同意後に閲覧・PDF保存/印刷できます\n・本人交付用のためマイナンバーは記載されません\n・書面（紙）を希望する従業員には、別途書面で交付してください\nよろしいですか？').then(function(ok){ if(!ok || kuchiKawatta(_k0) || _tome()) return;
       var items=emps.map(function(e){ return { employeeId:e.id, name:e.name, ym:year+'-12', kind:'gensen', data:{ gensenHtml:nenGensenDoc(e, year), person:{ name:e.name }, year:year } }; });
-      Store.publishMeisai(items).then(function(){ toast(emps.length+'名の源泉徴収票をWeb交付しました'); })
+      okuriNaka(Store.publishMeisai(items)).then(function(){ toast(emps.length+'名の源泉徴収票をWeb交付しました'); })
         /* ★失敗を黙って捨てない★（catch が無いと 交付できていないのに 誰にも伝わらない＝
            2026-08-21 に Web明細で潰したのと同じ型。ここにも在った） */
         .catch(function(err){ toast('源泉徴収票をWeb交付できませんでした（'+((err&&(err.message||err.reason))||'理由不明')+'）。もう一度 押してください。'); });
@@ -4936,6 +4972,7 @@
        （前は「◯名が未確認」と出していたが、入力画面が「✓ 全員確認済」と言っている月にも
          出てしまい、同じアプリの中で言う事が食い違っていた＝実測して直した） */
   function webPubGate(){
+    if(kuchiMada(true)) return { enabled:false, count:0, short:soukoNG()?'クラウドに つながりません':'読み込み中です' };
     if((state.printMode||'monthly')!=='monthly') return { enabled:true, count:0, short:'' };
     var m=monthFixedInfo();
     return { enabled:m.fixed, count:m.need,
@@ -5835,6 +5872,7 @@
     if(inScr){
       inScr.addEventListener('click',function(ev){
         if(ev.target.closest('[data-confirm-bonus]')){ if(soukoMachi()||soukoNG()){ toast('クラウドに つながらないので、賞与は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return; }   /* ★歯止め（灰色だけで 守らない）★ */
+          if(kuchiMada()){ toast('クラウドに つながらないので、賞与は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return; }
           try{ saveBonusPayslips(); }catch(_){} persistSave();
           publishMeisaiNow(true,{silent:true}).then(function(n){ toast('賞与を確定しました（年調・台帳に反映'+(n?'・従業員のWeb明細に公開）':'）')); },
             /* ★確定は出来たが 公開は出来なかった★を はっきり分けて言う（黙って同じ文にしない） */
@@ -6455,8 +6493,10 @@
     var il=$('#input-list');
     il.addEventListener('click',function(e){
       if(e.target.classList.contains('econf')){ var eci=+e.target.dataset.econf; var emc=state.employees[eci]; if(!emc) return;
+        var _k1=kuchiIma(), _tome1=function(){ if(!kuchiMada()) return false; renderInput(); toast('クラウドに つながらないので、確認済は まだ 変えていません。「もう一度 読み込む」を 押してください。'); return true; };
+        if(_tome1()) return;   /* ★止めたら 描き直して 印を 戻す★ */
         if(!e.target.checked){ // 「未確定に戻す」=凍結解除(freee型)。再計算で保存値が変わりうるので確認
-          uiConfirm('「確認済」を外すと、この月の保存内容（賃金台帳・年末調整の集計）が現在の入力で再計算・更新される場合があります。よろしいですか？').then(function(ok){ if(!ok){ renderInput(); return; } setConfirm(emc.id,false); renderInput(); persistSaveDebounced(); });
+          uiConfirm('「確認済」を外すと、この月の保存内容（賃金台帳・年末調整の集計）が現在の入力で再計算・更新される場合があります。よろしいですか？').then(function(ok){ if(!ok || kuchiKawatta(_k1)){ renderInput(); return; } if(_tome1()) return; setConfirm(emc.id,false); renderInput(); persistSaveDebounced(); });
           return;
         }
         // ★都道府県が未選択の人は確認済みにしない（黙って東京の率で凍結させない）
@@ -6477,7 +6517,7 @@
            ★今★ … ★先に 確定を 立て、その人 1人だけ 名指しで 書く★
              ＝★`confirmed:true` で 倉庫に 届く★／★他の 人の 確定済みの 月には 触らない★
            ★Web明細への 公開は これまで どおり「今月を確定」だけ★（★1人の 確認では 公開しない★） */
-        setConfirm(emc.id, true); try{ saveMonthlyPayslips(false, emc.id); }catch(_){} renderInput(); persistSave(); return; }
+        setConfirm(emc.id, true); try{ okuriNaka(saveMonthlyPayslips(false, emc.id)); }catch(_){} renderInput(); persistSave(); return; }
       if(e.target.dataset.reviewonly!=null){ state._reviewOnly=e.target.checked; state._inputPage=0; renderInput(); return; }
       var ipg=e.target.closest('[data-ipage]'); if(ipg){ state._inputPage=(+state._inputPage||0)+(+ipg.dataset.ipage); renderInput(); var top=$('#input-list .in-pager')||$('#input-list'); if(top&&top.scrollIntoView) try{ top.scrollIntoView({block:'start'}); }catch(_){ } return; }
       var ivw=e.target.closest('[data-ivw]'); if(ivw){ state.inputView=ivw.dataset.ivw==='table'?'table':'card'; renderInput(); return; }
@@ -6489,8 +6529,11 @@
          （2026-08-21 に Web明細で 踏んだ型＝約束の 失敗を 黙って 捨てない）。 */
       var umb=e.target.closest('[data-undo-month]');
       if(umb && (soukoMachi()||soukoNG())){ toast('クラウドに つながらないので、確定は まだ 取り消していません。「もう一度 読み込む」を 押してください。'); return; }   /* ★歯止め★ */
+      var _k2=kuchiIma();
+      var _tomeU=function(){ if(!kuchiMada()) return false; toast('クラウドに つながらないので、確定は まだ 取り消していません。「もう一度 読み込む」を 押してください。'); return true; };
+      if(umb && _tomeU()) return;
       if(umb){ uiConfirm(UNDO_MONTH_MSG).then(function(ok){
-          if(!ok) return;
+          if(!ok || kuchiKawatta(_k2) || _tomeU()) return;
           var ym=state.month;
           /* ★その月に 確定して いる 人は 在籍外でも 外す★（司さん 10-12「外したとおり確定を外す」・taiketsu＝先に 退職日を 直してから 月を 取り消すと 確定のまま 残った） */
           state.employees.forEach(function(emp){ if(isActiveInMonth(emp,ym) || (state.confirmed[ym] && state.confirmed[ym][emp.id])) setConfirm(emp.id,false); });
@@ -6498,7 +6541,7 @@
           /* ★明細の 結果を 待ってから 札を 出す★（taiketsu 10-12＝明細が 落ちても 緑の「確定を取り消しました」が 出て 帯と 逆を 言った） */
           /* ★在籍の 人の 明細と 在籍外の 人の 確定外しの 両方を 待つ★（どちらが 落ちても 帯と 札が 逆を 言わない） */
           var _yasumu = function(p){ return Promise.resolve(p).then(function(){}, function(){}); };
-          var _hzP = Promise.all([_yasumu(_saigoSlipP), _yasumu(_saigoZgP)]);
+          var _hzP = okuriNaka(Promise.all([_yasumu(_saigoSlipP), _yasumu(_saigoZgP)]));
           /* ★待ちに 上限★（taiketsu 10-12【5】＝明細が 返らないと 札が 1枚も 出なかった）。過ぎたら「まだ 終わって いません」と 言う（落ちたら 帯が 言う） */
           var _hzMs = (typeof window.__HAZUSHI_MACHI_MS__==='number') ? window.__HAZUSHI_MACHI_MS__ : 15000;
           var _hzIu = function(fudaFn){ var _owari=false; var _tm=setTimeout(function(){ if(_owari) return; _owari=true;
@@ -6510,7 +6553,7 @@
           /* ★失敗の 受け皿は .catch で 書く★＝家の 書き方に そろえる
              （scripts/silent-catch.mjs が 見ているのは .catch の 形。
                then の 2つ目でも 動くが、★見張りから 見えない書き方を しない★） */
-          Store.unpublishMonth(ym).then(function(r){ _hzIu(function(){
+          okuriNaka(Store.unpublishMonth(ym)).then(function(r){ _hzIu(function(){
             if(r&&r.ok) toast('この月の確定を取り消しました'+(r.n?'（Web明細から '+r.n+'件 下げました）':'（Web明細に この月は ありませんでした）'));
             else toast('下書きに戻しました。Web明細からは 下げられていません（'+((r&&r.err)||'理由不明')+'）。もう一度 押してください。');
           }); }).catch(function(err){ _hzIu(function(){
@@ -6521,6 +6564,8 @@
       var cmb=e.target.closest('[data-confirm-month]');
       /* ★歯止め★（2026-10-14 taiketsu）＝灰色（soukoTomeru）だけで 守らない。賞与・取り消しと 同じ 形 */
       if(cmb && (soukoMachi()||soukoNG())){ toast('クラウドに つながらないので、今月は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return; }
+      var _tomeC=function(){ if(!kuchiMada()) return false; toast('クラウドに つながらないので、今月は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return true; };
+      if(cmb && _tomeC()) return;
       /* ★歯止め（㉔・2026-11-09）★＝県が未選択・金額が読めない も 灰色だけで 守らない（前は 押した 時に 見ていなかった） */
       if(cmb){ var _pm=PW().prefStats(activeEmployees(), ctxOf()); var _yh=yomenaiTsukiHito();
         if(_pm.missingCount){ uiAlert(PW().prefMissingText()); return; }
@@ -6528,7 +6573,7 @@
       /* ★確定＝その場で従業員に公開される。月ごとに取り消す道が無いので、確認を1枚 挟む。
          「取り消せる」と誤解させない＝取り消せないことを、そのまま書く。 */
       if(cmb){ uiConfirm(CONFIRM_MONTH_MSG).then(function(ok){
-          if(!ok) return;
+          if(!ok || kuchiKawatta(_k2) || _tomeC()) return;
           state.employees.forEach(function(emp){ if(isActiveInMonth(emp,state.month)) setConfirm(emp.id,true); });
           /* ★★★保存を ★待ってから★ 札を 出す＝★札は 1枚★★★★（2026-09-28・指示役1）
              ★前は こう だった★ … `try{ saveMonthlyPayslips(true); }catch(_){}` の 直後に 公開して 札を 出す。
@@ -6553,8 +6598,8 @@
             });
           };
           var _shimai = function(){ _saveFailDamaru--; };
-          (_kakuteiP && typeof _kakuteiP.then === 'function' ? _kakuteiP : Promise.resolve())
-            .then(_tsugi, _tsugi).then(_shimai, _shimai);
+          okuriNaka((_kakuteiP && typeof _kakuteiP.then === 'function' ? _kakuteiP : Promise.resolve())
+            .then(_tsugi, _tsugi).then(_shimai, _shimai));
         }); return; }
       var fs=e.target.closest('[data-fillsche]');
       if(fs){ var sd=fs.dataset.fillsche;
@@ -6887,9 +6932,11 @@
     // Web明細で公開(従業員向け配布・アクセスコード方式)
     /* ★押す前に必ず確認（取り消せないので）。押せない月はそもそも押させない。 */
     $('#b-webpub').addEventListener('click',function(){
-      var g=webPubGate();
+      var _tome=function(){ if(!kuchiMada(true)) return false; toast('クラウドに つながらないので、Web明細は まだ 公開していません。「もう一度 読み込む」を 押してください。'); return true; };
+      if(_tome()) return;
+      var g=webPubGate(), _k0=kuchiIma();
       if(!g.enabled){ uiAlert('この月はまだ確定していません（'+g.short+'）。入力タブで確認してから公開してください。'); return; }
-      uiConfirm(PUBLISH_MSG).then(function(ok){ if(!ok) return; markOutput();
+      uiConfirm(PUBLISH_MSG).then(function(ok){ if(!ok || kuchiKawatta(_k0) || _tome()) return; markOutput();
         /* 失敗は publishMeisaiNow が言う。ここで握り潰さない（未処理の失敗も残さない） */
         publishMeisaiNow(state.printMode==='bonus').catch(function(){ /* 言い終わっている */ }); });
     });
@@ -6969,7 +7016,7 @@
            ⇒ ★印（気づく）★と ★訳（分かる）★の 2つを 出す */
       return { employeeId:e.id, name:e.name, ym:ym, kind:kind,
           data:naoshiTsuki({ person:person, doc:isBonus?{month:bonusMonthLabel(),kind:'bonus'}:{month:monthLabel()}, prefer:state.prefer, theme:state.theme }, opts) }; });
-    return Store.publishMeisai(items, { naoshi:!!opts.naoshi }).then(function(){ renderWebMeisai(); if(!opts.silent) toast(emps.length+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); return items.length; }).catch(function(err){
+    return okuriNaka(Store.publishMeisai(items, { naoshi:!!opts.naoshi })).then(function(){ renderWebMeisai(); if(!opts.silent) toast(emps.length+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); return items.length; }).catch(function(err){
       /* ★失敗を0にしない★（0を返すと「0名 公開した」に見えて、
          従業員に届いていない事が 誰にも伝わらない＝前科の型）。
          ★言って★から ★投げ直す★（呼び手の失敗の道に入れる）。 */
@@ -7334,7 +7381,7 @@
     var t=(_okuttaUtsushi && _okuttaUtsushi.u===n.u) ? _okuttaUtsushi.t.slice() : [];
     n.t.forEach(function(x){ if(t.indexOf(x)<0) t.push(x); });
     _okuttaUtsushi={ u:n.u, t:t.slice(-OKUTTA_UTSUSHI_UE) };
-    if(!_utsushiKaku(snapshot())) console.error('★送る 時刻を 写しに 書けません（このブラウザの空き容量）＝押して すぐ 閉じると 開き直しで クラウドを 採ります★');
+    if(_utsushiKaku(snapshot())===false) console.error('★送る 時刻を 写しに 書けません（このブラウザの空き容量）＝押して すぐ 閉じると 開き直しで クラウドを 採ります★');
   }
   /* ★純関数★＝前の 印を 引き継ぐのは 開き直し（reload）で 印が 在る 時だけ。それ以外は null（新しい 印を 作る） */
   function tabNoShirushiErabu(nav, mae){ return (nav==='reload' && mae) ? String(mae) : null; }
@@ -7372,6 +7419,7 @@
      ⇒ 写しと 基準を ★1回の setItem で★ 書く＝どちらも 同じ 時の 物。開き直しは 写しの 中の 基準を 使う（persistLoad）。
      ★_syncBase は 写しにだけ 足す★（snapshot＝クラウドへ 送る 中身には 混ぜない）。 */
   function _utsushiKaku(s, base){
+    if(makuNaka()) return null;   /* ★幕の 後は 端末に 書かない★（件KYUYO-HITO・null＝止めた＝容量の 字を 出さない・基準も 進めない） */
     if(_utsushiTomeru) return false;   /* ★前の 人の 写しを 棚へ 移せなかった ページ★＝写しを 上書きしない（前の 人の 中身を 消さない・taiketsu S4） */
     var o=Object.assign({}, s); o._syncBase=(base===undefined)?_syncMeta.baseCoUA:base; o._tab=_tabId;
     if(_stateKuchi && _stateKuchi!=='?') o._kuchi=_stateKuchi;   /* ★写しの 持ち主（口）★＝次に 開いた 時、違う 口なら 棚へ 移す */
@@ -7380,6 +7428,7 @@
   }
   var IN_KAKENAI_JI='⚠ この端末に 保存できません（このブラウザの空き容量）＝クラウドに 保存できるまで 閉じないでください';
   function _saveSyncMeta(){
+    if(makuNaka()) return null;   /* ★幕の 後は 書かない★ */
     if(_utsushiTomeru) return false;   /* ★前の 人の 写しを 棚へ 移せなかった ページ★＝前の 人の 印も 上書きしない */
     try{ var _m={ dirty:_syncMeta.dirty, baseCoUA:_syncMeta.baseCoUA }; if(_stateKuchi && _stateKuchi!=='?') _m.kuchi=_stateKuchi;
       localStorage.setItem(SMKEY, JSON.stringify(_m)); return true; }catch(e){ console.error('★未送信の 印を この端末に 書けません★', e); return false; } }
@@ -7438,7 +7487,7 @@
       /* ★取り消しが 落ちて いる 間：ok は 取り消しの 字に／ng は 後ろへ 足す（前の 字を 消さない）★ */
       if(_hazushiOchiN()>0){ if(kind==='ok'){ t=_hazushiJi(); kind='ng'; state._savedAt=null; } else if(kind==='ng' && t.indexOf(HAZUSHI_MEJIRUSHI)<0){ t=t+HAZUSHI_KUGIRI+_hazushiJi(); } }
       var e=document.getElementById('save-status'); if(e) e.textContent=t; hozonFuda(kind, t); };
-    if(!lsOk) setS('⚠ 保存できません（このブラウザの空き容量）', 'ng'); // 容量超過を握り潰さず表示
+    if(lsOk===false) setS('⚠ 保存できません（このブラウザの空き容量）', 'ng'); // 容量超過を握り潰さず表示
     if(window.Store&&Store.cloudSaveState){
       // ★クラウド保存の成否を待ってから表示(失敗を「保存済」と嘘表示しない)
       /* ★雲に保存できていないのに 黙らない★（この端末にしか無い状態になる）
@@ -7541,7 +7590,7 @@
     /* ★雲が 在れば その 返事／無ければ ★手元に 書けたか★を 返す★ */
     return _kumoP || Promise.resolve({ ok:!!lsOk, reason: lsOk ? null : 'local' });
   }
-  function persistSaveDebounced(){ _henshuNo++; _syncMeta.dirty=true; _inKakenai=!_saveSyncMeta(); if(_inKakenai){ _kakenaiNo=_henshuNo; state._savedAt=null; hozonFuda('ng', IN_KAKENAI_JI); }   /* ★小さな 字（#save-status）にも 古い「自動保存済」を 残さない★ */ if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(persistSave, 500); }   /* ★編集の度に dirty=true を同期書き＝離脱で取りこぼしても次回ロードで消失を止める（棚d）★ */
+  function persistSaveDebounced(){ _henshuNo++; _syncMeta.dirty=true; _inKakenai=(_saveSyncMeta()===false); if(_inKakenai){ _kakenaiNo=_henshuNo; state._savedAt=null; hozonFuda('ng', IN_KAKENAI_JI); }   /* ★小さな 字（#save-status）にも 古い「自動保存済」を 残さない★ */ if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(persistSave, 500); }   /* ★編集の度に dirty=true を同期書き＝離脱で取りこぼしても次回ロードで消失を止める（棚d）★ */
   // 旧テンプレ名→新テンプレ名(実体準拠)への移行。保存済みstate.preferを吸収
   var PREFER_MIGRATE={cols:'col2_1',cols2:'col2_2',cols3:'col2_3',vstack:'col1_1',vstack2:'col1_2',strips:'col1_3'};
   function migPrefer(p){ return PREFER_MIGRATE[p]||p||'col2_1'; }
@@ -7585,6 +7634,7 @@
   function _kuchiAwase(uid, cs, yometa){
     try{
       if(!uid) return;
+      if(window.Store&&Store.hitoKimeru && !Store.hitoKimeru(uid)) return;   /* ★この 頁の 人と 違う（幕）＝口も 中身も 入れ替えない★ */
       var mochi=_stateKuchi;
       if(mochi==='?'){
         if(!yometa) return;
@@ -7606,6 +7656,7 @@
   }
   /* ★写し 一式（中身・同期の 印・確定の 取り消しの 控え）を 持ち主の 棚へ 移す★＝★棚に 書けた 時だけ 元を 消す★（taiketsu S4） */
   function _tanaNiUtsusu(mochi){
+    if(makuNaka()) return false;   /* ★幕の 後は 棚も 触らない★ */
     var pk=null, sm=null, hz=null;
     try{ pk=localStorage.getItem(PKEY); sm=localStorage.getItem(SMKEY); hz=localStorage.getItem(HAZUSHI_KEY); }catch(e){ console.error('★写しを 読めません★', e); }
     if(pk==null && sm==null && hz==null) return true;
@@ -7636,6 +7687,7 @@
   }
   /* ★今の 口の 棚が 在れば 写しへ 戻して 読み直す★（A→B→A で A の 未送信の 直しを newer-wins で 拾う＝消さない）。全部 書けたら 棚を 消す */
   function _tanaKaraModosu(uid){
+    if(makuNaka()) return;
     var key=TANA_KEY+'@'+uid, o=null;
     try{ o=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){ console.error('★棚を 読めません★', e); return; }
     if(!o || typeof o!=='object') return;
@@ -7744,7 +7796,8 @@
     if(!(window.Store&&Store.cloudLoadState)){ state._souko='ok'; return Promise.resolve(false); }
     state._souko='machi';
     var _yondaUid=null;
-    return Store.cloudLoadState(function(u){ _yondaUid=u; }).then(function(cs){
+    return Store.cloudLoadState(function(u){ _yondaUid=u; if(Store.hitoKimeru) Store.hitoKimeru(u); }).then(function(cs){
+      if(makuNaka()) return true;         /* ★幕＝読んだ 物を 入れない（true＝初回アップも しない）★ */
       _kuchiAwase(_yondaUid, cs, true);   /* ★applyCloudState の 前★＝前の 人の 写しを この 口に 混ぜない */
       var r=applyCloudState(cs);
       state._souko='ok';

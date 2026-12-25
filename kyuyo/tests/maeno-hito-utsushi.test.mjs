@@ -21,7 +21,8 @@ import { createRequire } from 'node:module';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require_ = createRequire(pathToFileURL(path.join(ROOT, 'package.json')));
 let JSDOM;
-try { ({ JSDOM } = require_('jsdom')); }
+let VirtualConsole;
+try { ({ JSDOM, VirtualConsole } = require_('jsdom')); }
 catch { console.log('★jsdom が要ります（npm install）。飛ばせません（SKIPを緑と呼ばない）。'); process.exit(1); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const T0 = '2026-11-01T00:00:00.000Z';
@@ -112,8 +113,9 @@ const kakiA = (k) => JSON.stringify(k.coWrites) + JSON.stringify(k.emps);
 
 async function hiraku(kura, ls, o2) {
   o2 = o2 || {};
-  const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/kyuyo/index.html' });
-  const win = dom.window, doc = win.document;
+  const vc = new VirtualConsole(); let yomi = 0; vc.on('jsdomError', (e) => { if (/navigation/.test(e.message)) yomi++; else if (!/Not implemented/.test(e.message)) console.error(e.message); });
+  const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), { runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, url: 'http://localhost/kyuyo/index.html' });
+  const win = dom.window, doc = win.document; Object.defineProperty(win, '__yomi', { get: () => yomi });
   for (const [key, v] of Object.entries(ls || {})) win.localStorage.setItem(key, v);
   if (o2.tanaOtosu) { const P = win.Storage.prototype, sv = P.setItem; P.setItem = function (key, v) { if (/^payslip_tana_v1@/.test(key)) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } return sv.call(this, key, v); }; }
   win.fetch = () => Promise.reject(new Error('no net')); win.alert = () => {}; win.confirm = () => true; win.scrollTo = () => {}; win.print = () => {};
@@ -240,20 +242,24 @@ if (HONTAI) {
   T('⑦ ★その 後の B の 画面に A の 人が 出ない★', r.gamen, '画面の 人=' + r.ids);
 }
 
-/* ⑦b 同じ ページで A が 入って いて、B に 替わる（切れて 入り直し） */
+/* ⑦b 同じ ページで A が 入って いて、B に 替わる（切れて 入り直し）＝読み直して B */
 async function bamen7b(srcs) {
   const kA = makeKura({ uid: 'u-A', coData: kaisha('Aの会社'), coUA: T0, emps: [emp('a1', 'Aの人1'), emp('a2', 'Aの人2')] });
   const sw = kirikae(kA);
-  const t = await hiraku(sw, null, { srcs });
+  let t = await hiraku(sw, null, { srcs });
   const kB = makeKura({ uid: 'u-B' });
-  sw.cur = kB; t.win.__loginOpts.onLogin({ email: 'u-B@example.invalid' });
+  /* ★頁の 中で 中身を 入れ替えず、読み直して 入る★（2026-12-25 KYUYO-HITO）＝札が 別の 人を 渡したら 読み直し → 同じ 端末で B が 開く */
+  sw.cur = kB; t.win.__loginOpts.onLogin({ id: 'u-B', email: 'u-B@example.invalid' });
+  await sleep(300); const yomi = t.win.__yomi, ls = lsDake(t.win); t.win.close();
+  t = await hiraku(kB, ls, { srcs });
   t.win.document.body.dispatchEvent(new t.win.Event('click', { bubbles: true }));
   await sleep(2500);
-  const r = { kaki: !/Aの人|Aの会社/.test(kakiA(kB)), gamen: !/a1|a2/.test(idsOf(t.A)), kA, kB, ids: idsOf(t.A) };
+  const r = { yomi, kaki: !/Aの人|Aの会社/.test(kakiA(kB)), gamen: !/a1|a2/.test(idsOf(t.A)), kA, kB, ids: idsOf(t.A) };
   t.win.close(); return r;
 }
 if (HONTAI) {
   const r = await bamen7b();
+  T('⑦b ★別の 人が 札から 入ったら 読み直す（1回）★', r.yomi === 1, '読み直し=' + r.yomi);
   T('⑦b ★同じ ページで B に 替わっても B の 倉庫に A を 書かない★', r.kaki, kakiA(r.kB).slice(0, 160));
   T('⑦b ★同じ ページで B に 替わった 後の 画面に A の 人が 出ない★', r.gamen, '画面の 人=' + r.ids);
   T('⑦b A の 倉庫は 減らない', r.kA.emps.length === 2 && r.kA.deletes.length === 0, '人=' + r.kA.emps.length + '／消し=' + r.kA.deletes.length);
