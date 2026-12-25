@@ -55,6 +55,46 @@ export function erabu(ymlJi) {
   return { zen: zen.length, hashiru, nozoku };
 }
 
+/* ★★CI に 任せる 段の 名簿★★（2026-12-25・司さんの 決め＝テスト線へ 押す 前の 手元は 軽い 試験だけ、重い 物は CI で 数える）
+   ・★run: の 字 まるごと★で 比べる（一部だけ 比べると 軽い 隣の 段まで 任せて しまう）
+   ・足して よいのは ★測って 60秒か 1GB を 超えた 段だけ★。測った 数を 横に 書く
+   ・任せた 段は 手元では ★未測定★＝CI で 緑か は kensan が 数える */
+export const MAKASE = [
+  'node tests/run.js',                                                       /* 178.8秒（12-25 の 網） */
+  'node tests/statutory-reminder-katachi.test.mjs && node tests/statutory-reminder-katachi.test.mjs --self-test', /* 143.1秒 */
+  'node seikyu/tests/ryoushuu-kurikoshi.mjs --self-test --bu=1',             /* 174.3秒 */
+  'node seikyu/tests/ryoushuu-kurikoshi.mjs --self-test --bu=2',             /* 180秒で 切れた */
+  'node seikyu/tests/ryoushuu-kurikoshi.mjs --self-test --bu=3',             /* 143.1秒 */
+  'node seikyu/tests/aite-mada.mjs --self-test',                             /* 108秒・2.4GB（単独で 測った） */
+  'node seikyu/tests/aite-ima.mjs --self-test',                              /* 55秒・1.2GB（単独で 測った） */
+];
+
+/* ★任せて よい 押しか★＝★テスト線 rakually-test の main へ 1本だけ★ 押す 時だけ true。
+   本番・知らない 宛先・宛先が 渡って いない・main 以外の 枝・2本 以上・消す 押し は ★全部 回す★。
+   （ci.yml が 走るのは main への push だけ＝他の 枝で 任せると どこでも 走らない） */
+export function makaseteYoi(url, meibo) {
+  const zenbu = (naze) => ({ yoi: false, naze });
+  const m = String(url || '').trim().match(/^(?:https:\/\/github\.com\/|git@github\.com:)exally-zeroact\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/);
+  if (!m) return zenbu('押し先を 読めない');
+  if (m[1] !== 'rakually-test') return zenbu('押し先が テスト線では ない（' + m[1] + '）');
+  const gyou = String(meibo || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (gyou.length !== 1) return zenbu('押す 物が 1本では ない（' + gyou.length + '本）');
+  const p = gyou[0].split(/\s+/);
+  if (p.length !== 4 || !/^[0-9a-f]{40}$/.test(p[1]) || /^0+$/.test(p[1])) return zenbu('押す 物の 行を 読めない');
+  if (p[2] !== 'refs/heads/main') return zenbu('main への 押しでは ない（' + p[2] + '）');
+  return { yoi: true, naze: null };
+}
+
+/* ★任せる 段を 分ける★（段の 番号は 振り直さない＝job を 番号で 引く）。
+   naze が 在れば 赤＝名簿の 段が 回す 段の 中に ちょうど 1つ 無い（字が 変わった・消えた・2つ在る）と、任せた つもりで どこでも 走らない */
+export function makaseWakeru(hashiru, meibo = MAKASE) {
+  const hs = Array.isArray(hashiru) ? hashiru : [];
+  const nai = meibo.filter((c) => hs.filter((d) => d.c === c).length !== 1);
+  if (!meibo.length) return { hashiru: hs, makase: [], naze: '任せる 名簿が 空' };
+  if (nai.length) return { hashiru: hs, makase: [], naze: '任せる 名簿の 段が ci.yml に 1つずつ 在りません … ' + nai.join(' ／ ') };
+  return { hashiru: hs.filter((d) => meibo.indexOf(d.c) < 0), makase: hs.filter((d) => meibo.indexOf(d.c) >= 0), naze: null };
+}
+
 /* ★★段ごとの 秒を まとめる★★（2026-11-02・網を 組に 割る 前に 測る＝taiketsu 止4 の 1つ目）
    ★なぜ★ … 網は 段ごとの 秒を 控えて いなかった＝「どの 段が 重いか」「上限 180秒に 近い 段が 何本か」が 見立てだった
    ★出す 物★ … 合計秒・遅い 順の 上位・上限に 近い（120秒 以上）段の 数・CI の job ごとの 秒（割り方を 秒で 決める 元）

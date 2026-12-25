@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { erabu, omoiKa, hirouDan, byouMatome, danNoJob, oshuShaYomu, nokoriErabu, kuchiKa, kuchiJobYomu, michiTsukuru, heiretsuYomu, danKuchi } from './_dan-hirou.mjs';
+import { erabu, omoiKa, hirouDan, byouMatome, danNoJob, oshuShaYomu, nokoriErabu, kuchiKa, kuchiJobYomu, michiTsukuru, heiretsuYomu, danKuchi, MAKASE, makaseteYoi, makaseWakeru } from './_dan-hirou.mjs';
 import { kiTomeru, danHashiru, kekkaGyou, tometeYoi, yureKa, YURE_CODE } from './_oshu-michi.mjs';
 import { bunrui, OKE_JUN } from './_bunrui.mjs';
 
@@ -302,6 +302,35 @@ if (process.argv.includes('--self-test')) {
     iu('★結果の 1行（赤）＝終わりの 40行だけ★', kekkaGyou({ i: 1 }, { status: 1, mi: null, so: Array.from({ length: 50 }, (x, k) => 'L' + k).join(NL), se: '', byou: 1 }).so.length === 40);
     fs.rmSync(tmp3, { recursive: true, force: true });
   }
+  { /* ★★CI に 任せる 段★★（2026-12-25）＝任せて よいのは テスト線の main へ 1本 押す 時だけ */
+    const T = 'https://github.com/exally-zeroact/rakually-test.git', H = 'https://github.com/exally-zeroact/rakually';
+    const sha = 'a'.repeat(40), sha2 = 'b'.repeat(40), zero = '0'.repeat(40), NL = String.fromCharCode(10);
+    const g = (saki, s1 = sha) => 'HEAD ' + s1 + ' ' + saki + ' ' + sha2;
+    const yoi = (u, m) => makaseteYoi(u, m).yoi;
+    iu('★テスト線の main へ 1本 … 任せる（https・.git 無し・ssh）★', yoi(T, g('refs/heads/main') + NL) && yoi(T.replace('.git', ''), g('refs/heads/main'))
+      && yoi('git@github.com:exally-zeroact/rakually-test.git', g('refs/heads/main')));
+    iu('★★本番へは 任せない★★（.git 有り 無し・ssh）', !yoi(H, g('refs/heads/main')) && !yoi(H + '.git', g('refs/heads/main')) && !yoi('git@github.com:exally-zeroact/rakually.git', g('refs/heads/main')));
+    iu('★★押し先が 不明なら 任せない★★（空・無し・名だけ・似た 名・よその 持ち主・よその 場所）',
+      ['', undefined, null, 'origin', T.replace('test.git', 'test2'), 'https://github.com/dareka/rakually-test', 'https://example.com/exally-zeroact/rakually-test', H + '?x=/exally-zeroact/rakually-test']
+        .every((u) => !yoi(u, g('refs/heads/main'))));
+    iu('★main 以外の 枝・2本・消す 押し・空・読めない 行 は 任せない★（CI は main への push だけ）',
+      [g('refs/heads/eda'), g('refs/tags/main'), g('refs/heads/main') + NL + g('refs/heads/eda'), g('refs/heads/main', zero), '', undefined, 'HEAD x refs/heads/main y', 'HEAD ' + sha]
+        .every((m) => !yoi(T, m)));
+    iu('★任せない 時は 必ず 訳を 言う★', [[H, g('refs/heads/main')], ['', ''], [T, g('refs/heads/eda')], [T, '']].every(([u, m]) => !!makaseteYoi(u, m).naze));
+    const hs = [{ i: 1, c: 'node a.mjs' }, { i: 3, c: 'node a.mjs --self-test' }, { i: 4, c: 'node b.mjs' }];
+    const mw = makaseWakeru(hs, ['node a.mjs --self-test']);
+    iu('★任せた 段だけ 抜ける・隣の 本体は 残る・段の 番号は 変わらない★', mw.naze === null && mw.makase.map((d) => d.i).join() === '3' && mw.hashiru.map((d) => d.i).join() === '1,4');
+    iu('★★名簿の 段が 無い・2つ 在る・名簿が 空 なら 赤（1段も 抜かない）★★',
+      [makaseWakeru(hs, ['node nai.mjs']), makaseWakeru(hs.concat({ i: 5, c: 'node b.mjs' }), ['node b.mjs']), makaseWakeru(hs, []), makaseWakeru(null, ['node b.mjs'])]
+        .every((r) => !!r.naze && r.makase.length === 0) && makaseWakeru(hs, ['node nai.mjs']).hashiru.length === 3);
+    /* ★本物の ci.yml★＝名簿の 段が 今も 1つずつ 在る（run: の 字を 変えたら ここで 赤） */
+    const eh = erabu(fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8'));
+    const mh = makaseWakeru(eh.hashiru);
+    iu('★★本物の ci.yml … 名簿 ' + MAKASE.length + '段が 1つずつ 在る・回す＋回さない＋任せる＝全 ' + eh.zen + '★★' + (mh.naze ? '（' + mh.naze + '）' : ''),
+      !mh.naze && mh.makase.length === MAKASE.length && new Set(MAKASE).size === MAKASE.length && mh.hashiru.length + eh.nozoku.length + mh.makase.length === eh.zen);
+    const nuita = erabu(fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8').split(NL).filter((l) => l.indexOf(MAKASE[0]) < 0).join(NL));
+    iu('★★本物の ci.yml から 名簿の 段を 1つ 消すと 赤★★', !!makaseWakeru(nuita.hashiru).naze);
+  }
   console.log(ng ? '★自己確認 ' + ng + '件 おかしい（全 ' + zenTori + '通り）★' : '  ★' + zenTori + '通り ぜんぶ 思った通り★');
   process.exit(ng ? 1 : 0);
 }
@@ -320,9 +349,11 @@ if (HR.naze) {
   process.exit(1);
 }
 const HEIRETSU = HR.n;
+let OSU_MEIBO = '';   /* ★git が 渡した 押す 物の 名簿★（読めて いない 時は 空＝任せずに 全部 回す） */
 if (process.argv.includes('--sha-stdin') && process.env.OSHU_MAE_WAKE !== '1') {
   let txt = '';
   try { txt = fs.readFileSync(0, 'utf8'); } catch (err) { txt = ''; }
+  OSU_MEIBO = txt;
   const s = oshuShaYomu(txt);
   if (s.naze) {
     console.log('\n[oshu-mae] ★★押す 物が 決まらない＝止めます★★ … ' + s.naze);
@@ -359,6 +390,24 @@ if (process.argv.includes('--sha-stdin') && process.env.OSHU_MAE_WAKE !== '1') {
 }
 const yml = fs.readFileSync(path.join(RUN_ROOT, YML), 'utf8');
 const e = erabu(yml);
+/* ★★テスト線の main へ 押す 時だけ、名簿の 重い 段を CI に 任せる★★（2026-12-25・訳と 名簿は tools/_dan-hirou.mjs の MAKASE） */
+const sakiArg = process.argv.find((x) => x.indexOf('--saki-url=') === 0);
+const MY = YML === '.github/workflows/ci.yml' ? makaseteYoi(sakiArg ? sakiArg.slice('--saki-url='.length) : '', OSU_MEIBO) : { yoi: false, naze: 'ci.yml では ない' };
+e.makase = [];
+if (MY.yoi) {
+  const mw = makaseWakeru(e.hashiru);
+  if (mw.naze) {
+    console.log('\n[oshu-mae] ★★止めます★★ … ' + mw.naze);
+    console.log('  ★「赤 0」とは 書きません＝★何も 測って いません★★（tools/_dan-hirou.mjs の MAKASE を ci.yml と 揃える）');
+    process.exit(1);
+  }
+  e.hashiru = mw.hashiru; e.makase = mw.makase;
+}
+const makaseIu = () => {
+  if (!e.makase.length) return;
+  console.log('  ★★CI に 任せた ' + e.makase.length + '段＝手元では 未測定★★（緑に 数えない・CI で 走って 緑かを kensan が 数える）');
+  e.makase.forEach((d) => console.log('    任せた … ' + d.i + '段 ' + d.c));
+};
 const JOB_NO = danNoJob(yml);   /* ★段の 番号(1から) → job★ */
 const byouList = [];
 
@@ -392,12 +441,13 @@ function kuukiGB() {
 const kuukiIu = (v) => (v === null ? '★測れません★' : v.toFixed(2) + ' GB');
 
 console.log('\n[oshu-mae] ★押す前に 回す★ … ' + YML);
-console.log('  ★全 ' + e.zen + '段★ ／ ★回す ' + e.hashiru.length + '段★ ／ ★回さない ' + e.nozoku.length + '段★'
-  + '（' + (e.hashiru.length + e.nozoku.length === e.zen ? '★合う★' : '★★合いません★★') + '）');
+console.log('  ★全 ' + e.zen + '段★ ／ ★回す ' + e.hashiru.length + '段★ ／ ★回さない ' + e.nozoku.length + '段★ ／ ★CI に 任せる ' + e.makase.length + '段★'
+  + '（' + (e.hashiru.length + e.nozoku.length + e.makase.length === e.zen ? '★合う★' : '★★合いません★★') + '）');
 /* ★★除いた 訳を 数で 出す★★＝★これが 無いと また 差が 隠れます★ */
 const wake = {};
 e.nozoku.forEach((x) => { wake[x.wake] = (wake[x.wake] || 0) + 1; });
 Object.keys(wake).forEach((k) => console.log('    回さない … ' + wake[k] + '段  ' + k));
+if (MY.yoi) makaseIu(); else console.log('    CI に 任せない（全部 回す） … ' + MY.naze);
 
 /* ★★この 道具 自体が ★「0件＝合格」を やって いました★★（2026-09-22 初回の 実測）
    ★出た 字★ … ★走らせられない 220段★ なのに ★「赤 0段」／終わり値 0★
@@ -600,8 +650,10 @@ if (yureDan.length) {
 }
 miDan.slice(0, 5).forEach((x) => console.log('     ★走らせられない★ ' + x.d.i + '段 … ' + x.naze.slice(0, 80)));
 if (miDan.length > 5) console.log('     （他 ' + (miDan.length - 5) + '段）');
+makaseIu();
 if (aka) console.log(String.fromCharCode(10) + '★★押す前に 止めました＝赤 ' + aka + '段★★' + (yureDan.length ? '（揺れ ' + yureDan.length + '）' : ''));
 else if (mi) console.log(String.fromCharCode(10) + '★★★「赤 0」とは 書けません＝走らせられない ' + mi + '段★★★');
 else console.log(String.fromCharCode(10) + '★押す前の 網 … 回した ' + (e.hashiru.length - mi)
-  + '段 ／ 赤 0 ／ 揺れ ' + yureDan.length + '（回し直して 緑）（但し「回った＝測った」では ない＝上の 中身を 見る／測った ' + tally['測った'].length + '段）★');
+  + '段 ／ 赤 0 ／ 揺れ ' + yureDan.length + '（回し直して 緑）（但し「回った＝測った」では ない＝上の 中身を 見る／測った ' + tally['測った'].length + '段）'
+  + (e.makase.length ? ' ／ CI に 任せた ' + e.makase.length + '段は 未測定' : '') + '★');
 process.exitCode = (aka || mi) ? 1 : 0;
