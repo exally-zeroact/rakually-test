@@ -72,7 +72,8 @@ async function pageForChrome(doc, tag) {
     if (/^https?:/.test(href)) { l.remove(); return; }
     l.setAttribute('href', pathToFileURL(path.resolve(path.dirname(FILE), href)).href);
   });
-  /* ★字の 幅を 本物に 揃える★（2026-10-24 実測＝網の 字体 DM Mono が 無いと 代わりの 字が 細く、
+  /* ★2026-12-25 から 画面の 字は 日付と 同じ（Noto Sans JP・1字 約0.55em）★＝下の 置き換え（0.6em）は 本物より 広い 厳しい側として 残す。
+     前の 訳：字の 幅を 本物に 揃える（2026-10-24 実測＝網の 字体 DM Mono が 無いと 代わりの 字が 細く、
      320px で 切れる 2,689,132円 が 切れずに 見えて 見張りが 黙った）。DM Mono は 1字＝0.6em の 等幅＝
      同じ 幅の 等幅（Courier New／Liberation Mono／DejaVu Sans Mono）に 置き換えて 測る。 */
   const st = d.createElement('style');

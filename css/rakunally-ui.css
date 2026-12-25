@@ -155,7 +155,7 @@ input[type="checkbox"], input[type="radio"] {
 .finput:focus { border-color: #52B788; }
 select.finput { padding-right: 30px; background-image: none; }
 textarea.finput { min-height: 76px; line-height: 1.7; resize: vertical; }
-.num { text-align: right; font-family: 'DM Mono', ui-monospace, monospace; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ── ボタン（★行は必ず折り返す＝横にはみ出させない★）──────── */
 .btn-row { display: flex; flex-wrap: wrap; gap: 14px 8px; margin-top: 10px; }

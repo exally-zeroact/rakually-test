@@ -60,7 +60,7 @@
 .tot { margin-top: 12px; border-top: 1px solid #D4EAE0; padding-top: 10px; }
 .tot-r { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; padding: 3px 0; }
 .tot-l { color: #333333; white-space: nowrap; }
-.tot-v { font-family: 'DM Mono', ui-monospace, monospace; white-space: nowrap; }
+.tot-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tot-g {
   font-size: 17px; font-weight: 700; color: #333333;
   border-top: 1px solid #D4EAE0; margin-top: 6px; padding-top: 8px;
@@ -68,10 +68,10 @@
 
 /* ── 一覧の1行の中身 ─────────────────────────────────── */
 .iv-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-.iv-no { font-family: 'DM Mono', ui-monospace, monospace; font-size: 12px; color: #6E6E6E; white-space: nowrap; }
+.iv-no { font-variant-numeric: tabular-nums; font-size: 12px; color: #6E6E6E; white-space: nowrap; }
 /* ★2026-10-23 司さん（赤丸）★＝会社名（左）と 合計金額（右端）を ★1行★に（代行請求の .list-item）
    ・会社名は 主役（濃く・太く）・長ければ「…」で 切る（金額を 押し出さない）
-   ・金額は ★折り返さず 右端★（DM Mono） */
+   ・金額は ★折り返さず 右端★（字は 日付と 同じ・桁は tabular-nums） */
 .iv-line { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; min-width: 0; }
 .iv-name {
   flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 700; color: #333333;
@@ -84,7 +84,7 @@
 }
 .iv-amt {
   flex: 0 0 auto; margin-left: auto; white-space: nowrap;
-  font-family: 'DM Mono', ui-monospace, monospace; font-size: 15px; font-weight: 700; color: #2E7D54;
+  font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #2E7D54;
 }
 /* ★下書きで 金額が まだ 無い★＝0円と 見せない（注意の 色の 小さい 札） */
 .iv-amt-mada {
@@ -133,8 +133,8 @@
 }
 .pay-main { flex: 1 1 180px; min-width: 180px; }
 .pay-l1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.pay-d { font-family: 'DM Mono', ui-monospace, monospace; font-size: 12px; color: #555555; white-space: nowrap; }
-.pay-v { font-family: 'DM Mono', ui-monospace, monospace; font-size: 15px; font-weight: 700; color: #2E7D54; white-space: nowrap; }
+.pay-d { font-variant-numeric: tabular-nums; font-size: 12px; color: #555555; white-space: nowrap; }
+.pay-v { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #2E7D54; white-space: nowrap; }
 .pay-w { font-size: 11px; color: #6E6E6E; white-space: nowrap; }
 .pay-memo {
   display: block; width: 100%; min-width: 150px; font-size: 12px; color: #6E6E6E;
@@ -158,7 +158,7 @@
   white-space: normal; word-break: normal; overflow-wrap: break-word;
 }
 .col-w {
-  font-family: 'DM Mono', ui-monospace, monospace; font-size: 12px; color: #555555;
+  font-variant-numeric: tabular-nums; font-size: 12px; color: #555555;
   min-width: 34px; text-align: right; white-space: nowrap;
 }
 .col-role { font-size: 11px; color: #6E6E6E; white-space: nowrap; }
@@ -251,7 +251,7 @@
 .no-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
 .no-v {
   flex: 1 1 120px; min-width: 120px;
-  font-family: 'DM Mono', ui-monospace, monospace; font-size: 14px; color: #333333;
+  font-variant-numeric: tabular-nums; font-size: 14px; color: #333333;
   white-space: normal; word-break: normal; overflow-wrap: break-word;
 }
 
@@ -360,7 +360,7 @@
 
 /* 明細の「消費税」は ★出る物（読むだけ）★＝打てる欄と見た目で分ける */
 .l-ro {
-  font-family: 'DM Mono', ui-monospace, monospace; font-size: 13px; color: #555555;
+  font-variant-numeric: tabular-nums; font-size: 13px; color: #555555;
   text-align: right; padding-top: 13px; white-space: nowrap;
 }
 /* 紙には出さないが 入力には要る列（税率）の印 */
@@ -673,14 +673,14 @@
 }
 .rep-c { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rep-l { font-size: 12px; color: #6E6E6E; }
-.rep-v { font-family: 'DM Mono', ui-monospace, monospace; font-size: 15px; font-weight: 700; color: #2E7D54; }
+.rep-v { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; color: #2E7D54; }
 .rep-row {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
   padding: 8px 0; border-bottom: 1px solid #E8F6EE;
 }
 .rep-row:last-child { border-bottom: 0; }
 .rep-n { font-size: 14px; color: #333333; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.rep-a { font-family: 'DM Mono', ui-monospace, monospace; font-size: 14px; font-weight: 700; color: #333333; text-align: right; }
+.rep-a { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: #333333; text-align: right; }
 .rep-k { font-family: inherit; font-size: 12px; font-weight: 400; color: #6E6E6E; display: block; }
 .fil-row { margin: 4px 0 8px; }
 
@@ -863,7 +863,7 @@
 }
 .bk-sum-l { display: block; font-size: 11px; font-weight: 700; color: #6E6E6E; }
 .bk-sum-v {
-  display: block; font-family: 'DM Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500;
+  display: block; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500;
   color: #333333; margin-top: 2px;
   /* ★字を 切らない★（taiketsu 10-24 止3）＝前は nowrap＋…で 320px の 2,689,132円 が「2,689,1…」。
      ⇒ 入りきらない 時は ★桁区切りの 後ろ（JS が 置く <wbr>）だけで★ 折る（数字の 途中・円の 前では 割らない） */
@@ -881,7 +881,7 @@
 .bk-co { font-size: 12px; font-weight: 700; }
 .bk-co .tag { display: inline-block; margin: 0 6px 2px 0; }
 .bk-co-n { overflow-wrap: anywhere; }
-.bk-n { font-family: 'DM Mono', ui-monospace, monospace; text-align: right; white-space: normal; word-break: keep-all; overflow-wrap: normal; }
+.bk-n { font-variant-numeric: tabular-nums; text-align: right; white-space: normal; word-break: keep-all; overflow-wrap: normal; }
 .bk-rem { color: #C0392B; }
 .bk-tbl tfoot td { border-top: 1.5px solid #C8ECD8; border-bottom: none; font-weight: 700; padding-top: 10px; }
 

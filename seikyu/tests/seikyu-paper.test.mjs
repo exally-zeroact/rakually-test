@@ -439,6 +439,16 @@ T('★★振込先は枠で囲って 口座番号を大きく等幅にする（�
   ok(grand > pt(no), '★口座番号が 請求金額より大きい（主役が入れ替わる）★');
 });
 
+/* ★アプリの 画面の 数字も 日付と 同じ 字★（2026-12-25 司さん「アプリの数字の表示が直ってない」＝12-24 は 紙だけ 直して 一覧の 番号と 金額が 0に 斜線の 等幅の まま だった）
+   ★等幅で よいのは 頭の ロゴ（.logo）だけ★。桁は tabular-nums で 揃える */
+T('★請求書の 画面の CSS に 等幅の 字体が 無い（ロゴだけ）★', () => {
+  const nuku = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const toubaba = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /DM Mono|monospace/i.test(m[2])).map((m) => m[1].trim());
+  eq(toubaba('.a{color:red}.b{font-family:x,monospace}').join(), '.b', '前提：数え方');
+  eq(toubaba(nuku('seikyu/css/app.css')).join(' / '), '', '★請求書の 画面に 等幅★');
+  eq(toubaba(nuku('css/rakunally-ui.css')).join(' / '), '.logo', '★共通の 皮に ロゴ以外の 等幅★');
+});
+
 /* ★② 線は「上」に統一★（司さん 2026-08-16「小計だけ下に線」） */
 /* ★紙の中の線は1種類★（司さん 2026-08-16「小計の濃い上線はダサい／他と統一」）
    前は 薄い罫 0.7pt/1px と 濃い緑 0.9pt/1.2pt が混ざっていて、
