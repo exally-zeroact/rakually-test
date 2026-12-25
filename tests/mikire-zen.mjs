@@ -363,6 +363,17 @@ if (BU === 4) {
       await hakaru(pg, 'ホーム 共有データ 会社');
       if (await oshite(pg, '.tab[data-tab="pt"]', 'ホーム 取引先') && await oshite(pg, '#pt-add', 'ホーム 取引先を追加')) await hakaru(pg, 'ホーム 取引先の 欄');
     }
+    /* ★別の 人に 替わった 幕（HOME-HITO）★＝もう1枚の タブから supabase の 合図（BroadcastChannel）で 別の id の 人を 届ける＝onAuthStateChange を 通る 本物の 道。出なければ 赤 */
+    const tab2 = await pg.context().newPage(); await tab2.goto(ORIGIN + '/js/auth.js');
+    const aizu = await tab2.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => /^sb-.+-auth-token$/.test(x)); if (!k) return false;
+      const s = JSON.parse(localStorage.getItem(k)); s.user = Object.assign({}, s.user, { id: '00000000-0000-4000-8000-00000000000b', email: 'betsu@example.com' });
+      new BroadcastChannel(k).postMessage({ event: 'SIGNED_IN', session: s }); return true;
+    });
+    const deta = aizu && await pg.waitForFunction(() => { const m = document.getElementById('hito-maku'), h = document.getElementById('hito-hiraku'); return !!(m && h && h.getClientRects().length && /別の メールで/.test(m.textContent)); }, null, { timeout: 10000 }).then(() => true, () => false);
+    if (deta) await hakaru(pg, 'ホーム 別の 人の 幕', [...HABA, { width: 360, height: 740 }, { width: 390, height: 740 }, { width: 440, height: 740 }]);
+    else { console.log('  ✗ ' + JI_NA[JI] + 'ホーム 別の 人の 幕 … ★幕が 出ない★' + (aizu ? '' : '（ログインの 券が 無い）')); akai++; }
+    await tab2.close();
   }
   await pg.close();
 }

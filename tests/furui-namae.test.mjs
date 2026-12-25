@@ -43,8 +43,9 @@ export const FURUI = ['exally_entitlements', 'exally_admins', 'is_exally_admin']
    ⇒ ★この 門が 出した 数（60）を 決め打ちに する★＝★同じ 物差しで 数える★ */
 /* ★11-15 71→73★＝tests/suite-data.test.js に「利用権を 読めない 時」の 試験 2本を 足した。
    偽の 倉庫で 1回だけ 落とす 呼び（_failNext）は 表の 名前を 渡すしか ない＝2件 増えた（字は 割らない）。 */
-const HONSU = 73;
-const KAMI_HONSU = 12;
+/* ★12-25 73→80・12→13★＝tests/home-hito.test.mjs（件HOME-HITO）の 偽の 倉庫が 契約の 表を 持つ（アプリと 同じ 名前で ないと 測りに ならない）。アプリの 字は 1件も 増えて いない。 */
+const HONSU = 80;
+const KAMI_HONSU = 13;
 /* ★★この 門 自身も 数に 入って います（11件）★★（2026-09-19 実測で 踏んだ）
    commit する 前は `git ls-files` に 無く ★60件／11枚★。
    commit した 途端 ★71件／12枚★に なり 総なめが 赤に なった。
@@ -65,6 +66,7 @@ const WAKE = {
   'seikyu/tests/warehouse-perms.test.mjs': '倉庫の 権限の 見張り。同上。',
   'tests/live-roundtrip.mjs': '実物で 1往復する 測り。同上。',
   'tests/own-name.test.mjs': '自分の 名前の 見張り。同上。',
+  'tests/home-hito.test.mjs': 'ホームの 人の 入れ替わりの 試験＝★偽の 倉庫の 契約の 表★（アプリと 同じ 名前）。同上。',
   'tests/suite-data.test.js': '入口の 試験。同上。',
   'tests/furui-namae.test.mjs': '★この 門 自身★＝数える 為の 字と 覚書。★名簿で 自分を 外さない／字も 割らない★ので 数に 入れて 訳を 書く。',
 };

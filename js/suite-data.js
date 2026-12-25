@@ -116,7 +116,7 @@
     function uid() {
       return Promise.resolve(sb.auth.getUser()).then(function (r) {
         var id = (r && r.data && r.data.user && r.data.user.id) || null;
-        /* ★opts.hito＝この 画面を 開いた 人★（請求書が 渡す・2026-12-25 件HITO）＝別の 人に 替わったら 書かない。渡さない 画面は 今と 同じ */
+        /* ★opts.hito＝この 画面を 開いた 人★（請求書と ホームが 渡す・2026-12-25 件HITO）＝別の 人に 替わったら 書かない。渡さない 画面は 今と 同じ */
         return (opts.hito && id !== opts.hito) ? null : id;
       }).catch(function () { return null; });
     }
@@ -349,6 +349,8 @@
         ensure: function (app) {
           return me().then(function (user) {
             if (!user) return null;
+            /* ★画面を 開いた 人と 違う★（2026-12-25 件HOME-HITO）＝足さずに 印を 返す（投げると 関所の catch が 通す） */
+            if (opts.hito && user.id !== opts.hito) return { hito: true };
             return Promise.resolve(sb.from('exally_entitlements').select('plan').eq('account_id', user.id).eq('app', app).maybeSingle())
               .then(function (r) {
                 if (r && r.error) return { plan: null, existed: false, error: err(r.error) };   // ★読めない時は作りに行かない（2026-11-15）

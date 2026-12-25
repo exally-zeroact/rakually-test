@@ -7,6 +7,12 @@
   'use strict';
   var hasSupa = !!(global.SUPA && global.SUPA.url && global.SUPA.key && global.supabase);
 
+  /* ★HITO＝この画面を 開いた 人★（2026-12-25 件HOME-HITO）中へ 入る 直前に 1回だけ 決め、後から 変えない。
+     ★KAWATTA＝別の 人に 替わった★ 同じ 人に 戻っても 外さない＝出口は 読み直しだけ。 */
+  var HITO = null, KAWATTA = false;
+  var YOMENAI = 'ログインの情報を読めませんでした。もう一度ログインしてください。';
+  function idOf(u) { return String((u && u.id) || ''); }
+
   // ログイン画面は全アプリ共通の部品(js/rakunally-login.js)。見た目も文言もそこが一次情報。
   var LOGIN = null;
   var ov = null;
@@ -31,7 +37,13 @@
          ⇒ ★名前を ここに書かない★。入口に出ているタイルの字を そのまま使う。
             （if で切り替えるだけだと ★使わない方の名前が この中に残る★＝見張りが赤にする） */
       note: appNames().join('・') + 'も、同じメールとパスワードで入れます。',
-      onLogin: function (user) { afterLogin((user && user.email) || ''); }
+      onLogin: function (user) {
+        if (idOf(user)) { hairu(user); return; }
+        sbForLogin.auth.getSession().then(function (r) {   /* 札が 人を 渡さない 時は 倉庫の 券で 引く */
+          var s = r && r.data && r.data.session;
+          hairu(s && s.user);
+        }).catch(function () { hairu(null); });
+      }
     });
     ov = LOGIN.el;
     return LOGIN;
@@ -39,8 +51,24 @@
 
   function $(id) { return document.getElementById(id); }
   // ★中身(.app)はログインが済むまで hidden のまま＝未ログインで画面を見せない
-  function show() { if (LOGIN) LOGIN.show(); var a = $('app'); if (a) a.hidden = true; }
-  function hide() { if (LOGIN) LOGIN.hide(); var a = $('app'); if (a) a.hidden = false; }
+  function show() { if (KAWATTA) return; if (LOGIN) LOGIN.show(); var a = $('app'); if (a) a.hidden = true; }
+  function hide() { if (KAWATTA) return; if (LOGIN) LOGIN.hide(); var a = $('app'); if (a) a.hidden = false; }
+  /* ★別の 人に 替わった 幕★＝請求書の makuDasu と 同じ 見た目。読み直しは 人が 押す。2度目も 札は 隠し直す（部品が 自分で 出す 時が 在る） */
+  function maku() {
+    KAWATTA = true;
+    var a = $('app'); if (a) a.hidden = true; if (LOGIN) LOGIN.hide();
+    if ($('hito-maku')) return;
+    try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* 焦点が 無い */ }
+    var m = document.createElement('div');
+    m.id = 'hito-maku'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2000;background:#fff;overflow:auto;padding:24px 16px;box-sizing:border-box;text-align:center;';
+    var d = document.createElement('div'); d.style.cssText = 'max-width:420px;margin:15vh auto 16px;font-size:16px;line-height:1.7;text-align:left;';
+    d.textContent = '別の メールで ログイン されました。開き直すと 保存していない 字は 消えます。';
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'hito-hiraku'; b.className = 'btn'; b.textContent = '開き直す';
+    b.onclick = function () { location.reload(); };
+    m.appendChild(d); m.appendChild(b); document.body.appendChild(m);
+    b.focus();
+  }
   function msg(t, err) { if (err && LOGIN) LOGIN.error(t || ''); }
   function jpErr(s) {
     if (global.RakunallyLogin) return global.RakunallyLogin.friendly({ message: s });
@@ -73,7 +101,9 @@
   function gateCheck(sd) {
     if (!(sd && global.Access)) return Promise.resolve({ ok: true, reason: 'nogate' });
     return sd.entitlements.get(APP).then(function (acc) {
-      if (!acc) return sd.entitlements.ensure(APP).then(function () { return { ok: true, reason: 'new' }; });
+      if (!acc) return sd.entitlements.ensure(APP).then(function (r) {
+        return (r && r.hito) ? { ok: false, hito: true } : { ok: true, reason: 'new' };   // hito＝関所の間に別の人に替わった
+      });
       return global.Access.accessState(acc);
     }).catch(function () { return { ok: true, reason: 'error' }; });
   }
@@ -98,11 +128,24 @@
     if (lo) lo.onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
   }
 
+  /* 中へ 入る 口は ここ 1つ。2度目から（札から 入り直し）は 同じ 人だけ 続きへ・違う／読めない 人は 読み直す（幕が 出ていても） */
+  function hairu(user) {
+    var id = idOf(user), email = (user && user.email) || '';
+    if (HITO) {
+      if (id !== HITO) { location.reload(); return; }
+      if (!KAWATTA) afterLogin(email);
+      return;
+    }
+    if (!id) { if (LOGIN) LOGIN.show(); msg(YOMENAI, true); return; }
+    HITO = id; afterLogin(email);
+  }
+
   function afterLogin(email) {
     curEmail = email || curEmail;
     if (!(global.Hub && global.Hub.attach)) { hide(); return; }
-    global.Hub.attach(sb).then(function (sd) {
+    global.Hub.attach(sb, HITO).then(function (sd) {
       return gateCheck(sd).then(function (gate) {
+        if (gate && gate.hito) { maku(); return; }       // 停止の札は出さない（今の人は停止ではない）
         if (gate && !gate.ok) { showLock(); return; }   // 停止アカウント=中身を触らせない
         hide();
         showHeader();
@@ -132,9 +175,11 @@
     var s = r && r.data && r.data.session;
     if (inRecovery() && !s) { noSessionInRecovery(); return; }
     if (inRecovery()) { show(); return; }            /* ★再設定が終わるまで 中へ入れない★ */
-    if (s) afterLogin((s.user && s.user.email) || ''); else show();
+    if (s) hairu(s.user); else show();
   }).catch(function () { if (inRecovery()) noSessionInRecovery(); else show(); });
   sb.auth.onAuthStateChange(function (_e, s) {
+    var id = idOf(s && s.user);
+    if (KAWATTA || (HITO && id && id !== HITO)) { maku(); return; }
     if (!s) { show(); return; }
     if (inRecovery()) show();                        /* 再設定の最中に 入られない様に */
   });

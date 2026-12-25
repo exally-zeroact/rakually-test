@@ -456,9 +456,9 @@
     global.addEventListener('hashchange', openFromHash);
   }
 
-  // auth.js がログイン成功後に呼ぶ（会社・人・取引先を読む）
-  function attach(client) {
-    SD = global.SuiteData ? global.SuiteData.create({ client: client }) : null;
+  // auth.js がログイン成功後に呼ぶ（会社・人・取引先を読む）。hito＝この画面を開いた人（別の人に替わったら書かない）
+  function attach(client, hito) {
+    SD = global.SuiteData ? global.SuiteData.create({ client: client, hito: hito || null }) : null;
     return loadAll().then(function () { return SD; });
   }
 
