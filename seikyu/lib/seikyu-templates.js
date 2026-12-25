@@ -29,7 +29,7 @@
       id: 'std1',
       /* ★名前は「何が違うか」を言う★（司さん 2026-08-31「いつものってなんど」）
          ＝気分の言葉（いつもの／すっきり）では 選べない。★紙の中身★で 名前を付ける。 */
-      label: '項目・数量・単価（罫線あり）',
+      label: '項目・数量・単価＋No.',
       // ★人に見せる字に 別の製品の名前（内部の言葉）を出さない★（司さん 2026-08-16 ⑥）
       note: '項目・数量・単位・単価・金額・消費税の表。見出しに帯、明細に罫線。'
         + 'いちばん よく使う形です。',
@@ -165,7 +165,7 @@
       id: 'koujo',
       /* ★別の製品の名前を 画面に出さない★（screen-words が 赤にする）
          ＝「工事・運転の請求」と 仕事の名前で 言う。 */
-      label: '項目と金額だけ＋控除（工事・運転むけ）',
+      label: '項目・金額だけ＋控除',
       note: '数量・単価を出さず、項目と金額だけの表。控除（弁当代など）を引いて'
         + '「請求額」を出します。対象期間も入れられます。',
       cols: {
@@ -237,7 +237,7 @@
          ＝値は 明細の 行の memo。ここは ★列に 並べただけ★。 */
     genba: {
       id: 'genba',
-      label: '項目・金額＋備考（現場名を書く）',
+      label: '項目・数量・単位・金額＋備考',
       note: '単価の列を 出さず、いちばん右に 備考の列を 出します。'
         + '行ごとに 現場名などを 書けます（工事・設備むけ）。',
       cols: {
@@ -287,17 +287,17 @@
     return t;
   }
   TEMPLATES.std1memo = kaeHan('std1', 'std1memo',
-    '項目・数量・単価（罫線あり）＋備考',
+    '項目・数量・単価＋No.＋備考',
     'いちばん上と 同じ形に、いちばん右へ 備考の列を 足した物。行ごとに 現場名などを 書けます。',
     ['#', '項目', '数量', '単位', '単価', '金額', '消費税', '備考'],
     { '#': 22, '項目': 158, '数量': 34, '単位': 28, '単価': 56, '金額': 62, '消費税': 66, '備考': 174 });
   TEMPLATES.koujomemo = kaeHan('koujo', 'koujomemo',
-    '項目・金額＋控除＋備考（現場名を書く）',
+    '項目・数量・単位・金額＋備考＋控除',
     '控除（弁当代など）を 引く紙に、行ごとの 消費税と 備考の列を 足した物。',
     ['項目', '数量', '単位', '金額', '消費税', '備考'],
     { '項目': 176, '数量': 34, '単位': 28, '金額': 68, '消費税': 66, '備考': 228 });
   TEMPLATES.genbanashi = kaeHan('genba', 'genbanashi',
-    '項目・金額（単価を出さない）',
+    '項目・数量・単位・金額',
     '単価の列を 出さず、項目・数量・単位・金額・消費税だけ。備考は 出しません。',
     ['項目', '数量', '単位', '金額', '消費税'],
     { '項目': 404, '数量': 34, '単位': 28, '金額': 68, '消費税': 66 });
@@ -388,8 +388,7 @@
   /* ★★型3つ＋［No.］［備考］［控除］の あり／なし（TPL-KIRIKAE・2026-12-21 司さん）★★
      「備考ありなし控除ありなしの全パターンを出せ」「No. こそオンオフで切り替え」
      ＝6枚の 札の 名前に 型・備考・控除・No. の 4つの 軸が 混ざって 対が 見えなかった。
-     ★今は 画面だけ（テスト版で 絵を 見せる段）★＝6つに 当たる 組だけ 今まで通り 選べる。
-     ★当たらない 組は 見本だけ★（保存の 形は 司さんの OK の 後に 設計で 決める＝客のデータ）。
+     ★24組とも 選べる（TPL24-B・2026-12-25）★＝6つに 当たる 組は 前からの id、残り 18組は k- の 名。
      ★前からの id と 中身は 1文字も 変えない★＝出した紙の 顔は 動かない。 */
   var KATA = [
     { k: 'hin', label: '項目・数量・単価', items: ['項目', '数量', '単位', '単価', '金額', '消費税'] },
@@ -436,19 +435,18 @@
     var c = (k && k.kumi) || KUMI_OF[String(id || '')] || KUMI_OF[DEFAULT_ID];
     return { kata: c.kata, no: c.no, memo: c.memo, koujo: c.koujo };
   }
-  /** 組 → 選べる id（★当たる 様式が 無ければ null＝今は 見本だけ★）。elegant は 返さない */
-  function kumiId(c) {
+  /** 組 → 選べる id（6つに 当たれば 前からの id・残り 18組は k- の 名）。elegant は 返さない */
+  function kumiId(c) { return kumiId6(c) || kNa(c); }
+  function kNa(c) { return 'k-' + kumiKey(c).split('|').join('-'); }
+  function kumiId6(c) {
     var key = kumiKey(c);
     var ids = ['std1', 'std1memo', 'koujo', 'koujomemo', 'genbanashi', 'genba'];
     for (var i = 0; i < ids.length; i++) if (kumiKey(KUMI_OF[ids[i]]) === key) return ids[i];
     return null;
   }
-  /** 組 → 紙の 様式（当たる id が 在れば ★その 様式 そのもの★＝見本が 本物と ずれない） */
-  function kumiTemplate(c) {
-    var id = kumiId(c);
-    return id ? get(id) : kumiKumitate(c);
-  }
-  /** 6つに 当たらない 組の 紙を 組み立てる（見本と k- の 箱が 同じ 物を 使う＝ずれない） */
+  /** 組 → 紙の 様式（★選んだ時に 使う 様式 そのもの★＝見本が 本物と ずれない） */
+  function kumiTemplate(c) { return get(kumiId(c)); }
+  /** 6つに 当たらない 組の 紙を 組み立てる（k- の 箱が 使う） */
   function kumiKumitate(c) {
     var kata = KATA.filter(function (x) { return x.k === c.kata; })[0] || KATA[0];
     var items = (c.no ? ['#'] : []).concat(kata.items, c.memo ? ['備考'] : []);
@@ -461,8 +459,7 @@
     return t;
   }
   /* ★★残り 18組の 名＝k-型-No-備考-控除（例 k-kin-0-0-0）★★（TPL24-A1・2026-12-25）
-     ★この段は「読める」だけ★＝kumiId は まだ 返さない（画面では 選べない）。先に 読める版を 出しておくのは、
-     選べる版から 戻した時に 出した紙の 顔が 変わらない ように。
+     ★読める版（A1）を 先に 出してから 選べるように した（B）★＝版を 戻すのは A1 まで（それより 前は k- を 知らず std1 の 顔に なる）。
      ★TEMPLATES に 混ぜない★＝取引先の 列が どの様式の 物かの 判じ（seikyu-app の ptColsTpls）と 一覧が 変わる。
      ★出した後は 列も theme も 変えない★（出した紙の 顔）。6つに 当たる 組の k- の名は 作らない＝知らない名の まま。 */
   var K_HAKO = null;
@@ -472,9 +469,9 @@
     KATA.forEach(function (x) {
       [true, false].forEach(function (no) { [true, false].forEach(function (memo) { [true, false].forEach(function (koujo) {
         var c = { kata: x.k, no: no, memo: memo, koujo: koujo };
-        if (kumiId(c)) return;
+        if (kumiId6(c)) return;
         var t = kumiKumitate(c);
-        t.id = 'k-' + kumiKey(c).split('|').join('-');
+        t.id = kNa(c);
         t.label = x.label + (no ? '＋No.' : '') + (memo ? '＋備考' : '') + (koujo ? '＋控除' : '');
         h[t.id] = t;
         Object.defineProperty(t, 'kumi', { value: c });   /* 写し（clone）には 出ない */

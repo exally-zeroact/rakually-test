@@ -201,7 +201,7 @@ michi('①発行済みを 修正で 開き「この取引先の紙を変える�
   await erabiNaosu(t, 'koujo');
   eq(t.S.cur.template_id, 'koujo', '★その 1通の 様式が 選んだ 物に ならない★');
   eq(retsu(t), '項目,金額', '★選び直したのに 紙の 列が 控除の 様式に ならない★ ' + retsu(t));
-  ok(/項目と金額だけ/.test(t.$('tpl-strip-v').textContent), '★上の 札が 選んだ 様式で ない★ ' + t.$('tpl-strip-v').textContent);
+  ok(/項目・金額だけ＋控除/.test(t.$('tpl-strip-v').textContent), '★上の 札が 選んだ 様式で ない★ ' + t.$('tpl-strip-v').textContent);
   const x = t.kura.find((r) => r.partner_id === 'pB');
   eq(x.template_id + '|' + ((x.data || {}).tplErabi || ''), 'koujo|koujo', '★選び直しが 倉庫に 入っていない★ ' + t.LOG.join(' | '));
 });
@@ -295,7 +295,7 @@ michi('⑩取引先の 紙は もう 備考なし・1通は 備考ありで 発�
   const b = ateruBtn(t);
   ok(mieru(b), '★取引先の 今の紙と 違うのに 当てる 釦が 出ない★ ' + t.$('tpl-strip-why').textContent);
   eq(b.textContent, 'この1通も この取引先の紙にする', '★ボタンの 字★');
-  ok(/今の紙は「項目と金額だけ/.test(t.$('tpl-strip-why').textContent), '★札が 取引先の 今の紙を 言わない★ ' + t.$('tpl-strip-why').textContent);
+  ok(/今の紙は「項目・金額だけ＋控除/.test(t.$('tpl-strip-why').textContent), '★札が 取引先の 今の紙を 言わない★ ' + t.$('tpl-strip-why').textContent);
   await oshu(t, '#b-tpl-ateru'); await nemuru(1800);
   atattaKa(t);
   ok(!mieru(ateruBtn(t)), '★当てた 後も 釦が 残る★');
@@ -336,7 +336,7 @@ michi('⑬名前だけ ずれて しまわれた 発行済み（印 無し）＝
   await shuseiDe(t);
   eq(t.S.cur.template_id, 'koujo', '★前置き：ずれた 名前で 開いていない★');
   eq(retsu(t), '項目,数量,単位,金額,消費税,備考', '★前置き：写しの 列で ない★');
-  ok(!/項目と金額だけ/.test(t.$('tpl-strip-v').textContent), '★札が ずれた 名前（今 効いていない 紙）を 言う★ ' + t.$('tpl-strip-v').textContent);
+  ok(!/項目・金額だけ＋控除/.test(t.$('tpl-strip-v').textContent), '★札が ずれた 名前（今 効いていない 紙）を 言う★ ' + t.$('tpl-strip-v').textContent);
   ok(mieru(ateruBtn(t)), '★写しの 紙と 取引先の 今の紙が 違うのに 当てる 釦が 出ない★ ' + t.$('tpl-strip-why').textContent);
   await oshu(t, '#b-tpl-ateru'); await nemuru(1800);
   atattaKa(t);

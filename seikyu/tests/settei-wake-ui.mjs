@@ -49,7 +49,7 @@ const FILE = path.join(ROOT, 'seikyu/index.html');
 
 /* ★前（9e3bf01）の 設定に 在った id ぜんぶ★（101個・機械で 拾って 写した）＋⑧ の 5個＝106個
    ★どれか 1つでも 無くなったら 赤★＝分ける時に 欄を 落とさない */
-const MAE_IDS = ['set-pv-card', 'set-pv-toggle', 'set-pv-body', 'set-paper', 'set-pv-note', 'org-view', 's-tpl-card',
+const MAE_IDS = ['set-pv-card', 'set-pv-toggle', 'set-pv-body', 'set-paper', 'org-view', 's-tpl-card',
   's-tpl-now', 'b-tpl-open', 's-tpl-box', 's-tpl', 's-tpl-note', 'paper-ask-card', 'paper-ask', 'set-more', 's-rows',
   's-dedrows-row', 's-dedrows', 's-rows-note', 'col-list', 'col-new', 'b-col-add', 'b-col-reset', 'b-col-undo', 'col-why',
   'col-ok', 'col-err', 's-no', 's-format', 's-format-hint', 's-reset', 's-taxmode', 's-round', 's-carry', 's-carry-hint', 's-voidpay',
@@ -234,7 +234,7 @@ async function run(label, o) {
     const r = await boot(o); await openSet(r);
     const set = r.doc.getElementById('scr-set');
     const ochi = MAE_IDS.filter((id) => { const el = r.doc.getElementById(id); return !el || !set.contains(el); });
-    eq(MAE_IDS.length, 107, '★数える 物が 107個 無い＝拾えていない★');
+    eq(MAE_IDS.length, 106, '★数える 物が 106個 無い＝拾えていない★');
     eq(ochi.length, 0, '★設定から 落ちた 欄★ ' + ochi.join(' / '));
     /* ★落ちていない＝どこかに 見える 道が 在る★（切り替えの 中か、上の 下見か、一番下の ログイン） */
     const mayoi = MAE_IDS.filter((id) => {

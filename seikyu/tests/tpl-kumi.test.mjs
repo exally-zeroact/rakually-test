@@ -2,10 +2,10 @@
  * 期待値で 確かめる：
  *   ① 6つの 様式は 組 → id → 組 で 戻る（前からの id が 迷子に ならない）
  *   ② 24通りの 列が 期待の 並び（No. は 先頭の '#'・備考は 最後・控除は dedHead）
- *   ③ 6つに 当たらない 18通りは id が null（＝今は 見本だけ・保存しない）
+ *   ③ 24通りとも 選べる id が 返る＝6つに 当たれば 前からの id・残り 18組は k- の 名（TPL24-B）
  *   ④ 列の 幅は どの組も 横 600 か 当たる様式と 同じ（6つは 様式そのもの）
  *   ⑤ 残り 18組は k- の 名で 読める（TPL24-A1）＝正解は 下の 手書きの 24行（様式の 部品から 作らない）
- *   ⑥ 前からの 7つ（6つ＋elegant）は 1文字も 動いていない（指紋）・TEMPLATES と 一覧に k- が 混ざらない
+ *   ⑥ 前からの 7つ（6つ＋elegant）は 画面の 名（label）の 他は 1文字も 動いていない（指紋）・TEMPLATES と 一覧に k- が 混ざらない
  *   ⑦ k- の 発行済みの 紙（写しの 列 あり・なし）の 見出し・額・税・登録番号・2枚目・0行
  * 使い方: node seikyu/tests/tpl-kumi.test.mjs [--self-test]
  */
@@ -41,14 +41,14 @@ function run(TPL) {
   }
   if (TPL.kumiId(TPL.kumiOf('elegant')) !== 'std1') bad.push('① elegant は std1 の組');
   // ②③④
-  let nullN = 0;
+  let kN = 0;
   for (const kata of ['hin', 'kou', 'kin']) for (const no of [1, 0]) for (const memo of [1, 0]) for (const koujo of [1, 0]) {
     const c = { kata, no: !!no, memo: !!memo, koujo: !!koujo };
     const key = [kata, no, memo, koujo].join('|');
     const id = TPL.kumiId(c);
-    const want = ATARU[key] || null;
+    const want = ATARU[key] || 'k-' + [kata, no, memo, koujo].join('-');
     if (id !== want) bad.push('③ ' + key + ' id ' + id + ' ≠ ' + want);
-    if (!id) nullN++;
+    if (String(id).startsWith('k-')) kN++;
     const t = TPL.kumiTemplate(c);
     const items = t.cols.items;
     const wantItems = (no ? ['#'] : []).concat(KATA_ITEMS[kata], memo ? ['備考'] : []);
@@ -58,12 +58,12 @@ function run(TPL) {
     const miss = items.filter((k) => !(w[k] > 0));
     if (miss.length) bad.push('④ ' + key + ' 幅なし ' + miss.join(','));
     const sum = items.reduce((a, k) => a + (w[k] || 0), 0);
-    if (id) {
+    if (ATARU[key] && id) {
       const real = TPL.get(id);
       if (JSON.stringify(real.cols) !== JSON.stringify(t.cols)) bad.push('④ ' + key + ' 様式と 列が ずれる');
     } else if (sum !== 600 && !(kata === 'kin' && !memo && sum === 480)) bad.push('④ ' + key + ' 横 ' + sum);
   }
-  if (nullN !== 18) bad.push('③ 見本だけの組 ' + nullN + ' ≠ 18');
+  if (kN !== 18) bad.push('③ k- の 組 ' + kN + ' ≠ 18');
   return bad;
 }
 
@@ -102,12 +102,12 @@ k-kin-1-1-1 |kin 1 1 1|#:22 項目:218 金額:140 備考:220|koujo`.trim().split
     items: cols.map((x) => x[0]), haba: cols.map((x) => +x[1]), th };
 });
 const yubi = (o) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 16);
-/* 前からの 7つ＝[様式の まるごと, 前の 列（写しの 無い 発行済みが 使う）] の 指紋（9a62f7fc で 測った） */
+/* 前からの 7つ＝[様式の まるごと（画面の 名 label は 除く＝紙に 出ない）, 前の 列（写しの 無い 発行済みが 使う）] の 指紋（9a62f7fc で 測った） */
 const MAE7 = {
-  std1: ['a34c491f67a492aa', 'd8a724a0f2bd74e6'], elegant: ['800fd4285ccb7fa7', '189d6ed650a5c39f'],
-  koujo: ['87b1404f3ea852f3', '9ae048411665a353'], genba: ['c11a57cb9d80de64', '890a8836ad3d1599'],
-  std1memo: ['83103d2ad28ca71b', 'fcee112f67c44939'], koujomemo: ['d1491994096a804a', '890a8836ad3d1599'],
-  genbanashi: ['09b775c89bc25013', 'f4d77ef186688506'],
+  std1: ['bdce4f9b45e62b66', 'd8a724a0f2bd74e6'], elegant: ['de084a7b7fde8687', '189d6ed650a5c39f'],
+  koujo: ['24bedc89cd0326b9', '9ae048411665a353'], genba: ['f6ba7d1d8071d972', '890a8836ad3d1599'],
+  std1memo: ['b101f187df014bd7', 'fcee112f67c44939'], koujomemo: ['5e8989402e5520f7', '890a8836ad3d1599'],
+  genbanashi: ['06e41385fcfc78a1', 'f4d77ef186688506'],
 };
 /* 40行＝10% 5,000円×20・8% 2,500円×20（外税）→ 小計 150,000・税 10,000＋4,000・合計 164,000（控除 1,000 なら 163,000） */
 const L40 = Array.from({ length: 40 }, (_, i) => ({ name: '品目' + i, qty: '1', unit: '式',
@@ -165,7 +165,8 @@ function run24(TPL) {
   if (Object.keys(TPL.TEMPLATES).sort().join() !== Object.keys(MAE7).sort().join()) bad.push('⑥ TEMPLATES ' + Object.keys(TPL.TEMPLATES));
   if (TPL.list().map((x) => x.id).join() !== 'std1,std1memo,koujo,koujomemo,genbanashi,genba') bad.push('⑥ 一覧 ' + TPL.list().map((x) => x.id));
   for (const id of Object.keys(MAE7)) {
-    if (yubi(TPL.get(id)) !== MAE7[id][0]) bad.push('⑥ ' + id + ' の 様式が 動いた');
+    const y7 = TPL.get(id); delete y7.label;
+    if (yubi(y7) !== MAE7[id][0]) bad.push('⑥ ' + id + ' の 様式が 動いた');
     if (yubi(TPL.colsMaeOf(id)) !== MAE7[id][1]) bad.push('⑥ ' + id + ' の 前の 列が 動いた');
   }
   // 返りを 書き換えても 箱は 汚れない
@@ -194,4 +195,4 @@ if (SELF) {
   process.exit(0);
 }
 if (bad.length) { console.error('赤 ' + bad.length + '\n  ' + bad.join('\n  ')); process.exit(1); }
-console.log('tpl-kumi 24通り 赤0（6つ戻る・18通り 見本だけ・k- の 18組 読める・前からの 7つ そのまま）');
+console.log('tpl-kumi 24通り 赤0（6つ戻る・24通りとも 選べる・k- の 18組 読める・前からの 7つ そのまま）');

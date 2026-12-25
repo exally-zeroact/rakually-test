@@ -596,7 +596,7 @@ jobs:
       - name: ★控除の紙 (様式を戻す/控除を空にする/呼び名を変える で赤になるかの自己確認)
         run: node seikyu/tests/koujo-paper.test.mjs --self-test
       # ★型3つ＋［No.］［備考］［控除］の 24通り★（TPL-KIRIKAE・2026-12-21 司さん）
-      - name: ★紙の様式の組 (24通りの列・6つの様式に戻る・18通りは見本だけ)
+      - name: ★紙の様式の組 (24通りの列・6つの様式に戻る・残り18組は k- の名で選べる)
         run: node seikyu/tests/tpl-kumi.test.mjs
       - name: ★紙の様式の組 (自己確認＝壊すと赤)
         run: node seikyu/tests/tpl-kumi.test.mjs --self-test
@@ -749,6 +749,11 @@ jobs:
       # ★選んだ様式の列が その紙に出る★（司さん 2026-10-23「控除の様式を選んだのに 備考が入っている」）
       - name: ★請求書 選んだ様式の列が紙に出る (全様式×会社の設定/取引先ごと/前回別の様式の相手・出した紙は写しのまま・お金は同じ)
         run: node seikyu/tests/tpl-kiku-ui.mjs
+      # ★紙の様式 24組を 客と 同じ道で 1組ずつ 通す★（TPL24-B・2026-12-25）＝列は 手書きの 24行の 表・額は 期待値・開きっぱなしの 古い 画面への 備え
+      - name: ★請求書 紙の様式24組 (押す→しまう→確認→開き直す→発行→Excel・控除の行は消えない・前の列に戻す・古い画面の下書きと発行)
+        run: node seikyu/tests/tpl-24-ui.mjs
+      - name: ★同 わざと壊して赤になるか（8通り）
+        run: node seikyu/tests/tpl-24-ui.mjs --self-test
       # ★発行済みで 様式を 選び直したら 紙の 列も その様式に★（2026-10-29 司さん「修正から 備考なしで 選択したのに まだ 反映されん」）
       - name: ★発行済みで様式を選び直すと紙の列もその様式 (備考なしへ/備考ありへ/選び直さない時は写しのまま/下書き)
         run: node seikyu/tests/biko-erabi.mjs

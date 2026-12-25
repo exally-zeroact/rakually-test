@@ -95,6 +95,28 @@
     /* ★入金の 列★＝一覧で 読む 列と、足した 時に 倉庫が 返す 行の 列は いつも 同じ（画面は 返った 行を そのまま 一覧に 重ねる） */
     var RC_COLS = 'id,invoice_id,invoice_no,ymd,amount,method,memo,created_at,deleted_at';
 
+    /* ★★k- の 様式の 下書きには その時の 列を 控えて しまう★★（TPL24-B・2026-12-25）
+       ＝k- の 名を 知らない 古い 画面（開きっぱなし）は 様式を std1 と 読み、隠した 数量・単価を 紙に 出して 備考を 落とす。
+         古い 画面も「data.colsTpl が 今の 様式と 同じなら data.cols」は 読む ⇒ そこへ 列を 置いて おく。
+       ★読む 時に 外す★＝この 画面では 列を 今まで通り その場で 決める（相手・会社の 列を 後で 変えても 付いて いく・
+         複製や 見積からの 写しに 古い 列が 流れ込まない）。1通の 列を 人が 選ぶ 口は 無い＝k- の 印の 列は いつも この 控え。
+       ★今までの 様式の 1通には 何も 足さない★ */
+    var K_NA = /^k-/;
+    function retsuHikae(row, cols) {
+      if (row.status !== 'draft' || !cols || !K_NA.test(row.template_id)) return row.data;
+      return Object.assign({}, row.data, { cols: cols, colsTpl: row.template_id });
+    }
+    function hikaeHazusu(row) {
+      if (!row || !row.data || !K_NA.test(String(row.data.colsTpl || ''))) return row;
+      var d = Object.assign({}, row.data);
+      delete d.cols; delete d.colsTpl;
+      var o = { data: d };
+      /* ★古い 画面で 開いて しまい直した 下書き★＝k- を 知らず 名だけ std1 に 書き換える（この 画面が しまう 時は いつも 同じ 名）
+         ⇒ 控えの 名へ 戻す（戻さないと 一覧の「確認」「印刷 / 送る」が std1 の 列＝単価つきで 出る） */
+      if (row.status === 'draft' && row.template_id === 'std1') o.template_id = row.data.colsTpl;
+      return Object.assign({}, row, o);
+    }
+
     var api = {
       /* ═══ 請求書 ═══ */
       invoices: {
@@ -112,14 +134,14 @@
               .range(a, b);
           }).then(function (r) {
             if (r && r.error) throw new Error(err(r.error));
-            return r.data || [];
+            return (r.data || []).map(hikaeHazusu);
           });
         },
         get: function (id) {
           return Promise.resolve(sb.from('pay_invoices').select(COLS).eq('id', id).maybeSingle())
             .then(function (r) {
               if (r && r.error) throw new Error(err(r.error));
-              return (r && r.data) || null;
+              return hikaeHazusu((r && r.data) || null);
             });
         },
         /* 使用済みの番号を全部（自動採番がぶつからないように）。
@@ -134,7 +156,8 @@
           });
         },
         /* 下書きの保存（新規も更新も）。★発行済みには使わない（倉庫のトリガが弾く）★ */
-        saveDraft: function (inv) {
+        /* cols＝その時の 紙の 列（k- の 様式の 下書きだけが 使う＝retsuHikae） */
+        saveDraft: function (inv, cols) {
           return uid().then(function (u) {
             if (!u) return { ok: false, reason: 'ログインしていません' };
             var id = inv.id || newId('iv');
@@ -156,6 +179,7 @@
               quote_from: inv.quote_from || '',
               deleted_at: null, updated_at: nowIso(),
             };
+            row.data = retsuHikae(row, cols);
             return Promise.resolve(sb.from('pay_invoices').upsert(row))
               .then(function (w) { return (w && w.error) ? { ok: false, reason: err(w.error), dup: isDup(w.error), code: String(w.error.code || '') } : { ok: true, id: id }; })
               .catch(function (e) { return { ok: false, reason: err(e), dup: isDup(e), code: String((e && e.code) || '') }; });
