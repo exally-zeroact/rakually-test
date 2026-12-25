@@ -526,7 +526,8 @@ if (!SELF) {
   const KOWASU = [
     ['下書きに 写した列・会社の列を 様式を 見ずに 使う', '    return !!colsTpl && colsTpl === tpl;', '    return true;'],
     ['相手だけの列を 様式を 見ずに 使う（止2）', '    return ptColsTpls(paper).indexOf(tpl) >= 0;', '    return true;'],
-    ['時刻の 無い 会社でも 前回の様式を 当てる（止1）', '    if (kaishaEranda && !erandaAt) return null;', ''],
+    ['時刻の 無い 会社でも 前回の様式を 当てる（止1）', '    if (kaishaEranda && (!erandaAt || /^k-/.test(org0.invoiceTemplate))) return null;',
+      '    if (kaishaEranda && /^k-/.test(org0.invoiceTemplate)) return null;'],
     ['下書きも「前回」に 数える（止A）',
       "      if (x.status !== 'issued' || (x.doc_type || 'invoice') !== shurui) return false;"
         + String.fromCharCode(10) + "      return !kijun || String(x.issued_at || '') > kijun;",
