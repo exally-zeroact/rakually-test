@@ -40,7 +40,7 @@ async function bamen(kowasu) {
     win.Store = win.Store || {};
     win.Store.savePayslip = async (ym, id, slip, kind, mamoru) => {
       const d = JSON.parse(JSON.stringify(slip)); s.mamoru.push(mamoru);
-      await machi(s.okure / 2);
+      await machi(d.confirmed && s.okureKakutei ? s.okureKakutei : s.okure / 2);
       const kaku = !(mamoru === true && s.gyou[id] && s.gyou[id].confirmed !== false);
       if (kaku) s.gyou[id] = { shikyuTotal: d.shikyuTotal, confirmed: d.confirmed };
       await machi(s.okure / 2);
@@ -78,6 +78,28 @@ async function bamen(kowasu) {
   const nokori = Object.values(s.gyou).filter((g) => g.confirmed !== false).length;
   k.okurichu = [Object.keys(s.gyou).length === 12 && nokori === 0, '確定のまま ' + nokori + '／' + Object.keys(s.gyou).length + '行'];
 
+  /* 30人の 確定の 送り中に 最後の 1人だけ 外す（その人の 確定は まだ 列に 居る）＝取り消しが 先に 届き、古い 確定が 後から 倒さない */
+  s = hajime(30, null, 60);
+  zen(true); const p2 = A.saveMonthlyPayslips(true); await machi(20);
+  A.setConfirm('p30', false); await Promise.all([p2, A.saveMonthlyPayslips(false)]);
+  const hitori = s.gyou.p30.confirmed;
+  k.hitori = [hitori === false && Object.values(s.gyou).filter((g) => g.confirmed === true).length === 29, 'p30=' + hitori + ' 確定 ' + Object.values(s.gyou).filter((g) => g.confirmed === true).length + '行'];
+
+  /* もう 飛んでいる 確定を 取り消しが 追い越す＝控えを 残し、次の 保存で 必ず 届く。届いた 後は 守る側に 戻る */
+  s = hajime(1, null, 20); s.okureKakutei = 120;
+  A.setConfirm('p1', true); const p3 = A.saveMonthlyPayslips(false, 'p1'); await machi(20);
+  A.setConfirm('p1', false); await Promise.all([p3, A.saveMonthlyPayslips(false)]);
+  await A.saveMonthlyPayslips(false); const tsugi = s.gyou.p1.confirmed;
+  await A.saveMonthlyPayslips(false);
+  k.oikoshi = [tsugi === false && s.mamoru.join() === 'false,false,false,true', '次の 保存の 後 ' + tsugi + ' 印' + s.mamoru];
+
+  /* 確定→外す→もう一度 確定：新しい 確定は 必ず 残る */
+  s = hajime(12, null, 60);
+  zen(true); const p4 = A.saveMonthlyPayslips(true); await machi(20);
+  A.setConfirm('p12', false); const p5 = A.saveMonthlyPayslips(false); await machi(5);
+  A.setConfirm('p12', true); await Promise.all([p4, p5, A.saveMonthlyPayslips(false, 'p12')]);
+  k.saikakutei = [Object.values(s.gyou).filter((g) => g.confirmed === true).length === 12, ji(s.gyou.p12)];
+
   /* 外す→確定→外す：1つ前の 取り消しと 確定の 返りで、最後の 取り消しの 控えを 消さない */
   s = hajime(1, { shikyuTotal: 250000, confirmed: true }, 60);
   A.setConfirm('p1', true); A.setConfirm('p1', false); const a = A.saveMonthlyPayslips(false); await machi(10);
@@ -90,11 +112,14 @@ async function bamen(kowasu) {
 }
 
 const NA = { furui: '古い 画面の 下書きは 28万の 確定を 倒さない', shitagaki: '未確定の 行は 今まで通り 書く', torikeshi: '自分の 取り消しは 必ず 届き、届いた 後は 守る側に 戻る',
-  okurichu: '12人の 確定の 送り中の 取り消し＝確定のまま 残る 行 0', nido: '外す→確定→外す でも 最後の 取り消しが 届く' };
+  okurichu: '12人の 確定の 送り中の 取り消し＝確定のまま 残る 行 0', nido: '外す→確定→外す でも 最後の 取り消しが 届く',
+  hitori: '30人の 確定の 送り中に 最後の 1人だけ 外す＝その人だけ 未確定', oikoshi: '飛んでいる 確定を 追い越した 取り消しは、次の 保存で 届く', saikakutei: '外して もう一度 確定した 人は 確定のまま' };
 const KOWASU = [
   ['守る 印を 渡さない', "'monthly', x.slip.confirmed===false && x.tori===null)", "'monthly', false)", 'furui'],
   ['控えを 見ずに 守る', "'monthly', x.slip.confirmed===false && x.tori===null)", "'monthly', x.slip.confirmed===false)", 'torikeshi'],
-  ['番号を 見ずに 控えを 消す', 'if(x.tori!==null && x.tori===(_hazushiBan[ym+\'|\'+x.id]||0)) _hazushiTodoita', 'if(true) _hazushiTodoita', 'nido'],
+  ['番号を 見ずに 控えを 消す', 'if(!_oikoshi && x.tori!==null && x.tori===(_hazushiBan[ym+\'|\'+x.id]||0)) _hazushiTodoita', 'if(true) _hazushiTodoita', 'nido'],
+  ['取り消された 古い 確定を 送る', "if(x.slip.confirmed && x.ban!==(_hazushiBan[_tk]||0) && !((state.confirmed[ym]||{})[x.id])) return tsugi();", '', 'hitori'],
+  ['追い越した 取り消しで 控えを 消す', 'var _oikoshi = !!_kakuteiTobu[_tk];', 'var _oikoshi = false;', 'oikoshi'],
 ];
 console.log('\n[kakutei-hazure] 確定した 明細を 古い 画面が 倒さない');
 const [hon, ...kowa] = await Promise.all([bamen(null), ...KOWASU.map((x) => bamen([x[1], x[2]]))]);

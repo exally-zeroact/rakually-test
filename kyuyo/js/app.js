@@ -6996,16 +6996,23 @@
     _slipYakusokuNashi++;
     return Promise.resolve(v);
   }
+  /* ★飛んでいる 確定の 数★（月|人）＝取り消しが 先に 届き、確定が 後から 着くと 行は 確定に 戻る。
+     その 間に 送った 取り消しは「届いた」に しない＝控えを 残し、次の 保存で もう一度 守らずに 書く（HAZURE-1） */
+  var _kakuteiTobu = {};
   function _slipRetsuOkuru(ym, retsu, todoita){
     if(!(retsu && retsu.length)) return Promise.resolve();
     if(_slipDojiIma === 0){ _slipDojiSaidai = 0; }   /* ★1回の 束ごとに 測る★ */
     var i = 0;
     function tsugi(){
       if(i >= retsu.length) return Promise.resolve();
-      var x = retsu[i++];
+      var x = retsu[i++], _tk = ym+'|'+x.id;
+      /* ★列で 待つ 間に 取り消された 確定は 送らない★＝送ると、先に 届いた 取り消しを 古い 確定が 倒す（もう一度 確定した 人は 今まで通り 送る） */
+      if(x.slip.confirmed && x.ban!==(_hazushiBan[_tk]||0) && !((state.confirmed[ym]||{})[x.id])) return tsugi();
       _slipDojiIma++; _slipOkutta++;
       if(_slipDojiIma > _slipDojiSaidai) _slipDojiSaidai = _slipDojiIma;
-      var _oe = function(){ _slipDojiIma--; return tsugi(); };
+      var _oikoshi = !!_kakuteiTobu[_tk];
+      if(x.slip.confirmed) _kakuteiTobu[_tk] = (_kakuteiTobu[_tk]||0)+1;
+      var _oe = function(){ if(x.slip.confirmed && !--_kakuteiTobu[_tk]) delete _kakuteiTobu[_tk]; _slipDojiIma--; return tsugi(); };
       /* ★★★約束を 返さない 物も 受ける★★★（2026-09-28・★門が 止めて くれた★）
          ★踏んだ 穴★ … 前の コードは `forEach` の `try{}catch(_e){}` の ★中★ だった
            ⇒ ★約束でない 物に `.then` を 当てて 転んでも ★黙って 飲まれて いた★★
@@ -7025,7 +7032,7 @@
              ＝★門は 1文字も 緩めて いません★
            ⇒ ★★＝受け皿は ★呼び出しと 同じ 文★ に 置く★★（★際に 置かない★の 兄弟） */
       return _slipYakusoku(Store.savePayslip(ym, x.id, x.slip, 'monthly', x.slip.confirmed===false && x.tori===null))
-        .then(function(r){ if(r && r.reason==='kakutei-zumi') return; if(x.nao) todoita.push(x.id); if(x.tori!==null && x.tori===(_hazushiBan[ym+'|'+x.id]||0)) _hazushiTodoita(ym, x.id); })
+        .then(function(r){ if(r && r.reason==='kakutei-zumi') return; if(x.nao) todoita.push(x.id); if(!_oikoshi && x.tori!==null && x.tori===(_hazushiBan[ym+'|'+x.id]||0)) _hazushiTodoita(ym, x.id); })
         .catch(function(err){ if(x.slip && x.slip.confirmed) saveFailed(err); else _hazushiOchita(ym, x.id, err); })   /* ★約束の失敗は ここでしか捕まらない★／★言うのは 確定済みの 明細だけ★（下書きは 台帳に 入らない＝「もう一度 確定して」は 誤り。通信の 失敗は 会社の 保存の 帯が 言う・2026-10-12） */
         .then(_oe, _oe);
     }
@@ -7112,7 +7119,7 @@
          ★直し★ … ★★下で ★同時 `SLIP_DOJI_UE` 本まで★ に して 流す★★
             ＝★直列に しません★（★人数が 多い 会社で 遅く なる★） */
       /* tori＝取り消しの 控えが 在る 下書きなら その 番号（守らずに 書く＝取り消しを 必ず 届かせる）・無ければ null（下書きは 確定済みを 倒さない） */
-      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });
+      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, ban:(_hazushiBan[ym+'|'+e.id]||0), tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });
       if(_nao) _naoshiHito.push(e.id);
     }catch(_e){} });
     if(_yomenaiNokoshi.length) toast(_yomenaiNokoshi.slice(0,3).join('・')+(_yomenaiNokoshi.length>3?' ほか':'')+' は 金額が 読めないので、確定の 記録（台帳・年調・明細）は 前のままです。半角の数字で入れ直してください。');
