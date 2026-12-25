@@ -997,9 +997,12 @@ await TA('★確定が1つも無い人は 確認が出て、OKで消える／キ
     const del = card.querySelector('.m-del-emp');
     eq(del.disabled, false, '確定が無いのに押せない（誤って止めている）');
     ok(/この従業員を削除/.test(del.textContent), 'ボタンの文: ' + del.textContent);
+    /* 12-25 DAICHO-KIE＝窓の 前と OK の 後に 確定の 記録を 読む ⇒ ★出る・消えるまで 待つだけ★（判じは 同じ） */
+    const madeMatsu = async (f) => { for (let k = 0; k < 100 && !f(); k++) await new Promise((r) => setTimeout(r, 10)); };
+    const madoMatsu = async () => { await madeMatsu(() => win.document.querySelector('.ui-modal-ov')); return win.document.querySelector('.ui-modal-ov'); };
     // ① キャンセル → 残る
     del.click();
-    let ov = win.document.querySelector('.ui-modal-ov');
+    let ov = await madoMatsu();
     ok(ov, '★確認が出ない（戻せない操作なのに）');
     ok(/元に戻せません/.test(ov.textContent), '戻せないことを言っていない: ' + ov.textContent.slice(0, 80));
     // ★の記号は私たちの覚え書き用。客の画面に出さない（押して気づいた）
@@ -1010,9 +1013,9 @@ await TA('★確定が1つも無い人は 確認が出て、OKで消える／キ
     // ② OK → 消える
     card = openEmpCard(0);
     card.querySelector('.m-del-emp').click();
-    ov = win.document.querySelector('.ui-modal-ov');
+    ov = await madoMatsu();
     [...ov.querySelectorAll('button')].find(x => /OK|削除/.test(x.textContent)).click();
-    await tick();
+    await madeMatsu(() => A.state.employees.length < 2);
     eq(A.state.employees.length, 1, '★OKなのに消えていない');
     eq(A.state.employees[0].name, '相方', '違う人が消えた');
   });

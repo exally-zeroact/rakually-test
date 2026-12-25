@@ -6134,13 +6134,49 @@
       '「'+na+'」を戻せませんでした（クラウドに保存できませんでした）。通信を確かめて、もう一度「戻す」を押してください。')
       .then(function(ok2){ if(ok2) toast('「'+na+'」を退職者の一覧へ戻しました'); });
   }
+  /* ★確定した 記録が 在る・読めない 時の 字★（DAICHO-KIE 12-25）
+     ★退職日を 先に★＝退職日 無しの「退職にする」は 未払いの 賞与が 振込から 名指し 無しで 外れる（taishokuKubun） */
+  function kesenaiJi(emp, k){
+    if(!(k && k.ok)) return '確定した記録があるか確かめられなかったので、削除していません。通信を確かめて、もう一度「削除」を押してください。';
+    var aru=[['給与',k.getsuji],['賞与',k.shoyo],['源泉徴収票',k.gensen],['年末調整の申告',k.nencho]].filter(function(x){ return x[1]>0; }).map(function(x){ return x[0]+x[1]+'件'; }).join('・');
+    return '「'+(emp.name||'この従業員')+'」さんには確定した記録があります（'+aru+'）。保存が必要なため削除できません。' + String.fromCharCode(10)
+      + (emp.retired ? '「退職者」のままにしてください。' : '辞めた方は、先に「詳細設定 → 在籍・勤務」で退職日を入れてから「退職にする」を押してください。');
+  }
+  var KESENAI_DAI='削除できません';
+  /* ★人の 行を 消した 後に 止まった 時に 名簿へ 戻す★＝未送信の 印を 先に 立てる 保存（落ちて 閉じても 次に 送り直す） */
+  function kesuWoYameru(emp, i, k){
+    if(!state.employees.some(function(e){ return e.id===emp.id; })) state.employees.splice(Math.min(i,state.employees.length),0,emp);
+    renderEmpMaster(); persistSaveDebounced();
+    uiAlert('「'+(emp.name||'この従業員')+'」さんの削除をやめ、名簿に戻しました。' + String.fromCharCode(10) + kesenaiJi(emp, k), KESENAI_DAI);
+  }
+  var _kesuChuu=false;   /* ★確かめて いる 間の 2度押しを 受けない★ */
+  /* 記録が 無いと 確かめられた 時だけ その人の 今の 番号を 返す（待つ 間に 並びが 変わる＝id で 探し直す）。他は -1 */
+  function kesuTashikameru(id){
+    var p=(window.Store&&Store.kirokuOf) ? Store.kirokuOf(id).catch(function(e){ return { ok:false, naze:String(e&&e.message||e) }; }) : Promise.resolve({ ok:false, naze:'口が 無い' });
+    return p.then(function(k){
+      var j=state.employees.findIndex(function(e){ return e.id===id; }); if(j<0) return -1;
+      if(!k.ok || Store.kirokuAru(k)){
+        if(!k.ok) console.warn('★記録を 確かめられない＝消さない★', k.naze);
+        uiAlert(kesenaiJi(state.employees[j], k), KESENAI_DAI); return -1;
+      }
+      if(activeEmps().length<=1&&!state.employees[j].retired){ uiAlert('稼働中は最低1名必要です'); return -1; }
+      return j;
+    });
+  }
   function empKesu(i){
     var emp=state.employees[i]; if(!emp) return;
     if(activeEmps().length<=1&&!emp.retired){ uiAlert('稼働中は最低1名必要です'); return; }
     var cmz=confirmedMonthsOf(emp);
     if(cmz.length){ kesitaNiSuru(i, cmz); return; }
-    uiConfirm('「'+(emp.name||'この従業員')+'」を削除します。元に戻せません。' + String.fromCharCode(10) + '（給与明細を確定したことがない方だけ削除できます）').then(function(ok){
-      if(!ok) return;
+    if(_kesuChuu) return; _kesuChuu=true;
+    var _kid=emp.id; toast('確定した記録がないか確かめています…');
+    kesuTashikameru(_kid).then(function(j){
+      if(j<0) return -1;
+      return uiConfirm('「'+(emp.name||'この従業員')+'」を削除します。元に戻せません。' + String.fromCharCode(10) + '（給与明細を確定したことがない方だけ削除できます）').then(function(ok){ if(!ok) return -1; toast('確定した記録がないか確かめています…'); return kesuTashikameru(_kid); });
+    }).catch(function(e){ console.error(e); uiAlert(kesenaiJi(emp, null), KESENAI_DAI); return -1; }).then(function(j){
+      _kesuChuu=false;
+      if(j<0) return;
+      i=j; emp=state.employees[j];
       var id=emp.id, na=(emp.name||'従業員');
       /* ★★★『言う のも 消える のも ★済んでから★』★★★（2026-09-28・指示役1 と 決めた）
          ★★前の 形（★嘘を 言って いました★）★★
@@ -6196,7 +6232,6 @@
       _hozon.then(function(h){
         if(!(h && h.ok !== false)){ _modosu((h&&h.reason)||'クラウドに 届いて いません'); return null; }
         /* ★★ここから 先は ★倉庫から 人が 消えた 後★★★＝リンク・明細・鍵を 片づける */
-        if(window.Store&&Store.unpublishMeisai){ try{ Store.unpublishMeisai(id); }catch(_){} }
         if(!(window.Store&&Store.deletePayslipsOf)){
           toast('「'+na+'」を削除しました。給与明細は消せませんでした（画面を開き直して、もう一度「削除」を押してください）');
           return null;
@@ -6212,10 +6247,14 @@
              ⇒ ★★実測＝`integration.mjs` が ★6段 赤★（★1段の 赤が 5段を 連れた★）★★
              ⇒ ★★＝『出しを 自分で 切ったら 書く』／★切った 字から 書き直すな★★ */
         return Store.deletePayslipsOf(id).then(function(r){
+          /* ★止まった＝人を 名簿へ 戻す。リンクの 失効・鍵は ok の 後だけ★（戻した 人の Web明細を 切らない） */
+          if(!(r&&r.ok)){ console.error('★明細を 消さずに 止めた★', r&&r.naze); kesuWoYameru(emp, i, r&&r.kakutei ? r.kiroku : null); return null; }
+          if(window.Store&&Store.unpublishMeisai){ try{ Store.unpublishMeisai(id); }catch(_){} }
           if(!(window.Store&&Store.deleteMeisaiPubOf)) return { r:r, p:{ ok:true, n:0, souko:false } };
           return Store.deleteMeisaiPubOf(id).then(function(p){ return { r:r, p:p }; })
             .catch(function(e){ return { r:r, p:{ ok:false, n:0, naze:String(e&&e.message||e) } }; });
         }).then(function(x){
+          if(!x) return null;
           var r=x.r, p=x.p;
           /* ★★客の 字は 2つ／★中身は 出しへ★★★（指示役1 の ②）
              ＝★『全部 済んだ』か『済んで いない』★／★人の 行・明細・鍵 の 3つの ok は console へ★ */

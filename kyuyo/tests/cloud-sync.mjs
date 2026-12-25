@@ -205,7 +205,8 @@ function makeMock(opts) {
         eq: (col, v) => {
           calls.deletes.push({ col, v });
           const res = { error: null, data: [] };
-          return { select: () => Promise.resolve(res), then: (f, r2) => Promise.resolve(res).then(f, r2) };
+          const q = { eq: () => q, select: () => Promise.resolve(res), then: (f, r2) => Promise.resolve(res).then(f, r2) };   /* 2つ目の 絞り（confirmed=false・12-25） */
+          return q;
         },
       }),
     };

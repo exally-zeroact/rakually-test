@@ -488,7 +488,13 @@ export async function katazukeru(pg, opt) {
   michi.push('④押す 直前の 小さな 札 …「' + (fudaMae || '★空★') + '」');
   michi.push('④削除ボタンを 押した【本物の click】');
   await del.click({ timeout: 8000 }).catch(() => null);
-  await machi(900);
+  /* 12-25 DAICHO-KIE＝確認の 前に 倉庫の 記録を 読む（上限 15秒）⇒ 窓が 出るまで 待つ。「削除できません」の 窓＝★消えない＝失敗★と 書く（後の ⑤で 人が 残って 赤） */
+  let madoJi = '';
+  for (let k = 0; k < 36 && !madoJi; k++) {
+    await machi(500);
+    madoJi = await pg.evaluate(() => { const o = [...document.querySelectorAll('.ui-modal-ov')].pop(); return (o && o.textContent) || ''; }).catch(() => '');
+  }
+  if (/削除できません/.test(madoJi)) michi.push('④★アプリが 削除を 止めた★ …「' + madoJi.slice(0, 160) + '」');
   /* ★★空振り止め（`opt.wazaYarinaoshi`）★★（2026-09-24）
      ★はじめ★ … ⑦を「残った」事に して ⑧を 呼んだ ⇒ ★人は もう 居ない＝札 -1番目＝★空振り★★
      ⇒ ★★『⑧を 呼ぶ』と『⑧が 仕事を する』は 別★★（★今日の 家★）
@@ -761,7 +767,8 @@ export async function katazukeru(pg, opt) {
           if (ban2 >= 0 && osu) {
             await osu(pg, '#emp-list .mco[data-i="' + ban2 + '"] [data-toggle]'); await machi(900);
             await osu(pg, '#emp-list .mco[data-i="' + ban2 + '"] .emp-dtgl'); await machi(900);
-            await osu(pg, '#emp-list .mco[data-i="' + ban2 + '"] .m-del-emp'); await machi(1200);
+            await osu(pg, '#emp-list .mco[data-i="' + ban2 + '"] .m-del-emp');
+            for (let k = 0; k < 36; k++) { await machi(500); if (await pg.evaluate(() => !!document.querySelector('.ui-modal-ov')).catch(() => false)) break; }
             const y3 = await osuByJi(pg, /^(OK|はい|削除|削除する)$/, machi);
             michi.push('⑧' + (y3.osita ? '削除の 確認を 押した（' + y3.ji + '）' : '★確認が 出なかった★'));
             await machi(3000);

@@ -216,7 +216,7 @@ export function inTryCatch(src, at, stLen) {
 
 /* 倉庫（外）を呼ぶ所。約束を返す物だけ見る */
 const OUT_RX = /\b(?:Store|suite|SD|S\.store)\.([A-Za-z_$][\w$]*)\s*\(/g;
-const OUT_SKIP = new Set(['getUser', 'getSession']);   /* 約束を返さない・見ても意味が無い物 */
+const OUT_SKIP = new Set(['getUser', 'getSession', 'kirokuAru']);   /* 約束を返さない・見ても意味が無い物 */
 const calls = [];
 const kouboSumi = new Set();   /* ★構文を 確かめ済みの ファイル★ */
 let oboegakiDeOchita = 0;   /* ★覚書の 中だったので 数えなかった 所★（★急に 増えたら 人が 気づける★） */

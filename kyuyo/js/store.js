@@ -1133,20 +1133,79 @@
     return Promise.resolve({ ok:true, n:1 });
   };
   Store.deletePayslipsOf = function(employeeId){
+    /* ★確定の 記録が 1つでも 在る・読めない＝1行も 消さない★（DAICHO-KIE 12-25）＝消す 条件にも confirmed=false を 置く（読んだ 後に 確定が 着いても 残る） */
     if(!employeeId) return Promise.resolve({ ok:false, n:0, naze:'だれの 分か 分からない' });
-    if(hasSupa){
-      if(_yomiOchitaUid) return Promise.resolve({ ok:false, n:0, naze:'クラウドを 読み込めて いない', yomenai:true });   /* ★読めない 間は 消さない★ */
-      return sb.from('pay_payslips').delete().eq('employee_id', employeeId).select('id').then(function(r){
-        if(r.error) return { ok:false, n:0, naze:r.error.message };
-        return { ok:true, n:(r.data||[]).length, souko:true };
-      }).catch(function(e){ return { ok:false, n:0, naze:String(e&&e.message||e) }; });
+    if(hasSupa && _yomiOchitaUid) return Promise.resolve({ ok:false, n:0, naze:'クラウドを 読み込めて いない', yomenai:true });   /* ★読めない 間は 消さない★ */
+    var dame=function(k, n){
+      if(!k.ok) return { ok:false, n:n, naze:k.naze, yomenai:true };
+      return kirokuAru(k) ? { ok:false, n:n, naze:'確定した 記録が 在る', kakutei:true, kiroku:k } : null;
+    };
+    return Store.kirokuOf(employeeId).then(function(k){
+      var d=dame(k, 0); if(d) return d;
+      var kesu;
+      if(hasSupa){
+        kesu=sb.from('pay_payslips').delete().eq('employee_id', employeeId).eq('data->>confirmed','false').select('id').then(function(r){
+          if(r.error) throw new Error(r.error.message);
+          return (r.data||[]).length;
+        });
+      } else {
+        var arr=psAll(), nokoru=arr.filter(function(x){ return x.employee_id!==employeeId || !(x.data && x.data.confirmed===false); });
+        psWrite(nokoru); kesu=Promise.resolve(arr.length-nokoru.length);
+      }
+      return kesu.then(function(n){
+        return Store.kirokuOf(employeeId).then(function(k2){ return dame(k2, n) || { ok:true, n:n, souko:!!hasSupa }; }).catch(function(e){ console.error('★消した 後の 数え直しが できない★', e); throw e; });
+      });
+    }).catch(function(e){ return { ok:false, n:0, naze:String(e&&e.message||e) }; });
+  };
+  /* ★その人の 確定した 記録を 数える★（DAICHO-KIE 12-25）＝{ok:true,getsuji,shoyo,gensen,nencho} か {ok:false,naze}。投げない。
+     ★「無い」と「読めない」を 混ぜない★＝ログインが 切れた 時の 読みは error 無しの 0件で 返る ⇒ 前と 後に 自分の 会社の 行（必ず 在る）を 読み、返らなければ 読めない。
+     台帳は confirmed が false でない 行＝確定（欄の 無い 古い 行も・app.js の confirmedRecs と 同じ）。月次・賞与の Web の 紙は 数えない（1人だけ 確定を 外しても 紙は 残る） */
+  function kirokuAru(k){ return (k.getsuji+k.shoyo+k.gensen+k.nencho)>0; }
+  Store.kirokuAru = kirokuAru;
+  Store.kirokuOf = function(employeeId){
+    var out={ ok:true, getsuji:0, shoyo:0, gensen:0, nencho:0 };
+    var dame=function(e){ return { ok:false, naze:String(e&&e.message||e) }; };
+    var kazoeru=function(kind, kakutei){ if(String(kakutei)==='false') return; if(kind==='bonus') out.shoyo++; else out.getsuji++; };
+    if(!employeeId) return Promise.resolve(dame('だれの 分か 分からない'));
+    if(!hasSupa){
+      try{
+        var arr=psAll(); if(_lsBroken[PS_KEY]) return Promise.resolve(dame('この端末の 控えが 壊れて いる'));
+        arr.forEach(function(x){ if(x.employee_id===employeeId) kazoeru(x.data&&x.data.kind, x.data&&x.data.confirmed); });
+        return Promise.resolve(out);
+      }catch(e){ return Promise.resolve(dame(e)); }
     }
-    try{
-      var arr=psAll(), mae=arr.length;
-      var nokoru=arr.filter(function(x){ return x.employee_id!==employeeId; });
-      psWrite(nokoru);
-      return Promise.resolve({ ok:true, n:mae-nokoru.length, souko:false });
-    }catch(e){ return Promise.resolve({ ok:false, n:0, naze:String(e&&e.message||e) }); }
+    var kaisha=function(){
+      if(_yomiOchitaUid) return Promise.reject(new Error('クラウドを 読み込めて いない'));
+      return sb.auth.getUser().then(function(r){
+        var uid=r&&r.data&&r.data.user&&r.data.user.id;
+        if(!uid) throw new Error('ログインを 確かめられない');
+        if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
+        return sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle().then(function(c){
+          if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
+          return uid;
+        });
+      });
+    };
+    var zenbu=function(q, nani){ return q.then(function(r){
+      if(!r || r.error) throw new Error(nani+'：'+((r&&r.error&&r.error.message)||'返らない'));
+      if(!Array.isArray(r.data) || r.count!==r.data.length) throw new Error(nani+'：件数が 合わない');
+      return r.data;
+    }); };
+    var yomu=kaisha().then(function(uid){
+      return Promise.all([
+        zenbu(sb.from('pay_payslips').select('id,kind:data->>kind,kakutei:data->>confirmed',{count:'exact'}).eq('employee_id',employeeId),'台帳'),
+        zenbu(sb.from('pay_meisai_pub').select('token',{count:'exact'}).eq('employee_id',employeeId),'鍵')
+      ]).then(function(aa){
+        aa[0].forEach(function(x){ kazoeru(x.kind, x.kakutei); });
+        var tk=aa[1].map(function(x){ return x.token; }); if(!tk.length) return null;
+        return Promise.all([
+          zenbu(sb.from('pay_meisai_docs').select('id',{count:'exact'}).in('token',tk).eq('kind','gensen'),'源泉徴収票'),
+          zenbu(sb.from('pay_nencho_decl').select('submitted_at',{count:'exact'}).in('token',tk),'年末調整の 申告')
+        ]).then(function(bb){ out.gensen=bb[0].length; out.nencho=bb[1].filter(function(x){ return !!x.submitted_at; }).length; });
+      }).then(kaisha).then(function(uid2){ if(uid2!==uid) throw new Error('ログインが 替わった'); return out; });
+    }).catch(dame);
+    var ms=(typeof window!=='undefined' && typeof window.__KIROKU_MACHI_MS__==='number') ? window.__KIROKU_MACHI_MS__ : 15000, t=null;
+    return Promise.race([yomu, new Promise(function(ok){ t=setTimeout(function(){ ok(dame('返事が 来ない')); }, ms); })]).then(function(x){ clearTimeout(t); return x; });
   };
 
   /* ★★人を 消したら「その人の Web明細の 鍵」も 消す★★（2026-09-18）
