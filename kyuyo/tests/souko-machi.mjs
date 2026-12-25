@@ -111,12 +111,13 @@ const shikomu = (kowasu) => (pg) => pg.addInitScript((a) => {
     set(v) {
       if (v && typeof v.cloudLoadState === 'function') {
         const moto = v.cloudLoadState.bind(v);
-        v.cloudLoadState = function () {
+        /* ★渡された 物は 全部 本物へ★＝onUid（この 読み込みの 口）を 捨てると 口が 決まらず、釦が ずっと「読み込み中です」（KYUYO-HITO 12-27） */
+        v.cloudLoadState = function (...watasu) {
           return new Promise((res, rej) => {
             const tick = () => {
               if (window.__soukoHold) { setTimeout(tick, 50); return; }
               if (a.kowasu) rej(new Error('★わざと 倉庫を 落とした★'));
-              else res(moto());
+              else res(moto(...watasu));
             };
             setTimeout(tick, 50);
           });

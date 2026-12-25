@@ -47,7 +47,7 @@ const TANA = (hito = ['K', 'O', 'P']) => ({
   pay_companies: [{ account_id: 'U', data: { company: { name: 'A' }, month: '2026-12', confirmed: {} }, updated_at: '2026-12-01T00:00:00.000Z' }],
   pay_employees: hito.map((id, i) => ({ id, account_id: 'U', sort: i, data: { id, name: id + 'さん' } })).concat([{ id: 'Z', account_id: 'V', sort: 0, data: { id: 'Z', name: 'Z' } }]),
   pay_payslips: [{ id: 'ps_2026-11_K', employee_id: 'K', ym: '2026-11', account_id: 'U', data: { kind: 'monthly', confirmed: false } }],
-  pay_meisai_pub: [{ token: 't', employee_id: 'K' }], pay_meisai_docs: [], pay_nencho_decl: [] });
+  pay_meisai_pub: [{ token: 't', account_id: 'U', employee_id: 'K' }], pay_meisai_docs: [], pay_nencho_decl: [] });
 const HITORI = () => { const T = TANA(['K']); T.pay_employees[0].data.retired = true; return T; };
 /* 明細＝初めから 在った K の 11月の 1行だけを 数える（画面は 開くと 今月の 下書きを 自分で 作る） */
 const TANE = (T) => T.pay_payslips.filter((x) => x.id === 'ps_2026-11_K').length, KBUN = (T) => T.pay_payslips.filter((x) => x.employee_id === 'K').length;

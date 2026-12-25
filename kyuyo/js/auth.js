@@ -24,12 +24,14 @@
       getSession: A.getSession ? function(){ return A.getSession(); } : undefined
     } },
     note: 'ログインすると、どの端末でも同じ内容で使えます。',
-    onLogin: function(user){ afterLogin((user && user.email) || ''); }
+    onLogin: function(user){ fudaKara(user); }
   });
   var ov = LOGIN.el;
 
   function $(id){ return document.getElementById(id); }
-  function show(){ LOGIN.show(); }
+  /* ★この 頁の 人は store.js が 1つだけ 持つ★（2026-12-25 件KYUYO-HITO）。幕の 間は 札を 出さない */
+  function kawatta(){ return !!(Store.hitoKawatta && Store.hitoKawatta()); }
+  function show(){ if(kawatta()) return; LOGIN.show(); }
   function hide(){ LOGIN.hide(); }
   function msg(t,err){ if(err) LOGIN.error(t||''); }
   function jpErr(s){ if(window.RakunallyLogin) return RakunallyLogin.friendly({message:s});
@@ -41,13 +43,22 @@
     if(!(Store.getAccount && window.Access)) return Promise.resolve({ ok:true, reason:'nogate' });
     return Store.getAccount().then(function(acc){
       if(!acc){ // 行が無い=初回=trialを自動作成してopen
-        return (Store.ensureAccount?Store.ensureAccount():Promise.resolve()).then(function(){ return { ok:true, reason:'new' }; });
+        return (Store.ensureAccount?Store.ensureAccount():Promise.resolve()).then(function(r){ return (r && r.hito) ? { ok:false, hito:true } : { ok:true, reason:'new' }; });   // hito＝関所の間に別の人に替わった
       }
       return Access.accessState(acc);
     }).catch(function(){ return { ok:true, reason:'error' }; });
   }
-  function afterLogin(email){ curEmail=email||curEmail;
+  /* 札から：まだ 誰も いない＝今の 道／同じ 人＝続き／違う・読めない＝幕と 同じ 止めを 立てて 読み直す（幕が 出て いても） */
+  function fudaKara(user){
+    var id=String((user && user.id) || ''), h=Store.hito ? Store.hito() : null;
+    if(h && id!==h){ Store.hitoTomeru(); location.reload(); return; }
+    afterLogin((user && user.email) || '', id);
+  }
+  function afterLogin(email, id){
+    if(Store.hitoKimeru && !Store.hitoKimeru(id)) return;   /* ★利用権の 読みより 前に この 頁の 人を 決める★ */
+    curEmail=email||curEmail;
     gateCheck().then(function(gate){
+      if((gate && gate.hito) || kawatta()) return;   // 幕が出ている＝停止の札は出さない（今の人は停止ではない）
       if(gate && !gate.ok){ showLock(); return; } // 停止アカウント=アプリを触らせない
       hide();
       /* ★★順番を 決める（2026-09-14 実測で 直した）★★
@@ -100,6 +111,9 @@
   A.session().then(function(s){ _authChecked = true;
     if(inRecovery() && !s){ if(LOGIN.expired) LOGIN.expired(); else show(); return; }
     if(inRecovery()){ show(); return; }               /* ★再設定が終わるまで 中へ入れない★ */
-    if(s){ var em=(s.user&&s.user.email)||''; afterLogin(em); } else { show(); } });
-  A.onChange(function(s){ if(_authChecked && !s){ show(); return; } if(s && inRecovery()){ show(); } });
+    if(s){ var em=(s.user&&s.user.email)||''; afterLogin(em, s.user&&s.user.id); } else { show(); } });
+  A.onChange(function(s){
+    var id=String((s && s.user && s.user.id) || ''), h=Store.hito ? Store.hito() : null;
+    if(h && id && id!==h){ Store.hitoMaku(); return; }
+    if(_authChecked && !s){ show(); return; } if(s && inRecovery()){ show(); } });
 })();
