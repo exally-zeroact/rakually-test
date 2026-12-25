@@ -1080,6 +1080,10 @@ jobs:
         run: node kyuyo/tests/naoshitara-todoku.test.mjs
       - name: ★わざと 凍結を 外しても 赤に ならなければ 空振り★
         run: node kyuyo/tests/naoshitara-todoku.test.mjs --waza
+      - name: 確定済みの月を直した時、Web明細は 直した人・その月・台帳に届いた人だけ 出し直す（2026-12-25）
+        run: node kyuyo/tests/naoshi-1a.test.mjs
+      - name: 上の直しを 1つずつ 壊して 赤に ならなければ 空振り
+        run: node kyuyo/tests/naoshi-1a.test.mjs --waza
       # ★明細の 保存を ★同時 何本まで★ に して いるか（2026-09-28）
       #   ★訳（実測）★ … WebKit run 36355182975 で ★同時に 飛んだ 最大 299本★／
       #     ★保存(POST)の 失敗 276本＝全部「Load request cancelled」★／★送ってから 25,952〜36,411ms★

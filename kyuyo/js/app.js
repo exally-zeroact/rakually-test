@@ -6889,7 +6889,9 @@
     opts=opts||{};
     if(!(window.Store&&Store.publishMeisai)) return Promise.resolve(0);
     var ym=isBonus?bonusYmOf():state.month; if(!ym) return Promise.resolve(0);
-    var emps=state.employees.filter(function(e){return isActiveInMonth(e,ym);});
+    /* opts.ids＝その人だけ（直しの出し直し）／opts.items＝送った時の 写しを そのまま（待つ間に 月が 替わった時・人選びも 計算も しない） */
+    if(opts.items && !opts.items.length) return Promise.resolve(0);
+    var emps=opts.items?[]:state.employees.filter(function(e){return isActiveInMonth(e,ym) && (!opts.ids || opts.ids.indexOf(e.id)>=0);});
     /* ★㉔ 月の 金額が 読めない 人の Web明細は 出さない（出し直さない）★（2026-11-09 本番前の叩き S1・S2）
        ＝確定後に「ー５０００」等を 打つと、記録は 書かないのに 明細だけ 0円で 出し直され、従業員に 未読で 届いた。
        ⇒ その人は 外して 前の 明細を 残し、名指しで 知らせる（公開ボタン・確定の 自動公開・直しの 出し直しの 3本とも ここを 通る）。 */
@@ -6897,15 +6899,15 @@
     /* ★名指しは 最後に 残る 札に 混ぜる★（toast は 1枚を 上書き＝別に 出すと「公開しました」に 消される・叩き直し T1） */
     var _ymTail=_ymKeep.length?('（'+_ymKeep.slice(0,3).map(function(x){ return x.name||'名前なし'; }).join('・')+(_ymKeep.length>3?' ほか':'')+' は 金額が 読めないので Web明細を 出していません＝前のまま。半角の数字で入れ直してください）'):'';
     if(_ymKeep.length) emps=emps.filter(function(e){ return _ymKeep.indexOf(e)<0; });
-    if(!emps.length){ if(_ymTail) toast('Web明細は 出していません'+_ymTail); return Promise.resolve(0); }
+    if(!emps.length && !opts.items){ if(_ymTail) toast('Web明細は 出していません'+_ymTail); return Promise.resolve(0); }
     var kind=isBonus?'bonus':'monthly';
-    var items=emps.map(function(e){ var person=(isBonus?buildBonusPeople([e]):buildPeople([e]))[0];
+    var items=opts.items || emps.map(function(e){ var person=(isBonus?buildBonusPeople([e]):buildPeople([e]))[0];
         /* ★★直しなら ★紙に そう 書く★★（2026-09-22 司さん「気づくように しろや」）
            ★未読の 印だけでは ★なぜ 未読に 戻ったか★ が 分かりません★
            ⇒ ★印（気づく）★と ★訳（分かる）★の 2つを 出す */
       return { employeeId:e.id, name:e.name, ym:ym, kind:kind,
           data:naoshiTsuki({ person:person, doc:isBonus?{month:bonusMonthLabel(),kind:'bonus'}:{month:monthLabel()}, prefer:state.prefer, theme:state.theme }, opts) }; });
-    return Store.publishMeisai(items, { naoshi:!!opts.naoshi }).then(function(){ renderWebMeisai(); if(!opts.silent) toast(emps.length+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); return emps.length; }).catch(function(err){
+    return Store.publishMeisai(items, { naoshi:!!opts.naoshi }).then(function(){ renderWebMeisai(); if(!opts.silent) toast(emps.length+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); return items.length; }).catch(function(err){
       /* ★失敗を0にしない★（0を返すと「0名 公開した」に見えて、
          従業員に届いていない事が 誰にも伝わらない＝前科の型）。
          ★言って★から ★投げ直す★（呼び手の失敗の道に入れる）。 */
@@ -6961,6 +6963,11 @@
     state._naoshita[ym][id] = 1;
   }
   function naoshitaKa(ym, id){ return !!(state._naoshita && state._naoshita[ym] && state._naoshita[ym][id]); }
+  /* 直しの Web明細を 正しい人・正しい月にだけ 出す為の 控え（2026-12-25・画面の中だけ）。鍵＝月|人
+     _okuriNo＝確定済みとして 台帳へ 送った 回の 番号／_todoitaNo＝台帳に 届いた 一番新しい番号／_dashitaNo＝Web に 出し始めた 一番新しい番号 */
+  var _okuriNo={}, _todoitaNo={}, _dashitaNo={};
+  function _noAge(hako, ym, x){ var k=ym+'|'+x.id; if(x.no>(hako[k]||0)) hako[k]=x.no; }
+  function _dashitaHikae(ym, retsu){ retsu.forEach(function(x){ _noAge(_dashitaNo, ym, x); }); }
   function naoshitaKesu(ym, id){ if(state._naoshita && state._naoshita[ym]) delete state._naoshita[ym][id]; }
 
   /* ★★★明細の 保存を ★同時 何本まで★ に する★★★（2026-09-28・★実測から★）
@@ -7032,8 +7039,8 @@
              ＝★門は 1文字も 緩めて いません★
            ⇒ ★★＝受け皿は ★呼び出しと 同じ 文★ に 置く★★（★際に 置かない★の 兄弟） */
       return _slipYakusoku(Store.savePayslip(ym, x.id, x.slip, 'monthly', x.slip.confirmed===false && x.tori===null))
-        .then(function(r){ if(r && r.reason==='kakutei-zumi') return; if(x.nao) todoita.push(x.id); if(!_oikoshi && x.tori!==null && x.tori===(_hazushiBan[ym+'|'+x.id]||0)) _hazushiTodoita(ym, x.id); })
-        .catch(function(err){ if(x.slip && x.slip.confirmed) saveFailed(err); else _hazushiOchita(ym, x.id, err); })   /* ★約束の失敗は ここでしか捕まらない★／★言うのは 確定済みの 明細だけ★（下書きは 台帳に 入らない＝「もう一度 確定して」は 誤り。通信の 失敗は 会社の 保存の 帯が 言う・2026-10-12） */
+        .then(function(r){ if(r && r.reason==='kakutei-zumi') return; var _ng=!!(r && r.ok===false); if(!_ng) _noAge(_todoitaNo, ym, x); if(x.nao){ if(_ng){ x.ng=true; x.ochi.push(x); } else todoita.push(x); } if(!_oikoshi && x.tori!==null && x.tori===(_hazushiBan[ym+'|'+x.id]||0)) _hazushiTodoita(ym, x.id); })
+        .catch(function(err){ if(x.nao) x.ochi.push(x); if(x.slip && x.slip.confirmed) saveFailed(err); else _hazushiOchita(ym, x.id, err); })   /* ★約束の失敗は ここでしか捕まらない★／★言うのは 確定済みの 明細だけ★（下書きは 台帳に 入らない＝「もう一度 確定して」は 誤り。通信の 失敗は 会社の 保存の 帯が 言う・2026-10-12） */
         .then(_oe, _oe);
     }
     var n = Math.min(SLIP_DOJI_UE, retsu.length);
@@ -7066,7 +7073,7 @@
     var conf=(state.confirmed&&state.confirmed[ym])||null;
     /* ★`_machi` は ★賞与の 確定★で 既に 使って いる名前（app.js:2785）なので 避ける★
        （別の 関数なので 壊れませんが ★次に 見る 人が 間違える★） */
-    var _naoshiHito=[], _todoita=[];   /* ★確定済みを 打った 人／記録に 届いた 人★ */
+    var _naoshiHito=[], _todoita=[], _ochita=[];   /* ★確定済みを 打った 人／記録に 届いた 人／この回で 届かなかった 人★ */
     var _yomenaiNokoshi=[];            /* ★㉔ 金額が 読めないので 確定の 記録を 書き直さなかった 人★ */
     var _slipRetsu=[];                 /* ★順番待ちの 列★（★一斉に 投げない★・2026-09-28） */
     state.employees.filter(function(e){return isActiveInMonth(e,ym);}).forEach(function(e){ try{ // 母集合を入力/印刷/集計/賃金台帳と統一(退職後/入社前の月を保存しない)
@@ -7119,7 +7126,12 @@
          ★直し★ … ★★下で ★同時 `SLIP_DOJI_UE` 本まで★ に して 流す★★
             ＝★直列に しません★（★人数が 多い 会社で 遅く なる★） */
       /* tori＝取り消しの 控えが 在る 下書きなら その 番号（守らずに 書く＝取り消しを 必ず 届かせる）・無ければ null（下書きは 確定済みを 倒さない） */
-      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, ban:(_hazushiBan[ym+'|'+e.id]||0), tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });
+      var _no=0; if(_slip.confirmed){ var _nk=ym+'|'+e.id; _no=_okuriNo[_nk]=(_okuriNo[_nk]||0)+1; }
+      /* 直した人だけ、Web明細も ここで（台帳と 同じ時の 値で）写しておく＝使うのは 待つ間に 月が 替わった時だけ。作れなくても 台帳は 送る */
+      var _utsushi=null;
+      if(_nao){ try{ _utsushi=JSON.parse(JSON.stringify({ employeeId:e.id, name:e.name, ym:ym, kind:'monthly',
+        data:naoshiTsuki({ person:buildPeople([e])[0], doc:{month:monthLabel()}, prefer:state.prefer, theme:state.theme }, {naoshi:true}) })); }catch(_u){ _utsushi=null; } }
+      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, name:e.name||'名前なし', no:_no, utsushi:_utsushi, ochi:_ochita, ban:(_hazushiBan[ym+'|'+e.id]||0), tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });
       if(_nao) _naoshiHito.push(e.id);
     }catch(_e){} });
     if(_yomenaiNokoshi.length) toast(_yomenaiNokoshi.slice(0,3).join('・')+(_yomenaiNokoshi.length>3?' ほか':'')+' は 金額が 読めないので、確定の 記録（台帳・年調・明細）は 前のままです。半角の数字で入れ直してください。');
@@ -7156,11 +7168,29 @@
            ★★『何ms 待つか』を 当てる のでは なく『★届いた★』を 待つ★★
            ＝[[feedback_matte_inai_machi]]（★待って いるつもりで 待って いない★） */
       _okuriP.then(function(){
-        if(!_todoita.length) return;                       /* ★記録に 届いて いなければ 紙も 出さない★ */
-        publishMeisaiNow(false, { silent:true, naoshi:true }).then(function(){
-          _todoita.forEach(function(id){ naoshitaKesu(ym, id); });
-          toast('確定ずみの ' + _todoita.length + '名を 直したので、賃金台帳と 従業員のWeb明細も 新しくしました。'
-            + (_yomenaiNokoshi.length ? '（' + _yomenaiNokoshi.slice(0,3).join('・') + (_yomenaiNokoshi.length>3?' ほか':'') + ' は 金額が 読めないので 前のまま＝半角の数字で入れ直してください）' : ''));   /* ★㉔ T1＝最後の 札に 名指しを 残す★ */
+        var _webNashi=[];   /* 台帳には 届いたが 写しが 作れず Web に 出せない 人 */
+        var _nazashi=function(retsu, ato){ return retsu.length ? '（' + retsu.slice(0,3).map(function(x){ return x.name; }).join('・') + (retsu.length>3?' ほか':'') + ato + '。もう一度 直してください）' : ''; };
+        /* 札を 出す 瞬間に 見る＝後の回で もう 届いた人を「保存できませんでした」と 言わない */
+        var _ochiJi=function(){ return _nazashi(_ochita.filter(function(x){ return !((_todoitaNo[ym+'|'+x.id]||0)>x.no); }), ' は保存できませんでした') + _nazashi(_webNashi, 'のWeb明細は出し直せませんでした'); };
+        var _ochiDake=function(){ var j=_ochiJi(); if(j) toast(j); };
+        if(!_todoita.length){ if(_ochita.some(function(x){ return x.ng; })) _ochiDake(); return; }   /* ★記録に 届いて いなければ 紙も 出さない★（通信の 失敗は saveFailed が 言う） */
+        var _op={ silent:true, naoshi:true };
+        if(state.month===ym){ _op.ids=_todoita.map(function(x){ return x.id; }); _dashitaHikae(ym, _todoita); }
+        else {
+          /* 待つ間に 月を 替えた＝画面は もう 別の月。送った時の 写しを 出す（今 居ない人・確定が 外れた人・在籍外・もう 新しい回を 出した人は 除く） */
+          var _dasu=_todoita.filter(function(x){
+            if((_dashitaNo[ym+'|'+x.id]||0)>x.no) return false;
+            var e=state.employees.filter(function(y){ return y.id===x.id; })[0];
+            if(!e || !isActiveInMonth(e,ym) || !(state.confirmed[ym]&&state.confirmed[ym][x.id])) return false;
+            if(!x.utsushi){ _webNashi.push(x); return false; }
+            return true; });
+          _op.items=_dasu.map(function(x){ return x.utsushi; }); _dashitaHikae(ym, _dasu);
+        }
+        publishMeisaiNow(false, _op).then(function(_n){
+          _todoita.forEach(function(x){ naoshitaKesu(ym, x.id); });
+          if(!_n){ _ochiDake(); return; }
+          toast('確定ずみの ' + _n + '名を 直したので、賃金台帳と 従業員のWeb明細も 新しくしました。'
+            + (_yomenaiNokoshi.length ? '（' + _yomenaiNokoshi.slice(0,3).join('・') + (_yomenaiNokoshi.length>3?' ほか':'') + ' は 金額が 読めないので 前のまま＝半角の数字で入れ直してください）' : '') + _ochiJi());   /* ★㉔ T1＝最後の 札に 名指しを 残す★ */
         }).catch(function(){
           /* ★印は 消さない★＝★次の 保存で もう一度 出す★（★黙って 諦めない★） */
           toast('直した内容を 従業員のWeb明細に 出し直せませんでした。もう一度 直すか「今月を確定」を 押してください。');
