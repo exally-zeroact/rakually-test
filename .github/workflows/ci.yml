@@ -944,6 +944,8 @@ jobs:
         run: node kyuyo/tests/emp-kesu-meisai.test.mjs && node kyuyo/tests/emp-kesu-meisai.test.mjs --self-test
       - name: ★確定した記録（給与・賞与・源泉・年末調整の申告）が在る人は削除で消えない／読めない時も消さない（DAICHO-KIE 12-25）
         run: node kyuyo/tests/daicho-kie.test.mjs && node kyuyo/tests/daicho-kie.test.mjs --self-test
+      - name: ★人の行が倉庫から消えた事を読んで確かめてから明細を消す／戻した人は写しと倉庫にも戻す（KESHI-KARA 12-25）
+        run: node kyuyo/tests/keshi-kara.test.mjs && node kyuyo/tests/keshi-kara.test.mjs --self-test
       - name: ★客に出る紙は全部「中身を見る実ブラウザ試験」を持つ（09-19＝手で引いて2回外した／名前の形で引く・置き場を1つしか見ない）
         run: node kyuyo/scripts/check-kami-to-tesuto.mjs && node kyuyo/scripts/check-kami-to-tesuto.mjs --self-test
       - name: ★労災の札は選んだ業種を出す（09-18＝選んでも「業種を 選んでください」のままだった／計算は合っていたので気づきにくい）

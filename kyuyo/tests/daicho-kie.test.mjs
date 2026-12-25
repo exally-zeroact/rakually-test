@@ -122,11 +122,11 @@ const WAZA = [
   ['消す 前の 読みを 見ない', 's', 'var d=dame(k, 0); if(d) return d;', ''],
   ['後の 会社の 行を 見ない', 's', "}).then(kaisha).then(function(uid2){ if(uid2!==uid) throw new Error('ログインが 替わった'); return out; });", '}).then(function(){ return out; });'],
   ['欄なしを 未確定と 読む', 's', "if(String(kakutei)==='false') return;", "if(String(kakutei)!=='true') return;"],
-  ['待つ 上限を 外す', 's', "ok(dame('返事が 来ない'));", ''],
+  ['待つ 上限を 外す', 's', "ng(new Error('返事が 来ない'));", ''],
   ['画面の 門を 外す', 'a', 'if(!k.ok || Store.kirokuAru(k)){', 'if(false){'],
   ['2度押しの 旗を 外す', 'a', 'if(_kesuChuu) return; _kesuChuu=true;', ''],
-  ['止まっても 戻さない', 'a', 'kesuWoYameru(emp, i, r&&r.kakutei ? r.kiroku : null); return null;', 'return null;'],
-  ['未送信の 印を 立てない', 'a', 'renderEmpMaster(); persistSaveDebounced();\n    uiAlert(', 'renderEmpMaster();\n    uiAlert('],
+  ['止まっても 戻さない', 'a', 'return kesuWoYameru(emp, i, r&&r.kakutei ? r.kiroku : null, _kuchiMae).then(function(){ return null; });', 'return null;'],
+  ['未送信の 印を 立てない', 'a', '_henshuNo++; _syncMeta.dirty=true; _saveSyncMeta();\n    var t=null', 'var t=null'],
   ['退職日の 案内を 落とす', 'a', '先に「詳細設定 → 在籍・勤務」で退職日を入れてから', ''],
 ];
 let dame = 0;

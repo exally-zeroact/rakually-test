@@ -341,10 +341,14 @@ if (SELF) {
    ★字だけで 測ります★（★実物は 実ブラウザ側の 片づけ（⑥/⑥-2）で 見て います★） */
 T('★⑬ 倉庫に 届かなかったら 名簿に 戻す（画面と 倉庫を 食い違わせない）', () => {
   ok(naka, '入口が 無い');
-  const modosu = [...naka.matchAll(/employees\s*\.\s*splice\s*\([^)]*,\s*0\s*,/g)].length;
+  /* 2026-12-25 KESHI-KARA＝戻す 所は modoshiHozon の 1か所へ 移した（入口は それを 呼ぶ） */
+  const kuchi = kansuNoNaka(APP, 'modoshiHozon'); ok(kuchi, '★戻す 口（modoshiHozon）が 見つからない★');
+  ok(!/employees\s*\.\s*splice\s*\([^)]*,\s*0\s*,/.test(naka), '★入口の 中に 別の 戻す 所が 在る★');
+  ok((naka.match(/return modoshiHozon\(/g) || []).length === 2, '★保存が 落ちた 時と 確かめられない 時の 2か所で 戻して いない★');
+  const modosu = [...kuchi.matchAll(/employees\s*\.\s*splice\s*\(.*?,\s*0\s*,\s*emp\)/g)].length;
   ok(modosu === 1, '★戻す 所が ' + modosu + 'か所★＝1か所で ない（0なら ★字で 謝るだけ★＝開き直すと 人が 戻って 見えます）');
-  ok(/renderEmpMaster\s*\(\)/.test(naka), '★戻した 後に 描き直して いない＝画面に 出ません★');
-  console.log('     戻す 所 … 1か所（入口の 中）');
+  ok(/renderEmpMaster\s*\(\)/.test(kuchi), '★戻した 後に 描き直して いない＝画面に 出ません★');
+  console.log('     戻す 所 … 1か所（modoshiHozon）');
 });
 
 T('★⑭ 人の 行の 保存の 返事を 待つ（遅らせ物では ない）', () => {

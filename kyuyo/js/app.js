@@ -6143,11 +6143,28 @@
       + (emp.retired ? '「退職者」のままにしてください。' : '辞めた方は、先に「詳細設定 → 在籍・勤務」で退職日を入れてから「退職にする」を押してください。');
   }
   var KESENAI_DAI='削除できません';
-  /* ★人の 行を 消した 後に 止まった 時に 名簿へ 戻す★＝未送信の 印を 先に 立てる 保存（落ちて 閉じても 次に 送り直す） */
-  function kesuWoYameru(emp, i, k){
+  /* ★★消すのを やめて 名簿へ 戻す 口は ここ 1つ★★（2026-12-25 KESHI-KARA）
+     ⑴未送信の 印を 先に 立てる ⑵写しを 書き直して 保存（persistSave）＝閉じても 次に 送り直す ⑶★返事を 待ってから★ 窓を 出す（最長15秒）
+     ★前の 形★ 写しは 人が 抜けた まま＝開き直すと 差分削除で 人が 消えた／保存の 返事を 見ずに「戻しました」と 言った。
+     kuchi＝押した 時の 口（会社）。★待つ 間に 別の 会社で 入り直したら 戻さない★（前の 会社の 人を 混ぜない） */
+  function modoshiHozon(emp, i, kuchi, ji){
+    if(kuchi && kuchi!=='?' && _stateKuchi && _stateKuchi!=='?' && _stateKuchi!==kuchi){ console.error('★口が 替わった＝前の 会社の 人は 戻さない★'); return Promise.resolve(false); }
     if(!state.employees.some(function(e){ return e.id===emp.id; })) state.employees.splice(Math.min(i,state.employees.length),0,emp);
-    renderEmpMaster(); persistSaveDebounced();
-    uiAlert('「'+(emp.name||'この従業員')+'」さんの削除をやめ、名簿に戻しました。' + String.fromCharCode(10) + kesenaiJi(emp, k), KESENAI_DAI);
+    renderEmpMaster();
+    _henshuNo++; _syncMeta.dirty=true; _saveSyncMeta();
+    var t=null, ms=(typeof window.__KIROKU_MACHI_MS__==='number') ? window.__KIROKU_MACHI_MS__ : 15000;
+    var hozon=Promise.resolve().then(function(){ return persistSave(); }).catch(function(e){ return { ok:false, reason:(e&&e.message)||'throw' }; });
+    return Promise.race([hozon, new Promise(function(ok){ t=setTimeout(function(){ ok({ ok:false, reason:'返事が 来ない' }); }, ms); })]).then(function(h){
+      clearTimeout(t);
+      var todoita=!!(h && h.ok!==false), LF=String.fromCharCode(10);
+      if(!todoita) console.error('★戻した 人が まだ クラウドに 届いて いない★', h&&h.reason);
+      uiAlert(ji + (todoita ? '' : LF + '戻した内容はまだクラウドに保存できていません。' + ((h&&h.reason)==='conflict'
+        ? '最新を読み込んで、「'+(emp.name||'この従業員')+'」さんがいるか確かめてください。' : 'この画面を閉じずに、通信を確かめてください。')), KESENAI_DAI);
+      return todoita;
+    });
+  }
+  function kesuWoYameru(emp, i, k, kuchi){
+    return modoshiHozon(emp, i, kuchi, '「'+(emp.name||'この従業員')+'」さんの削除をやめ、名簿に戻しました。' + String.fromCharCode(10) + kesenaiJi(emp, k));
   }
   var _kesuChuu=false;   /* ★確かめて いる 間の 2度押しを 受けない★ */
   /* 記録が 無いと 確かめられた 時だけ その人の 今の 番号を 返す（待つ 間に 並びが 変わる＝id で 探し直す）。他は -1 */
@@ -6177,7 +6194,7 @@
       _kesuChuu=false;
       if(j<0) return;
       i=j; emp=state.employees[j];
-      var id=emp.id, na=(emp.name||'従業員');
+      var id=emp.id, na=(emp.name||'従業員'), _kuchiMae=_stateKuchi;
       /* ★★★『言う のも 消える のも ★済んでから★』★★★（2026-09-28・指示役1 と 決めた）
          ★★前の 形（★嘘を 言って いました★）★★
            ⑴`unpublishMeisai(id)`（★リンクを 失効★）／⑵`splice`＋描き直し
@@ -6212,11 +6229,8 @@
            ⇒ ★★＝★言葉で 言う★（この 段落が その 形）★★ */
       state.employees.splice(i,1); renderEmpMaster();
       var _modosu = function(naze){
-        /* ★★元の 位置に 戻す★★＝★『消える のも 済んでから』★ */
-        try{ state.employees.splice(i,0,emp); }catch(_){ state.employees.push(emp); }
-        renderEmpMaster();
-        console.error('★人を 消せませんでした＝画面に 戻しました★', naze);
-        toast('「'+na+'」を消せませんでした（'+(naze||'理由不明')+'）。もう一度「削除」を押してください');
+        console.error('★人を 消せませんでした＝画面に 戻します★', naze);
+        return modoshiHozon(emp, i, _kuchiMae, '「'+na+'」を消せませんでした（'+(naze||'理由不明')+'）。もう一度「削除」を押してください');
       };
       /* ★★★`window.` を 見ては いけません★★★（2026-09-28・★動く 画面で 数えた★）
          ★私が 最初に 書いた 字★ … `window.persistSave` が 在れば 呼ぶ
@@ -6230,7 +6244,15 @@
       var _hozon = Promise.resolve().then(function(){ return persistSave(); })
         .catch(function(_e){ return { ok:false, reason:(_e&&_e.message)||'保存が 落ちました' }; });
       _hozon.then(function(h){
-        if(!(h && h.ok !== false)){ _modosu((h&&h.reason)||'クラウドに 届いて いません'); return null; }
+        if(!(h && h.ok !== false)){ return _modosu((h&&h.reason)||'クラウドに 届いて いません'); }
+        /* ★保存の ok だけでは 人が 消えたと 言えない★＝倉庫を 読んで 確かめてから 明細を 消す（KESHI-KARA） */
+        toast('「'+na+'」を削除しています…');
+        return ((window.Store&&Store.kesuHito) ? Store.kesuHito(id, state.employees.length) : Promise.resolve({ ok:false, naze:'口が 無い' }))
+          .catch(function(e){ return { ok:false, naze:String(e&&e.message||e) }; }).then(function(kh){
+        if(!(kh && kh.ok===true)){
+          console.error('★人の 行が 消えたか 確かめられない＝明細は 消さない★', kh&&kh.naze);
+          return modoshiHozon(emp, i, _kuchiMae, '「'+na+'」さんが消えたか確かめられなかったので、名簿に戻しました。給与明細は消していません。通信を確かめて、もう一度「削除」を押してください。');
+        }
         /* ★★ここから 先は ★倉庫から 人が 消えた 後★★★＝リンク・明細・鍵を 片づける */
         if(!(window.Store&&Store.deletePayslipsOf)){
           toast('「'+na+'」を削除しました。給与明細は消せませんでした（画面を開き直して、もう一度「削除」を押してください）');
@@ -6248,7 +6270,7 @@
              ⇒ ★★＝『出しを 自分で 切ったら 書く』／★切った 字から 書き直すな★★ */
         return Store.deletePayslipsOf(id).then(function(r){
           /* ★止まった＝人を 名簿へ 戻す。リンクの 失効・鍵は ok の 後だけ★（戻した 人の Web明細を 切らない） */
-          if(!(r&&r.ok)){ console.error('★明細を 消さずに 止めた★', r&&r.naze); kesuWoYameru(emp, i, r&&r.kakutei ? r.kiroku : null); return null; }
+          if(!(r&&r.ok)){ console.error('★明細を 消さずに 止めた★', r&&r.naze); return kesuWoYameru(emp, i, r&&r.kakutei ? r.kiroku : null, _kuchiMae).then(function(){ return null; }); }
           if(window.Store&&Store.unpublishMeisai){ try{ Store.unpublishMeisai(id); }catch(_){} }
           if(!(window.Store&&Store.deleteMeisaiPubOf)) return { r:r, p:{ ok:true, n:0, souko:false } };
           return Store.deleteMeisaiPubOf(id).then(function(p){ return { r:r, p:p }; })
@@ -6270,6 +6292,7 @@
             toast('「'+na+'」は消しましたが、'+nokori.join('と')+'が残りました。もう一度「削除」を押してください');
           }
           return null;
+        });
         });
       }).catch(function(err){
         /* ★★ここまで 来たら 人の 行は 消えて います★★＝★戻しません（消えたのは 本当）★

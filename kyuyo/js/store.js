@@ -1162,6 +1162,44 @@
      台帳は confirmed が false でない 行＝確定（欄の 無い 古い 行も・app.js の confirmedRecs と 同じ）。月次・賞与の Web の 紙は 数えない（1人だけ 確定を 外しても 紙は 残る） */
   function kirokuAru(k){ return (k.getsuji+k.shoyo+k.gensen+k.nencho)>0; }
   Store.kirokuAru = kirokuAru;
+  /* ★ログイン・口・会社の 行が 読めるか★（kirokuOf と kesuHito が 共用）＝uid を 返す／だめなら 投げる */
+  var kaisha=function(){
+    if(_yomiOchitaUid) return Promise.reject(new Error('クラウドを 読み込めて いない'));
+    return sb.auth.getUser().then(function(r){
+      var uid=r&&r.data&&r.data.user&&r.data.user.id;
+      if(!uid) throw new Error('ログインを 確かめられない');
+      if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
+      return sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle().then(function(c){
+        if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
+        return uid;
+      });
+    });
+  };
+  /* ★待つ 上限★（15秒・超えたら 投げる） */
+  var kirokuMachi=function(p){
+    var ms=(typeof window!=='undefined' && typeof window.__KIROKU_MACHI_MS__==='number') ? window.__KIROKU_MACHI_MS__ : 15000, t=null;
+    return Promise.race([p, new Promise(function(_ok, ng){ t=setTimeout(function(){ ng(new Error('返事が 来ない')); }, ms); })])
+      .then(function(x){ clearTimeout(t); return x; }, function(e){ clearTimeout(t); throw e; });
+  };
+  /* ★★人の 行が 倉庫から 消えたかを 確かめる★★（2026-12-25 KESHI-KARA）＝{ok, naze}・投げない
+     ★穴★ 差分削除（realSave）は 消し損ねても ok:true（id 読みの error・0件・残り0人で 飛ばす）＝画面が 続けて 明細を 消し、人だけ 戻って 明細が 無くなった。
+     ★普通は 読むだけ★＝遅れて 走る 消しを 作らない。残り 0人（差分削除が 飛ぶ）の 時だけ ここで 消す＝★その 返事には 上限を 付けない★（「戻しました」の 後に 消えない）。
+     ★0件だけで「消えた」と 言わない★＝後で 会社の 行を もう一度 読む（ログイン切れも 0件に なる）。 */
+  Store.kesuHito = function(id, nokori){
+    if(!hasSupa) return Promise.resolve({ ok:true, souko:false });
+    if(!id) return Promise.resolve({ ok:false, naze:'だれか 分からない' });
+    return Promise.resolve().then(function(){ return kirokuMachi(kaisha()); }).then(function(uid){
+      var kesu=(nokori===0) ? sb.from('pay_employees').delete().eq('account_id',uid).eq('id',id) : Promise.resolve({ error:null });
+      return kesu.then(function(d){
+        if(!d || d.error) throw new Error('人の 行を 消せない：'+((d&&d.error&&d.error.message)||'返らない'));
+        return kirokuMachi(sb.from('pay_employees').select('id').eq('account_id',uid).eq('id',id).then(function(r){
+          if(!r || r.error || !Array.isArray(r.data)) throw new Error('人の 行を 読めない：'+((r&&r.error&&r.error.message)||'返らない'));
+          if(r.data.length) throw new Error('人の 行が 残って いる');
+          return kaisha().then(function(uid2){ if(uid2!==uid) throw new Error('ログインが 替わった'); return { ok:true, souko:true }; });
+        }));
+      });
+    }).catch(function(e){ return { ok:false, naze:String(e&&e.message||e) }; });
+  };
   Store.kirokuOf = function(employeeId){
     var out={ ok:true, getsuji:0, shoyo:0, gensen:0, nencho:0 };
     var dame=function(e){ return { ok:false, naze:String(e&&e.message||e) }; };
@@ -1174,18 +1212,6 @@
         return Promise.resolve(out);
       }catch(e){ return Promise.resolve(dame(e)); }
     }
-    var kaisha=function(){
-      if(_yomiOchitaUid) return Promise.reject(new Error('クラウドを 読み込めて いない'));
-      return sb.auth.getUser().then(function(r){
-        var uid=r&&r.data&&r.data.user&&r.data.user.id;
-        if(!uid) throw new Error('ログインを 確かめられない');
-        if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
-        return sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle().then(function(c){
-          if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
-          return uid;
-        });
-      });
-    };
     var zenbu=function(q, nani){ return q.then(function(r){
       if(!r || r.error) throw new Error(nani+'：'+((r&&r.error&&r.error.message)||'返らない'));
       if(!Array.isArray(r.data) || r.count!==r.data.length) throw new Error(nani+'：件数が 合わない');
@@ -1204,8 +1230,7 @@
         ]).then(function(bb){ out.gensen=bb[0].length; out.nencho=bb[1].filter(function(x){ return !!x.submitted_at; }).length; });
       }).then(kaisha).then(function(uid2){ if(uid2!==uid) throw new Error('ログインが 替わった'); return out; });
     }).catch(dame);
-    var ms=(typeof window!=='undefined' && typeof window.__KIROKU_MACHI_MS__==='number') ? window.__KIROKU_MACHI_MS__ : 15000, t=null;
-    return Promise.race([yomu, new Promise(function(ok){ t=setTimeout(function(){ ok(dame('返事が 来ない')); }, ms); })]).then(function(x){ clearTimeout(t); return x; });
+    return kirokuMachi(yomu).catch(dame);
   };
 
   /* ★★人を 消したら「その人の Web明細の 鍵」も 消す★★（2026-09-18）
