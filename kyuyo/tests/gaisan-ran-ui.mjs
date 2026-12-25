@@ -85,7 +85,7 @@ let tometa = 0;
 try {
   const cx = await b.newContext();
   const pg = await cx.newPage();
-  await pg.route('**/rest/v1/pay_**', (rt) => {
+  await pg.route(/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/, (rt) => {
     const m = rt.request().method();
     if (m === 'GET' || m === 'HEAD') return rt.continue();
     tometa++; return rt.abort();

@@ -214,6 +214,13 @@ function makeMock(opts) {
      ＝★『読み込みが 始まる 前の 隙』は ★入口を 通って いる時だけ★ 待つ★ 事を 見る為 */
   return {
     from,
+    /* 明細の 書き＝倉庫の 関数（HAZURE-1）。opts.kaku＝関数の 返りを 決める（無ければ 書いて true） */
+    rpc: (na, a) => {
+      if (na !== 'meisai_kaku') return Promise.resolve({ data: null, error: { message: '知らない 関数 ' + na } });
+      (calls.kaku = calls.kaku || []).push(a);
+      if (opts.kaku) return Promise.resolve(opts.kaku(a));
+      return Promise.resolve(from('pay_payslips').upsert({ id: a.p_id, account_id: a.p_account_id, ym: a.p_ym, employee_id: a.p_employee_id, data: a.p_data, updated_at: a.p_updated_at })).then((r) => (r && r.error ? r : { data: true, error: null }));
+    },
     /* ★★`getUser` を 呼んだ 回数も 数える★★（2026-09-28）
        ★訳★ … `getUser()` は ★倉庫へ 問い合わせます★。
          ★読み込み前の 隙を 待つ 輪★が 刻みごとに 呼ぶと
@@ -1028,6 +1035,29 @@ runs.push(T('明細の 行が 書ければ 今まで通り 成功', async functi
   let kotae = null;
   await Store.savePayslip('2026-06', 'e1', { name: '山田' }).then(() => { kotae = 'ok'; }, (e) => { kotae = 'ことわった:' + (e && e.message); });
   ok(kotae === 'ok' && mock.__calls.slipUpsert.length === 1, kotae + '／書いた 数 ' + mock.__calls.slipUpsert.length);
+}));
+/* HAZURE-1（2026-12-25）＝明細の 書きは 倉庫の 関数 1本 */
+runs.push(T('HAZURE: 関数に 渡す 物＝今の 口・守る 印は 5番目が true の 時だけ', async () => {
+  const mock = makeMock({}); const Store = loadStore(mock);
+  await Store.savePayslip('2026-06', 'e1', { name: '山田' }, 'monthly', true);
+  await Store.savePayslip('2026-06', 'e1', { name: '山田' }, 'monthly', false);
+  await Store.savePayslip('2026-06', 'e1', { name: '山田' });
+  await Store.savePayslip('2026-06', 'e1', { name: '山田' }, 'bonus');
+  const k = mock.__calls.kaku, uid = (await mock.auth.getUser()).data.user.id;
+  ok(k.map((a) => a.p_mamoru).join() === 'true,false,false,false', '守る 印 ' + k.map((a) => a.p_mamoru).join());
+  ok(k.every((a) => a.p_account_id === uid) && k[0].p_id === 'ps_2026-06_e1' && k[3].p_id === 'psb_2026-06_e1', JSON.stringify(k.map((a) => [a.p_account_id, a.p_id])));
+}));
+runs.push(T('HAZURE: 倉庫が 書かなかった（false）＝kakutei-zumi を 返す・投げない・今までの 書き方で 書き直さない', async () => {
+  const mock = makeMock({ kaku: () => ({ data: false, error: null }) }); const Store = loadStore(mock);
+  const r = await Store.savePayslip('2026-06', 'e1', { name: '山田' }, 'monthly', true);
+  ok(r && r.ok === false && r.reason === 'kakutei-zumi' && mock.__calls.slipUpsert.length === 0, JSON.stringify(r) + '／書いた 数 ' + mock.__calls.slipUpsert.length);
+}));
+runs.push(T('HAZURE: 関数が 無い 倉庫（PGRST202）の 時だけ 今までの 書き方・ほかの 失敗は 投げる', async () => {
+  const m1 = makeMock({ kaku: () => ({ data: null, error: { code: 'PGRST202', message: '無い' } }) });
+  await loadStore(m1).savePayslip('2026-06', 'e1', { name: '山田' }, 'monthly', true);
+  const m2 = makeMock({ kaku: () => ({ data: null, error: { code: '42501', message: 'ことわり' } }) }); let k = 'ok';
+  await loadStore(m2).savePayslip('2026-06', 'e1', { name: '山田' }, 'monthly', true).catch((e) => { k = e.message; });
+  ok(m1.__calls.slipUpsert.length === 1 && k === 'ことわり' && m2.__calls.slipUpsert.length === 0, m1.__calls.slipUpsert.length + '／' + k + '／' + m2.__calls.slipUpsert.length);
 }));
 runs.push(T('紙（pay_meisai_docs）が 倉庫で 落ちたら publishMeisai は 断る（公開できたと 言わない）', async function () {
   const Store = loadStore(makeMock({ failDocsUpsert: true }));

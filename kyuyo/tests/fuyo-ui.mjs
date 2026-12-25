@@ -870,6 +870,7 @@ const IDO_JIBUN = [];
         ★自分が 書いた 値★を「別の端末」と 呼ぶ★★
      ⇒ ★★だから ★棚の 名★ も 控える★★ */
   const tanaOf = (u) => {
+    if (/\/rest\/v1\/rpc\/meisai_kaku/.test(String(u))) return 'pay_payslips';   /* 明細の 書きは 関数（HAZURE-1） */
     const m = String(u).match(/\/rest\/v1\/(pay_[a-z_]+)/);
     return m ? m[1] : '';
   };

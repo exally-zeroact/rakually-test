@@ -91,11 +91,11 @@ pg.on('response', async (res) => {
     if (row && row.updated_at) lastCoUA = row.updated_at;
   } catch (e) { /* 読めなくても 止めない */ }
 });
-await pg.route('**/rest/v1/pay_**', (rt) => {
+await pg.route(/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/, (rt) => {
   const m = rt.request().method();
   if (m === 'GET' || m === 'HEAD') return rt.continue();
   const u = rt.request().url();
-  const tbl = (u.match(/\/rest\/v1\/([^/?]+)/) || [])[1] || '';
+  const tbl = u.indexOf('/rest/v1/rpc/meisai_kaku') >= 0 ? 'pay_payslips' : ((u.match(/\/rest\/v1\/([^/?]+)/) || [])[1] || '');   /* 明細は 関数 meisai_kaku で 書く（HAZURE-1） */
   let body = '';
   try { body = rt.request().postData() || ''; } catch (e) { body = ''; }
   kaki.push({ tbl, hou: m, body });

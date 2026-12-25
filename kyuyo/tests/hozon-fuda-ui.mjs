@@ -109,20 +109,20 @@ async function hiraku(haba) {
   kaki.saigo = null;
   pg.on('requestfinished', async (r) => {
     const m = r.method();
-    if (String(r.url()).indexOf('/rest/v1/pay_') < 0 || m === 'GET' || m === 'HEAD') return;
+    if (!/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/.test(String(r.url())) || m === 'GET' || m === 'HEAD') return;
     const res = await r.response().catch(() => null);
     kaki.saigo = (res && res.status() < 400) ? 'ok' : 'ng';
   });
   pg.on('requestfailed', (r) => {
     const m0 = r.method();
-    if (String(r.url()).indexOf('/rest/v1/pay_') >= 0 && m0 !== 'GET' && m0 !== 'HEAD') kaki.saigo = 'ng';
+    if (/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/.test(String(r.url())) && m0 !== 'GET' && m0 !== 'HEAD') kaki.saigo = 'ng';
     if (String(r.url()).indexOf('/rest/v1/') >= 0 && !kaki.wazato.has(r)) {
       kaki.shizen++;
       const m = r.method();
       if (m !== 'GET' && m !== 'HEAD') kaki.shizenKaki++;
     }
   });
-  await pg.route('**/rest/v1/pay_**', (rt) => {
+  await pg.route(/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/, (rt) => {
     const m = rt.request().method();
     if (m === 'GET' || m === 'HEAD') return rt.continue();
     kaki.zen++;

@@ -1001,22 +1001,25 @@
     e.yomenai = true;
     return e;
   }
-  Store.savePayslip = function(ym, employeeId, data, kind){
+  /* ★mamoru＝true の 時だけ、倉庫が「もう 確定済みの 明細」を 下書きで 倒さない★（HAZURE-1・2026-12-25）
+     決めるのは 呼ぶ側（app.js の 列に 積む 所）。渡さない 口（取込・賞与）は 今まで通り 無条件で 書く。
+     倉庫が 書かなかった 時の 返り＝{ok:false, reason:'kakutei-zumi'}（投げない） */
+  Store.savePayslip = function(ym, employeeId, data, kind, mamoru){
     kind = (kind==='bonus')?'bonus':'monthly';
     var id = (kind==='bonus'?'psb_':'ps_')+ym+'_'+employeeId;
     var d = data||{}; d.kind = kind; // 取得側フィルタ用に用途を記録
     if(saveHold){
       return saveHold.then(function(){ return null; }, function(){ return null; }).then(function(){
-        if(!cloudLoaded) return doSavePayslip(id, ym, employeeId, d);   /* 読めていない＝安全側 */
+        if(!cloudLoaded) return doSavePayslip(id, ym, employeeId, d, mamoru===true);   /* 読めていない＝安全側 */
         var fresh = (typeof Store._snapFn==='function') ? Store._snapFn() : null;
         var iru = !!(fresh && (fresh.employees||[]).some(function(e){ return e && e.id===employeeId; }));
         if(!iru) return { ok:false, reason:'held-skipped-maboroshi' };  /* ★幻＝書かない★ */
-        return doSavePayslip(id, ym, employeeId, d);
+        return doSavePayslip(id, ym, employeeId, d, mamoru===true);
       });
     }
-    return doSavePayslip(id, ym, employeeId, d);
+    return doSavePayslip(id, ym, employeeId, d, mamoru===true);
   };
-  function doSavePayslip(id, ym, employeeId, d){
+  function doSavePayslip(id, ym, employeeId, d, mamoru){
     if(hasSupa){
       var _ym = _yomenaiNara('明細'); if(_ym) return Promise.reject(_ym);
       /* ★倉庫で 落ちたら 投げる★（2026-10-12・指示役の 別件【1】）＝supabase は 失敗しても 投げず {error} を 返す（throwOnError 既定 false）。
@@ -1032,7 +1035,14 @@
           throw _ne;
         }
         if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');   /* ★画面が 決めた 口だけ★（受け手 saveFailed は noUser で 黙る） */
-        return sb.from('pay_payslips').upsert({ id:id, account_id:uid, ym:ym, employee_id:employeeId, data:d, updated_at:new Date().toISOString() }).then(function(res){
+        /* ★確かめと 書きは 倉庫の 関数 1本で 一度に★（supabase/meisai-kaku.sql）＝読んでから 書くと 間に 別の 端末の 確定が 入る。
+           会社（p_account_id）は 今 引いた uid を 渡す＝違う 人の 口なら RLS が 断る。
+           ★関数が まだ 無い 倉庫（PGRST202）の 時だけ 今までの 書き方★＝保存を 止めない */
+        return sb.rpc('meisai_kaku', { p_id:id, p_account_id:uid, p_ym:ym, p_employee_id:employeeId, p_data:d, p_updated_at:new Date().toISOString(), p_mamoru:mamoru===true }).then(function(res){
+          if(res && res.error && res.error.code==='PGRST202') return sb.from('pay_payslips').upsert({ id:id, account_id:uid, ym:ym, employee_id:employeeId, data:d, updated_at:new Date().toISOString() });
+          return res;
+        }).then(function(res){
+          if(res && !res.error && res.data===false) return { ok:false, reason:'kakutei-zumi' };
           if(res && res.error) throw new Error((res.error.message)||'明細を クラウドに 保存できません');
           return res;
         });

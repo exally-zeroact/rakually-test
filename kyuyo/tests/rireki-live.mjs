@@ -17,8 +17,10 @@
  *   入口は _souko-kazoeru の toiawase() 1本（門 souko-mon）。
  * ★旧コード（記録の 表・引き金 無し）では 赤★＝流す前に 回して 確かめる。
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { MIRU as KAKU_MIRU, hantei as kakuHantei } from '../../scripts/nagasu-meisai-kaku.mjs';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -166,6 +168,36 @@ const rid = (p) => 'zrk' + p + '-' + Date.now() + '-' + crypto.randomBytes(3).to
     const x = await toiawase('begin; ' + stmt + ' rollback;');
     const naze = String((x && x.naze) || '');
     kekka(!x.ok && /permission denied|42501/i.test(naze), na + '（' + (x.ok ? '★通った★' : naze.slice(0, 60)) + '）');
+  }
+}
+
+/* ★明細を 確かめて 書く 関数 public.meisai_kaku（HAZURE-1・2026-12-25）★＝全部 begin…rollback・行は 残らない */
+{
+  const kr = await toiawase(KAKU_MIRU);
+  const kh = kakuHantei((kr.gyo || [])[0], fs.readFileSync(path.join(ROOT, 'supabase/meisai-kaku.sql'), 'utf8').replace(/\r\n/g, '\n'));
+  kekka(kr.ok && kh.ok, 'meisai_kaku … 1本・invoker・anon に 開いていない・本体が repo の sql と 同じ', kh.why.join(' / '));
+
+  const KYM = '2099-01', yobu = (id, net, mamoru, acc) => "select public.meisai_kaku(" + [qs(id), qs(acc || UID), qs(KYM), "'zrkEmp'", qs(JSON.stringify({ net, confirmed: false })), 'now()', mamoru].join(', ') + '); ';
+  const okuKaisha = (on) => 'insert into public.pay_companies (account_id, data, updated_at) values (' + qs(UID) + ', ' + qs(JSON.stringify({ confirmed: on ? { [KYM]: { zrkEmp: true } } : {} })) + ', now()) on conflict (account_id) do update set data = excluded.data; ';
+  const okuMeisai = (id, d) => 'insert into public.pay_payslips (id, account_id, ym, employee_id, data) values (' + [qs(id), qs(UID), qs(KYM), "'zrkEmp'", qs(JSON.stringify(d))].join(', ') + '); ';
+  const B28 = { net: 280000, confirmed: true };
+  for (const [na, shirushi, mae, mamoru, net] of [
+    ['印あり・確定の 行 × 守る ＝ 28万の まま', true, B28, 'true', 280000],
+    ['印あり・確定の 行 × 守らない ＝ 書く（取り消し）', true, B28, 'false', 250000],
+    ['印あり・確定の 行 × null ＝ 書く（今まで通り）', true, B28, 'null', 250000],
+    ['印なし・確定の 行 × 守る ＝ 書く', false, B28, 'true', 250000],
+    ['印あり・下書きの 行 × 守る ＝ 書く', true, { net: 280000, confirmed: false }, 'true', 250000],
+    ['印あり・confirmed の 欄が 無い 古い 行 × 守る ＝ 28万の まま', true, { net: 280000 }, 'true', 280000],
+    ['行が 無い × 守る ＝ 入れる', true, null, 'true', 250000],
+  ]) {
+    const id = rid('k');
+    const r = await batch(yaku('authenticated', UID, APP) + okuKaisha(shirushi) + (mae ? okuMeisai(id, mae) : '') + yobu(id, 250000, mamoru)
+      + "reset role; select coalesce(json_agg(data->'net'), '[]'::json) j from public.pay_payslips where id = " + qs(id) + '; ');
+    kekka(!r.err && r.rows.length === 1 && Number(r.rows[0]) === net, 'meisai_kaku … ' + na, r.err || JSON.stringify(r.rows));
+  }
+  for (const [na, role, sub, acc] of [['他人の 口には 書けない', 'authenticated', TANIN, UID], ['anon は 呼べない', 'anon', null, UID]]) {
+    const x = await toiawase('begin; ' + yaku(role, sub, APP) + yobu(rid('k'), 1, 'false', acc) + ' rollback;');
+    kekka(!x.ok && /42501|permission denied|row-level security/i.test(String(x.naze || '')), 'meisai_kaku … ' + na, x.ok ? '★通った★' : String(x.naze).slice(0, 80));
   }
 }
 

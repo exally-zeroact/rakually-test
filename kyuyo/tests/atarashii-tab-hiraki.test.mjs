@@ -115,7 +115,13 @@ function makeKura(opt) {
     getSession: () => Promise.resolve({ data: { session: { user, access_token: 'x' } }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }, { get(o, n) { return o[n] || (() => Promise.resolve({ data: {}, error: null })); } });
-  const client = new Proxy({ from, auth }, { get(o, n) { return o[n] || (() => from('rpc:' + String(n))); } });
+  const client = new Proxy({ from, auth }, { get(o, n) {
+    /* 明細の 書きは 関数 meisai_kaku（HAZURE-1）＝棚 pay_payslips への upsert と 同じ に 数える */
+    if (n === 'rpc') return (na, a) => (na === 'meisai_kaku'
+      ? from('pay_payslips').upsert({ id: a.p_id, account_id: a.p_account_id, ym: a.p_ym, employee_id: a.p_employee_id, data: a.p_data, updated_at: a.p_updated_at }).then((r) => (r && r.error ? r : { data: true, error: null }))
+      : from('rpc:' + na));
+    return o[n] || (() => from('rpc:' + String(n)));
+  } });
   k.client = client;
   return k;
 }

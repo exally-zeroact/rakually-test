@@ -97,7 +97,13 @@ function makeKura(opt) {
     getSession: () => Promise.resolve({ data: { session: k.logged ? { user, access_token: 'x', refresh_token: 'r' } : null }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }, { get(o, n) { return o[n] || (() => Promise.resolve({ data: {}, error: null })); } });
-  k.client = new Proxy({ from, auth }, { get(o, n) { return o[n] || (() => from('rpc:' + String(n))); } });
+  k.client = new Proxy({ from, auth }, { get(o, n) {
+    /* 明細の 書きは 関数 meisai_kaku（HAZURE-1）＝棚 pay_payslips への upsert と 同じ に 数える */
+    if (n === 'rpc') return (na, a) => (na === 'meisai_kaku'
+      ? from('pay_payslips').upsert({ id: a.p_id, account_id: a.p_account_id, ym: a.p_ym, employee_id: a.p_employee_id, data: a.p_data, updated_at: a.p_updated_at }).then((r) => (r && r.error ? r : { data: true, error: null }))
+      : from('rpc:' + na));
+    return o[n] || (() => from('rpc:' + String(n)));
+  } });
   return k;
 }
 /* ★同じ ページで 口が 替わる★＝倉庫の 口を 差し替える 偽（sw.cur を 替えると 次の 呼びから 別の 人） */

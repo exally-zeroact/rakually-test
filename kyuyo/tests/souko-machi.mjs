@@ -252,7 +252,7 @@ for (const w of [375, 390, 412]) {
   /* ★明細の 棚も 見る★（2026-10-14・指示役の 決め 1）＝前は 人の 棚しか 数えず、読めない 間も 自動の 保存（auth.js:60）が
      古い 写しで pay_payslips を 書いて いた（別の 端末で 確定した 明細を confirmed:false と 古い 額で 上書きし得る） */
   let meisaiKaki = [];
-  await pg.route('**/rest/v1/pay_payslips*', (rt) => {
+  await pg.route(/\/rest\/v1\/(pay_payslips|rpc\/meisai_kaku)/, (rt) => {
     const rq = rt.request();
     if (otosu && (rq.method() === 'POST' || rq.method() === 'DELETE' || rq.method() === 'PATCH')) meisaiKaki.push(rq.method());
     return rt.continue();

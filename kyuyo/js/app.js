@@ -2229,6 +2229,7 @@
      賃金台帳・年末調整が 数え続ける＝★お金の 数★。下書きの 保存と 見分ける 為に「確定から 外した 人」だけ 控える。
      'machi'＝送る 待ち／'ochi'＝落ちた（帯で 言う）。送りが 通ったら 消す。もう一度 確定したら 消す。 */
   var _hazushi = {};
+  var _hazushiBan = {};   /* ★取り消しの 番号★（端末の 中だけ）＝外すたびに 1つ 上げる。控えを 消すのは「その 取り消しの 後に 積んだ 下書き」が 届いた 時だけ（HAZURE-1） */
   /* ★取り消しの 帯を 見分ける 目印は ここ 1つ★（taiketsu 10-12＝字で 4か所に 分かれて いると 言い回しを 変えた 時に 割れる） */
   var HAZUSHI_MEJIRUSHI = '確定の 取り消し';
   /* ★控えは 端末にも 書く★（taiketsu 10-12 B＝メモリだけだと 開き直した 時に 黙り、その月は 二度と 送られない） */
@@ -2299,7 +2300,7 @@
   function setConfirm(id,on){ if(!state.confirmed[state.month])state.confirmed[state.month]={};
     var _hk=state.month+'|'+id;
     if(on){ state.confirmed[state.month][id]=true; if(_hazushi[_hk]){ delete _hazushi[_hk]; _hazushiKaku(); } }
-    else { if(state.confirmed[state.month][id]){ _hazushi[_hk]='machi'; _hazushiKaku(); } delete state.confirmed[state.month][id]; } }
+    else { if(state.confirmed[state.month][id]){ _hazushi[_hk]='machi'; _hazushiBan[_hk]=(_hazushiBan[_hk]||0)+1; _hazushiKaku(); } delete state.confirmed[state.month][id]; } }
   /* ★この月が「確定済」か＝従業員に見せてよい状態か。ここ1か所だけで決める。
      入力画面のバッジ（下書き／確定済）と「Web明細で公開」の可否が食い違わないようにするため。
      ★「前月と同じだから自動で確認済み扱い」(empAutoOk)は入れない★
@@ -7023,8 +7024,8 @@
              ＝09-27 に 同じ 型を 踏んだ ので ★ここは 字を 変えて 書いて います★
              ＝★門は 1文字も 緩めて いません★
            ⇒ ★★＝受け皿は ★呼び出しと 同じ 文★ に 置く★★（★際に 置かない★の 兄弟） */
-      return _slipYakusoku(Store.savePayslip(ym, x.id, x.slip))
-        .then(function(){ if(x.nao) todoita.push(x.id); _hazushiTodoita(ym, x.id); })
+      return _slipYakusoku(Store.savePayslip(ym, x.id, x.slip, 'monthly', x.slip.confirmed===false && x.tori===null))
+        .then(function(r){ if(r && r.reason==='kakutei-zumi') return; if(x.nao) todoita.push(x.id); if(x.tori!==null && x.tori===(_hazushiBan[ym+'|'+x.id]||0)) _hazushiTodoita(ym, x.id); })
         .catch(function(err){ if(x.slip && x.slip.confirmed) saveFailed(err); else _hazushiOchita(ym, x.id, err); })   /* ★約束の失敗は ここでしか捕まらない★／★言うのは 確定済みの 明細だけ★（下書きは 台帳に 入らない＝「もう一度 確定して」は 誤り。通信の 失敗は 会社の 保存の 帯が 言う・2026-10-12） */
         .then(_oe, _oe);
     }
@@ -7110,7 +7111,8 @@
             （`app.js` の `saveFailed` が 自分で 数えて 出して います）
          ★直し★ … ★★下で ★同時 `SLIP_DOJI_UE` 本まで★ に して 流す★★
             ＝★直列に しません★（★人数が 多い 会社で 遅く なる★） */
-      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao });
+      /* tori＝取り消しの 控えが 在る 下書きなら その 番号（守らずに 書く＝取り消しを 必ず 届かせる）・無ければ null（下書きは 確定済みを 倒さない） */
+      _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });
       if(_nao) _naoshiHito.push(e.id);
     }catch(_e){} });
     if(_yomenaiNokoshi.length) toast(_yomenaiNokoshi.slice(0,3).join('・')+(_yomenaiNokoshi.length>3?' ほか':'')+' は 金額が 読めないので、確定の 記録（台帳・年調・明細）は 前のままです。半角の数字で入れ直してください。');

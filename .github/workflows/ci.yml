@@ -1077,6 +1077,11 @@ jobs:
       #   ★空振り止め★ … ★上限を 外すと 最大 30本＝4件 赤★（2026-09-28 実測）
       - name: ★明細の 保存を 同時に 投げすぎて いない（上限が 効いて いる／全員 送れて いる）★
         run: node kyuyo/tests/slip-doji.test.mjs
+      # ★確定した 明細を 古い 画面の 下書きが 倒さない（HAZURE-1・2026-12-25）★＝本体を 1か所ずつ 壊すと 赤に なる 事も 見る
+      - name: ★確定した 明細を 古い 画面が 倒さない／取り消しは 必ず 届く★
+        run: node kyuyo/tests/kakutei-hazure.test.mjs
+      - name: ★明細を 書く 関数の 流す 道具の 門番★
+        run: node tests/nagasu-meisai-kaku.test.mjs
       # ★『今 足した 人』の 札を 選ぶ 決め（2026-09-28）
       #   ★訳（実測）★ … 実ブラウザの 見張り ★5本★ が `c[c.length - 1]`＝★DOM の 一番 下の 札★を
       #     「今 足した 人」と 決めて いた。`visibleEmpIdx()` は ★dept で 束ね／絞る★ので

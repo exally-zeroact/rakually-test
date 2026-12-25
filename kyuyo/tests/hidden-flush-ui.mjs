@@ -93,11 +93,11 @@ console.log('\n[hidden-flush-ui] hidden/pagehide で 待ち保存を 早出し�
 const cx = await b.newContext();
 const pg = await cx.newPage();
 const kaki = [];   /* { tbl, body, t } */
-await pg.route('**/rest/v1/pay_**', (rt) => {
+await pg.route(/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/, (rt) => {
   const m = rt.request().method();
   if (m === 'GET' || m === 'HEAD') return rt.continue();
   const u = rt.request().url();
-  const tbl = (u.match(/\/rest\/v1\/([^/?]+)/) || [])[1] || '';
+  const tbl = u.indexOf('/rest/v1/rpc/meisai_kaku') >= 0 ? 'pay_payslips' : ((u.match(/\/rest\/v1\/([^/?]+)/) || [])[1] || '');   /* 明細は 関数 meisai_kaku で 書く（HAZURE-1） */
   let body = ''; try { body = rt.request().postData() || ''; } catch (e) { body = ''; }
   kaki.push({ tbl, body, t: Date.now() });
   return rt.abort();

@@ -108,7 +108,7 @@ async function hitokai(b) {
   const kekka = { tometa: 0, shizen: [], osoi: [] };  /* tometa=止めた書き／shizen=自然な失敗／osoi=≥15秒 */
 
   /* ★網★ pay_ の GET/HEAD 以外を 偽の 200 で 止める（abort は 使わない） */
-  await pg.route('**/rest/v1/pay_**', (rt) => {
+  await pg.route(/\/rest\/v1\/(pay_|rpc\/meisai_kaku)/, (rt) => {
     const m = rt.request().method();
     if (m === 'GET' || m === 'HEAD') return rt.continue();
     kekka.tometa++;
