@@ -4411,8 +4411,8 @@
     var agg=nenAggregate(recs, e.id), n=nenStore(e.id);
     var warn = agg.months===0 ? '<div class="cr-warn" style="margin:6px 0 0">⚠ 当年の保存済み明細がありません。「今月を確定」で月次を保存するか、下の「年調の申告入力」で収入・源泉を手入力してください。</div>' : (agg.months<12?'<div class="hint" style="margin:4px 0 0;color:#92500A">保存済み '+agg.months+'/12か月分から集計中（不足月は手入力で補完可）</div>':'');
     return '<div class="card" style="margin-bottom:10px">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+esc(e.name||'(無名)')+'</b>'
-      +'<button class="btn-ghost" data-ntoggle="'+attr(e.id)+'" style="padding:5px 10px;font-size:12px">年調の申告入力 ▾</button></div>'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="min-width:0;overflow-wrap:anywhere">'+esc(e.name||'(無名)')+'</b>'
+      +'<button class="btn-ghost" data-ntoggle="'+attr(e.id)+'" style="padding:5px 10px;font-size:12px;white-space:nowrap;flex:none">年調の申告入力 ▾</button></div>'
       +warn
       +nenDeclBannerHTML(e.id)
       +nenDetailHTML(e.id, n, agg)

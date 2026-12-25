@@ -214,14 +214,14 @@ async function atarashii() {
   const pg = await ctx.newPage(); pg.on('dialog', (d) => d.dismiss().catch(() => {}));
   return pg;
 }
-async function hakaru(pg, na0) {
+async function hakaru(pg, na0, haba = HABA) {
   const na = JI_NA[JI] + na0;
   await pg.evaluate(() => document.fonts.ready);
   /* ★「例」の字の分を 先に 読ませてから 確かめる★（12-17 ログインの 札は「例」が 無く 分けた字体の その分が 読まれず 未測定2 だった）。
      読めなければ 字体の 口に 届いていない＝未測定 のまま */
   if (JI === 'ari') await pg.evaluate(() => document.fonts.load('16px "Noto Sans JP"', '例').catch(() => null));
   if (JI === 'ari' && !(await pg.evaluate(() => document.fonts.check('16px "Noto Sans JP"', '例')))) { console.log('  🟡 ' + na + ' … ★未測定★（字体が 届かない）'); mihakari++; return; }
-  for (const vp of HABA) {
+  for (const vp of haba) {
     await pg.setViewportSize(vp); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await sleep(80);
     const r = await pg.evaluate(MIRU); mita++;
     const nm = vp.width + (vp.height < 400 ? 'x' + vp.height + '（横）' : '');
@@ -282,7 +282,12 @@ if (BU === 2) {
     if (await tab('scr-list')) {
       await hakaru(pg, '給与 一覧（4つの 切り替え）');
       if (await jiDeOsu(pg, '.seg-b', '^集計$', '給与 集計')) await hakaru(pg, '給与 集計');
-      if (await jiDeOsu(pg, '.seg-b', '^年末調整$', '給与 年末調整')) await hakaru(pg, '給与 年末調整');
+      if (await jiDeOsu(pg, '.seg-b', '^年末調整$', '給与 年末調整')) {
+        await hakaru(pg, '給与 年末調整');
+        /* 12-25 名前の 横の 釦「年調の申告入力 ▾」が 2行に 割れた。倉庫に 居る 人の 名前の 長さに 頼らず ここで 長くして 測る */
+        if (await nagaiNamae(pg, '#view-nen div:has(> [data-ntoggle]) > b')) await hakaru(pg, '給与 年末調整 長い 名前', [280, 320, 360, 390, 440].map((width) => ({ width, height: 740 })));
+        else { console.log('  🟡 給与 年末調整 長い 名前 … ★未測定★（人の 札が 無い）'); mihakari++; }
+      }
     }
     if (await tab('scr-print')) await hakaru(pg, '給与 印刷（月を 選ぶ）');
     if (await tab('scr-furikomi')) {
