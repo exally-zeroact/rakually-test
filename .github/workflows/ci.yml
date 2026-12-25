@@ -282,6 +282,10 @@ jobs:
         run: node seikyu/tests/seikyu-aoa.test.mjs
       - name: ★請求書 Excel (わざと列幅を外す/金額を文字にして赤になるかの自己確認)
         run: node seikyu/tests/seikyu-aoa.test.mjs --self-test
+      - name: ★請求書 発行済みの紙は 前の描き方のまま・新しい紙だけ 札と余白を 直す
+        run: node seikyu/tests/kao.test.mjs
+      - name: ★請求書 紙の描き方の印（わざと 6通り 壊して 赤になるかの自己確認）
+        run: node seikyu/tests/kao.test.mjs --self-test
       - name: ★請求書 実UI (画面のボタンを1つ残らず押す＋作る→発行→紙→Excelを実際に通す)
         run: node seikyu/tests/seikyu-ui.mjs
       # ★★ は仲間に向けた印。客の画面に出す物ではない（2026-08-15 指示役が配信で見つけた）

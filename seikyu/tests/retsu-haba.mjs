@@ -93,6 +93,14 @@ for (const id of TPL.list().map((x) => x.id)) {
         .map((r) => Math.round(r.getBoundingClientRect().height)))].sort((a, c) => a - c),
       gapHd: s.querySelectorAll('.items thead .c-gap-r').length,
       gapTd: s.querySelectorAll('.items tbody .c-gap-r').length,
+      /* 合計行の 数の 右端 − 上の 行の 数の 右端（px）＝0 で 揃う */
+      sumZure: (() => {
+        const migi = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().right; };
+        const f = s.querySelector('.items tfoot .r-sum'), tr = s.querySelector('.items tbody tr'); if (!f || !tr) return null;
+        let c = 0; const z = [];
+        for (const x of f.children) { const n = x.colSpan || 1; if (x.tagName === 'TD' && x.textContent.trim()) z.push(Math.round((migi(x) - migi(tr.children[c + n - 1])) * 10) / 10); c += n; }
+        return z;
+      })(),
     };
   });
 }
@@ -115,6 +123,14 @@ T('★① 消費税の 右隣が 備考なら すきま（見出しにも 行に
     ok(m.gapTd >= LINES.length, id + '：★行に すきまの 印が 足りない★ ' + m.gapTd);
   });
   console.log('     ' + MEMO_TPL.map((id) => id + ' 見出し' + mita[id].gapHd + '・行' + mita[id].gapTd).join(' ／ '));
+});
+
+T('★①の2 「項目の合計」の 数の 右端が 上の 列と 揃う（全様式・差 1px まで）', () => {
+  Object.keys(mita).forEach((id) => {
+    const z = mita[id].sumZure;
+    ok(z && z.length >= 1, id + '：★合計行の 数が 読めない★');
+    ok(z.every((x) => Math.abs(x) <= 1), id + '：★合計行が ずれている★ ' + z.join('・') + 'px');
+  });
 });
 
 T('★② 消費税が いちばん右の 様式には 付けない', () => {

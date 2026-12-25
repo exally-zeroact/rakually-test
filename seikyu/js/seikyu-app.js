@@ -391,7 +391,10 @@
   function themeOf(inv) {
     var v = inv || {};
     var id = v.template_id || templateForPartner(v.partner_id);
-    return TPL.getOrDefault(id).theme;
+    var th = TPL.getOrDefault(id).theme;
+    /* ★もう 発行した紙は 出した時の 顔のまま★＝写しに kao の 印が 無い紙だけ 前の 描き方（kyuKao） */
+    if (v.status && v.status !== 'draft' && !(v.snapshot && v.snapshot.kao)) th = Object.assign({}, th, { kyuKao: true });
+    return th;
   }
   /** ★この相手の様式★（無ければ 会社の既定）＝様式を決める所は ここ1つ */
   function templateForPartner(pid) {
@@ -5200,6 +5203,7 @@
     var car = currentCarry();
     if (gen && gen.on) snap.gensen = GENSEN.snapshotOf(gen);
     if (car) snap.carry = CARRY.snapshotOf(car);
+    snap.kao = 2;   /* 紙の 描き方の 印（themeOf が 読む） */
     var row = Object.assign({}, v, {
       lines: cleanLines(v.lines),
       totals: totalsOf(t),
