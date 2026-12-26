@@ -57,10 +57,14 @@
   function hasNum(v) { return !(v === undefined || v === null || v === ''); }
 
   function dataOf(x) { return (x && x.data) || {}; }
-  /** この相手の上書き（無ければ空） */
+  /** この相手の上書き（無ければ空）
+   *  ★様式が 空で 控え（data.paperTplK）が k- なら 控えの 様式を 返す★（TPL-AITE C11）
+   *  ＝k- を 知らない 開きっぱなしの 古い 画面は、保存で k- を 落とす（会社の orgYomu と 同じ 備え） */
   function partnerPaper(partner) {
-    var p = dataOf(partner).paper;
-    return (p && typeof p === 'object') ? p : {};
+    var d = dataOf(partner), k = d.paperTplK;
+    var p = (d.paper && typeof d.paper === 'object') ? d.paper : {};
+    if (!p.template && k && /^k-/.test(String(k.id || ''))) return Object.assign({}, p, { template: k.id, templateAt: k.at });
+    return p;
   }
 
   /**

@@ -665,7 +665,8 @@
 .tk-seg .seg-b { flex: 1 1 0; min-width: 0; padding: 6px 0; font-size: 12px; text-align: center; white-space: nowrap; }
 .tk-shot { width: min(100%, 420px, calc((100vh - var(--tk-yo)) * .7071)); width: min(100%, 420px, calc((100dvh - var(--tk-yo)) * .7071)); min-width: 80px; margin: 0 auto; }
 #s-tpl-card.aki { position: relative; }
-#scr-set #s-tpl-card.aki, #s-tpl-card.aki #s-tpl-box { scroll-margin-top: calc(var(--envbar-h, 0px) + 56px); }
+#scr-set #s-tpl-card.aki, #s-tpl-card.aki #s-tpl-box, #scr-set #s-pt-tpl-row, #scr-set #s-pt-tpl-box { scroll-margin-top: calc(var(--envbar-h, 0px) + 56px); }
+#scr-set #s-pt-tpl-box { margin-top: 8px; }
 #s-tpl-card.aki .tpl-now { position: absolute; top: 12px; right: 14px; margin: 0; padding: 0; }
 #s-tpl-card.aki .tpl-now-k, #s-tpl-card.aki .tpl-now-v { display: none; }
 /* 横が 空いている 時（タブレット・PC・スマホの 横向き）＝ボタンの 隣に 見本 */

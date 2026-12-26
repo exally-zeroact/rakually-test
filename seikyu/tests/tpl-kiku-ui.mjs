@@ -129,9 +129,9 @@ async function pickPartner(r, pid, id) {
   const sel = r.doc.getElementById('s-partner');
   sel.value = pid; sel.dispatchEvent(new r.win.Event('change', { bubbles: true }));
   await sleep(100);
-  const t = r.doc.getElementById('s-ptpl');
-  ok([...t.options].some((o) => o.value === id), '★取引先の 様式に ' + id + ' が 無い★');
-  t.value = id; t.dispatchEvent(new r.win.Event('change', { bubbles: true }));
+  /* ★会社と 同じ 部品で 選ぶ★（TPL-AITE 2026-12-26） */
+  if (r.doc.getElementById('s-pt-tpl-box').style.display === 'none') r.doc.getElementById('b-pt-tpl-open').click();
+  ok(kumiNi(r.doc, TPL, id, '#s-pt-tpl'), '★取引先の 部品で ' + id + ' の 組を 押せない★');
   await sleep(100);
   r.doc.getElementById('b-pt-save').click();
   await sleep(250);
@@ -279,17 +279,16 @@ async function run(label, appSrc) {
     await sleep(250);
     ok(r.doc.getElementById('scr-set').classList.contains('active'), '★設定へ 行っていない★');
     eq(r.doc.getElementById('s-partner').value, 'pt_a', '★その相手が 選ばれていない★');
-    ok(r.doc.getElementById('pt-all').open, '★「様式」の 欄が 畳みの中に 隠れたまま★');
+    ok(vis(r.doc.getElementById('s-pt-tpl-box')) && r.doc.querySelector('#s-pt-tpl [data-tk-kata]'), '★様式を 選ぶ 部品が 開いていない★');
+    ok(r.doc.activeElement === r.doc.querySelector('#s-pt-tpl button'), '★最初の 釦に 着いていない★');
     ok(vis(r.doc.getElementById('s-pt-tpl-row')), '★この取引先の紙が 1行で 出ていない★');
-    eq(r.doc.getElementById('s-pt-tpl-now').textContent, TPL.get(MAE).label, 'この取引先の紙');
+    eq(r.doc.getElementById('s-pt-tpl-now').textContent, TPL.get(MAE).label + '（会社と同じ）', 'この取引先の紙');
     eq(r.S.cur.partner_id, 'pt_a', '★行ったら 作りかけの相手が 消えた★');
   });
   await T('F2 取引先 A を「' + TPL.get('koujo').label + '」にすると 設定と入力の両方で 今の紙と 決まった所が 分かる', async () => {
     const r = await boot(appSrc, { org: { invoiceTemplate: MAE, invoiceCols: COLS.normalizeSpec(TPL.get(MAE).cols) } });
     await pickPartner(r, 'pt_a', 'koujo');
     eq(r.doc.getElementById('s-pt-tpl-now').textContent, TPL.get('koujo').label, '★設定の「この取引先の紙」が 変わらない★');
-    const pwhy = r.doc.getElementById('s-pt-tpl-why').textContent || '';
-    ok(/設定 ▸ 取引先/.test(pwhy) && pwhy.indexOf(TPL.get(MAE).label) >= 0, '★どこで決まったか／会社の既定を 言っていない★: ' + pwhy);
     const list = r.doc.getElementById('s-tpl-pt').textContent || '';
     ok(list.indexOf('A株式会社') >= 0 && list.indexOf(TPL.get('koujo').label) >= 0,
       '★会社の「紙の様式」に 別の紙の取引先が 出ていない★: ' + list);
@@ -302,9 +301,9 @@ async function run(label, appSrc) {
     await sleep(250);
     eq(r.doc.getElementById('tpl-strip-v').textContent, TPL.get('koujo').label, '★入力の 今の紙が 相手の紙に なっていない★');
     const why = r.doc.getElementById('tpl-strip-why').textContent || '';
-    ok(/A株式会社 は 設定 ▸ 取引先/.test(why), '★入力で どこで決まったか 言っていない★: ' + why);
+    ok(/A株式会社 は 設定 ▸ 取引先/.test(why) && why.indexOf(TPL.get(MAE).label) >= 0, '★入力で どこで決まったか／会社の既定を 言っていない★: ' + why);
     eq(r.doc.getElementById('b-tpl-pt').textContent, 'この取引先の紙を変える', 'ボタンの字');
-    [why, pwhy, list, r.doc.getElementById('s-pt-tpl-now').textContent].forEach((x) => {
+    [why, list, r.doc.getElementById('s-pt-tpl-now').textContent].forEach((x) => {
       ok(!NAIBU.test(x), '★内部の名前が 客の字に 出ている★: ' + x);
     });
   });
@@ -346,13 +345,13 @@ async function run(label, appSrc) {
     const sel = r.doc.getElementById('s-partner');
     sel.value = 'pt_a'; sel.dispatchEvent(new r.win.Event('change', { bubbles: true }));
     await sleep(100);
-    const t = r.doc.getElementById('s-ptpl');
-    t.value = ''; t.dispatchEvent(new r.win.Event('change', { bubbles: true }));
+    r.doc.getElementById('b-pt-tpl-open').click();
+    r.doc.getElementById('b-pt-tpl-modosu').click();
     await sleep(100);
     r.doc.getElementById('b-pt-save').click();
     await sleep(250);
     ok(!(r.S.partners.find((p) => p.id === 'pt_a').data.paper || {}).template, '前提：A の様式が 外れていない');
-    eq(r.doc.getElementById('s-pt-tpl-now').textContent, TPL.get('koujo').label, '★設定の「この取引先の紙」が 会社の既定に なっていない★');
+    eq(r.doc.getElementById('s-pt-tpl-now').textContent, TPL.get('koujo').label + '（会社と同じ）', '★設定の「この取引先の紙」が 会社の既定に なっていない★');
     const g = await makeAndLook(r, 'pt_a', { fresh: true });
     eq(g.tplId, 'koujo', '★残った下書きが「前回」として 勝った★');
     eq(g.cols, colsOfTpl('koujo'), '★控除の紙に 備考の列が 出た★');
@@ -398,15 +397,15 @@ async function run(label, appSrc) {
     const sel = r.doc.getElementById('s-partner');
     sel.value = 'pt_a'; sel.dispatchEvent(new r.win.Event('change', { bubbles: true }));
     await sleep(100);
-    const t = r.doc.getElementById('s-ptpl');
-    t.value = ''; t.dispatchEvent(new r.win.Event('change', { bubbles: true }));
+    r.doc.getElementById('b-pt-tpl-open').click();
+    r.doc.getElementById('b-pt-tpl-modosu').click();
     await sleep(100);
     r.doc.getElementById('b-pt-save').click();
     await sleep(250);
     const gyo = r.doc.getElementById('s-pt-tpl-now').textContent;
-    eq(gyo, TPL.get('koujo').label, '★設定の「この取引先の紙」が 会社の既定に なっていない★');
+    eq(gyo, TPL.get('koujo').label + '（会社と同じ）', '★設定の「この取引先の紙」が 会社の既定に なっていない★');
     const g = await makeAndLook(r, 'pt_a', { fresh: true });
-    eq(TPL.get(g.tplId).label, gyo, '★設定の行と 紙の様式が 食い違う★');
+    eq(TPL.get(g.tplId).label + '（会社と同じ）', gyo, '★設定の行と 紙の様式が 食い違う★');
     eq(g.cols, colsOfTpl('koujo'), '★控除の紙に 備考の列が 出た★');
   });
   await T('G6 ★見積書でも 前回の様式が 効く★（設定を 保存して いない会社・A に ' + MAE + ' の見積を 発行済み）', async () => {

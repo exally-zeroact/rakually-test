@@ -62,16 +62,18 @@ const MAE_IDS = ['set-pv-card', 'set-pv-toggle', 'set-pv-body', 'set-paper', 'or
   'seal-stage', 'seal-paper', 'seal-drag', 'seal-x', 'seal-y', 'b-seal-home', 'seal-pos-why', 'b-seal-save',
   'b-seal-clear', 'seal-why', 'seal-ok', 'seal-err', 'who', 'b-logout',
   /* ★2026-10-23 ⑧ で 足された 5つ★（この取引先の紙・会社の既定と 別の紙の 一覧）＝106個 */
-  's-tpl-pt', 's-pt-tpl-row', 's-pt-tpl-now', 'b-pt-tpl-open', 's-pt-tpl-why'];
+  's-tpl-pt', 's-pt-tpl-row', 's-pt-tpl-now', 'b-pt-tpl-open',
+  /* ★2026-12-26 TPL-AITE★ 訳の文（s-pt-tpl-why）を 外し、会社と 同じ 部品・［保存］・戻す・知らせ 2つを 足した＝111個 */
+  's-pt-tpl-box', 's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-ok', 's-pt-tpl-err'];
 
 /* ★割り振りの 表★（返事の 表と 同じ。ここが 正） */
 const WARI = {
   torihiki: ['s-partner', 'pt-ask-set', 'pt-all', 's-phonor', 's-pperson', 's-paddr', 's-pzip', 's-ptel', 's-pcode',
     's-pterm', 's-pinvoice', 's-pgensen', 's-ptpl', 's-prows', 's-pbanks', 's-psubject', 'b-pcols-own', 'b-pt-save', 'pt-ok', 'pt-err',
     /* ★この取引先の紙（1行）★＝開いた 札の 中（⑧ 2026-10-23 で 足された 物） */
-    's-pt-tpl-row', 'b-pt-tpl-open', 's-pt-tpl-why',
-    /* ★様式を 絵でも 選ぶ★（2026-11-13 件2）＝開いた 札の 中 */
-    's-ptpl-e', 's-ptpl-e-why'],
+    's-pt-tpl-row', 'b-pt-tpl-open',
+    /* ★様式を 会社と 同じ 部品で 選ぶ★（TPL-AITE 2026-12-26）＝開いた 札の 中 */
+    's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-ok', 's-pt-tpl-err'],
   jisha: ['org-view', 's-bank-list', 'b-bank-add', 's-bank', 'b-book-pick', 'book-file', 'b-book-use',
     'seal-pv', 'seal-mm', 'b-seal-pick', 'seal-pos-box', 'seal-paper', 'b-seal-save', 'b-seal-clear'],
   tpl: ['s-tpl-card', 's-tpl', 'b-tpl-open', 'paper-ask-card', 'set-more', 's-rows', 's-dedrows', 'col-list', 'b-col-add',
@@ -234,7 +236,7 @@ async function run(label, o) {
     const r = await boot(o); await openSet(r);
     const set = r.doc.getElementById('scr-set');
     const ochi = MAE_IDS.filter((id) => { const el = r.doc.getElementById(id); return !el || !set.contains(el); });
-    eq(MAE_IDS.length, 106, '★数える 物が 106個 無い＝拾えていない★');
+    eq(MAE_IDS.length, 111, '★数える 物が 111個 無い＝拾えていない★');
     eq(ochi.length, 0, '★設定から 落ちた 欄★ ' + ochi.join(' / '));
     /* ★落ちていない＝どこかに 見える 道が 在る★（切り替えの 中か、上の 下見か、一番下の ログイン） */
     const mayoi = MAE_IDS.filter((id) => {
