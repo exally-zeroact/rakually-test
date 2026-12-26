@@ -651,14 +651,32 @@
 }
 .tpl-pick.on .tpl-badge { display: flex; }
 /* ★型3つ＋［No.］［備考］［控除］★（TPL-KIRIKAE・2026-12-21）＝見本は 1枚を 大きく */
-.tpl-kumi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.tk-k, .tk-sw-k { font-size: 12px; font-weight: 700; color: #555555; }
-.tk-kata { margin-bottom: 6px; }
-.tk-kata .seg-b { white-space: normal; text-align: left; }
-.tk-sw { display: flex; align-items: center; gap: 10px; }
-.tk-sw-k { flex: 0 0 3.5em; }
-.tk-seg { margin-bottom: 4px; flex-wrap: nowrap; }
-.tk-shot { margin-top: 6px; max-width: 360px; }
+/* ★選ぶ ボタンと 紙の 見本の 全体が スクロールせず 同時に 見える★（司さん 2026-12-26・TPL-MIRU）
+   見本の 幅は 残りの 高さから 決める（A4＝210:297）。--tk-yo＝見本 以外が 使う 高さ（上の帯 50＋下の釦 54＋見出し＋ボタン）。テスト版の 帯（--envbar-h）は 別に 引く。 */
+.tpl-kumi { --tk-yo: calc(var(--envbar-h, 0px) + 318px); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tk-bt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tk-kata { gap: 6px; margin: 0; }
+.tk-kata .seg-b { padding: 6px 8px; font-size: 13px; white-space: nowrap; }
+.tk-kata .seg-b[data-tk-kata="kou"] { order: 1; }     /* 一番 長い 字を 2段目へ＝280 幅でも 2段で 収まる */
+.tk-sws { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 360px; }
+.tk-sw { min-width: 0; }
+.tk-sw-k { display: block; font-size: 12px; font-weight: 700; color: #555555; line-height: 1.4; }
+.tk-seg { margin: 0; gap: 4px; flex-wrap: nowrap; }
+.tk-seg .seg-b { flex: 1 1 0; min-width: 0; padding: 6px 0; font-size: 12px; text-align: center; white-space: nowrap; }
+.tk-shot { width: min(100%, 420px, calc((100vh - var(--tk-yo)) * .7071)); width: min(100%, 420px, calc((100dvh - var(--tk-yo)) * .7071)); min-width: 80px; margin: 0 auto; }
+#s-tpl-card.aki { position: relative; }
+#scr-set #s-tpl-card.aki, #s-tpl-card.aki #s-tpl-box { scroll-margin-top: calc(var(--envbar-h, 0px) + 56px); }
+#s-tpl-card.aki .tpl-now { position: absolute; top: 12px; right: 14px; margin: 0; padding: 0; }
+#s-tpl-card.aki .tpl-now-k, #s-tpl-card.aki .tpl-now-v { display: none; }
+/* 横が 空いている 時（タブレット・PC・スマホの 横向き）＝ボタンの 隣に 見本 */
+@media (min-width: 700px), (orientation: landscape) and (min-width: 480px) {
+  .tpl-kumi { --tk-yo: calc(var(--envbar-h, 0px) + 172px); flex-direction: row; align-items: flex-start; gap: 20px; }
+  .tk-bt { flex: 1 1 0; }
+  .tk-shot { flex: 0 0 auto; width: min(52%, 480px, calc((100vh - var(--tk-yo)) * .7071)); width: min(52%, 480px, calc((100dvh - var(--tk-yo)) * .7071)); }
+}
+/* 背の 低い 画面＝見出しは 上へ 送り、ボタンから 見せる（js の 600 と 同じ） */
+@media (max-height: 600px) { .tpl-kumi { --tk-yo: calc(var(--envbar-h, 0px) + 268px); } }
+@media (max-height: 600px) and (min-width: 700px), (max-height: 600px) and (orientation: landscape) and (min-width: 480px) { .tpl-kumi { --tk-yo: calc(var(--envbar-h, 0px) + 118px); } }
 .tpl-pick.on { box-shadow: 0 0 0 1.5px #2E7D54 inset; }
 
 /* ── ★集計★（月ごと・取引先ごとに いくら請求／入金／残り）────────────
@@ -734,6 +752,7 @@
 .set-pv-card { position: sticky; top: 0; z-index: 5; }
 /* 背の低い画面（スマホの横向き）は 貼り付けない＝下見 502px が 画面 375px を 覆って 下の設定に 触れなかった（2026-12-25 実測 16/19） */
 @media (max-height: 600px) { .set-pv-card { position: static; } }
+.set-pv-card.hanasu { position: static; }   /* テンプレを 選んでいる 間＝選ぶ 画面に かぶさらない */
 /* ★畳める帯★（司さん 2026-09-05「設定もこの画面が邪魔でスクロールしてもまったく見れんし」）
    ＝下見は 539px・スマホの 見える所は 約544px。貼り付いたままだと ★下の設定に 届かない★。
    ★スマホは 畳んだ状態で 始める★（js/seikyu-app.js が 幅で 決める）。 */

@@ -4,7 +4,6 @@
  *   2枚目以降は 組を 変えて 撮る（品名＋No.なし＋備考あり＋控除あり＝前は 無かった組）
  */
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { borrow, launch as pwLaunch } from './_borrow-playwright.mjs';
 import { hairu } from '../tests/_hairu.mjs';
@@ -30,24 +29,54 @@ if (!URL0) {
 }
 const b = await pwLaunch('shot-tpl-kumi', ch, undefined, 'chromium');
 const out = [];
-for (const w of [280, 320, 375, 440]) {
-  const pg = await b.newPage({ viewport: { width: w, height: 1400 }, deviceScaleFactor: 2 });
+/* ★選ぶ ボタンと 見本の 全体が 同時に 見えるか★（TPL-MIRU・司さん 2026-12-26）を 全部の 大きさで 数える。
+   見える＝その点を 押すと この札の 中に 当たる（上の帯・下の釦・別の札に 隠れていない・画面の外で ない）。 */
+const SIZE = [[280, 653], [320, 568], [360, 640], [360, 740], [375, 667], [390, 844], [412, 915], [440, 956],
+  [568, 320], [653, 280], [667, 375], [740, 360], [844, 390], [956, 440], [768, 1024], [1024, 768], [1280, 720], [1280, 900], [1440, 900], [1920, 1080]]
+  .filter(([w]) => !process.env.HABA || process.env.HABA.split(',').includes(String(w)));
+let aka = 0;
+for (const [w, hh] of SIZE) {
+  const pg = await b.newPage({ viewport: { width: w, height: hh }, deviceScaleFactor: 2 });
   const h = await hairu(pg, URL0, '.bn[data-scr]');
-  if (!h || h.ok === false) { console.log('🟡 未測定 入れなかった ' + w + ' … ' + JSON.stringify(h)); await pg.close(); continue; }
+  if (!h || h.ok === false) { console.log('🟡 未測定 入れなかった ' + w + ' … ' + JSON.stringify(h)); await pg.close(); aka++; continue; }
   await pg.click('.bn[data-scr="scr-set"]'); await pg.waitForTimeout(400);
   const seg = await pg.$('#set-seg [data-setseg="tpl"]'); if (seg) { await seg.click(); await pg.waitForTimeout(300); }
-  const op = await pg.$('#b-tpl-open'); if (op && await op.isVisible()) { await op.click(); await pg.waitForTimeout(300); }
-  for (const [tag, clicks] of [['ima', []], ['hin-memo-koujo', ['[data-tk-kata="hin"]', '[data-tk-sw="no"][data-v="0"]', '[data-tk-sw="memo"][data-v="1"]', '[data-tk-sw="koujo"][data-v="1"]']]]) {
-    for (const c of clicks) { await pg.click('#s-tpl ' + c); await pg.waitForTimeout(150); }
-    await pg.waitForTimeout(1200);
-    const card = await pg.$('#s-tpl-card');
-    const f = path.join(OUT, 'tpl-' + w + '-' + tag + '.png');
-    await card.screenshot({ path: f });
-    const buf = fs.readFileSync(f);
-    const sx = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    out.push(f + ' ' + buf.length + 'B sha ' + createHash('sha256').update(buf).digest('hex').slice(0, 8) + ' 横はみ出し ' + sx + 'px');
+  await pg.evaluate(() => document.querySelector('#b-tpl-open').click()); await pg.waitForTimeout(1200);
+  let y0 = null;
+  for (const [tag, clicks] of [['1_osumae', []], ['2_kata_kou', ['[data-tk-kata="kou"]']], ['3_koujo_nashi', ['[data-tk-sw="koujo"][data-v="1"]', '[data-tk-sw="koujo"][data-v="0"]']], ['4_kin_zenbu', ['[data-tk-kata="kin"]', '[data-tk-sw="no"][data-v="1"]', '[data-tk-sw="memo"][data-v="1"]', '[data-tk-sw="koujo"][data-v="1"]']]]) {
+    let nuke = 0;
+    for (const c of clicks) {
+      nuke += await pg.evaluate(async (c) => {
+        const S = document.querySelector('#s-tpl .tk-shot'); document.querySelector('#s-tpl ' + c).click(); let n = 0;
+        for (let k = 0; k < 30; k++) { await new Promise((r) => requestAnimationFrame(r)); const l = S.lastElementChild; const d = l && l.contentDocument; if (!d || !d.querySelector('.sheet')) n++; }
+        return n;
+      }, c);
+    }
+    await pg.waitForTimeout(500);
+    const r = await pg.evaluate(() => {
+      const host = document.querySelector('#s-tpl'), S = host.querySelector('.tk-shot'), q = S.getBoundingClientRect(), warui = [];
+      const mie = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && host.contains(e); };
+      for (const [x, y] of [[q.left + 9, q.top + 2], [q.right - 9, q.top + 2], [q.left + 9, q.bottom - 2], [q.right - 9, q.bottom - 2]]) if (!mie(x, y)) warui.push('見本の角 ' + Math.round(y));
+      const bs = [...host.querySelectorAll('button')], rs = bs.map((e) => e.getBoundingClientRect());
+      bs.forEach((e, i) => { const a = rs[i];
+        if (!mie(a.left + a.width / 2, a.top + 1) || !mie(a.left + a.width / 2, a.bottom - 1)) warui.push('隠れ ' + e.textContent);
+        if (e.scrollWidth > e.clientWidth + 1 || e.getClientRects().length > 1 || a.height > 40) warui.push('字 ' + e.textContent + ' ' + a.height);
+        rs.forEach((z, k) => { if (k > i && a.left < z.right - .5 && z.left < a.right - .5 && a.top < z.bottom - .5 && z.top < a.bottom - .5) warui.push('重なり ' + e.textContent); });
+        if (a.left < q.right && q.left < a.right && a.top < q.bottom && q.top < a.bottom) warui.push('見本と 重なり ' + e.textContent); });
+      const sh = S.firstElementChild.contentDocument.querySelector('.sheet').getBoundingClientRect();
+      if (sh.height > q.height + 2 || sh.width > q.width + 2) warui.push('紙が 枠より 大きい');
+      if (S.children.length !== 1) warui.push('見本が ' + S.children.length + '枚');
+      if (document.documentElement.scrollWidth > innerWidth) warui.push('横はみ出し');
+      return { warui, haba: Math.round(q.width) + 'x' + Math.round(q.height), y: Math.round(scrollY), top: Math.round(rs[0].top), h: rs[0].height };
+    });
+    if (y0 === null) y0 = r.top; else if (Math.abs(r.top - y0) > 1) r.warui.push('画面が 飛んだ ' + (r.top - y0));
+    if (nuke) r.warui.push('白く 抜けた ' + nuke + 'こま');
+    aka += r.warui.length;
+    const f = path.join(OUT, w + 'x' + hh + '_' + tag + '.png'); await pg.screenshot({ path: f });
+    out.push((r.warui.length ? '✗ ' : '○ ') + w + 'x' + hh + ' ' + tag + ' 見本 ' + r.haba + ' 釦 ' + r.h + ' ' + r.warui.join('／'));
   }
   await pg.close();
 }
+out.push('悪い所 ' + aka);
 await b.close(); if (srv) srv.close();
 console.log(out.join('\n'));

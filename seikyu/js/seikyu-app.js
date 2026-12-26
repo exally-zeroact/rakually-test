@@ -5435,13 +5435,33 @@
         + '<div class="seg tk-seg">' + segB(c[key], 'data-tk-sw="' + key + '" data-v="1"', 'あり')
         + segB(!c[key], 'data-tk-sw="' + key + '" data-v="0"', 'なし') + '</div></div>';
     };
-    host.innerHTML = '<div class="tk-k">型</div>'
-      + '<div class="seg tk-kata">' + TPL.kataList().map(function (k) {
+    /* ★ボタンは 小さく まとめ、紙の 見本の 全体を 同時に 見せる★（司さん 2026-12-26・TPL-MIRU）
+       ★前の 見本は 新しい 紙が 描けてから 外す★＝押した 時に 白く 抜けない・枠が 縮まず 画面が 飛ばない。
+       新しい iframe を 先頭に 入れる＝.tk-shot iframe は いつも 今の 組。前の 物は 後ろ（上に 重なる）。 */
+    var bt = host.querySelector('.tk-bt'), shot = host.querySelector('.tk-shot');
+    if (!bt || !shot) {
+      host.innerHTML = '<div class="tk-bt"></div><div class="tpl-shot tk-shot"></div>';
+      bt = host.querySelector('.tk-bt'); shot = host.querySelector('.tk-shot');
+    }
+    var fo = document.activeElement, foSel = '';
+    if (fo && bt.contains(fo)) {
+      foSel = fo.hasAttribute('data-tk-kata') ? '[data-tk-kata="' + fo.getAttribute('data-tk-kata') + '"]'
+        : '[data-tk-sw="' + fo.getAttribute('data-tk-sw') + '"][data-v="' + fo.getAttribute('data-v') + '"]';
+    }
+    bt.innerHTML = '<div class="seg tk-kata">' + TPL.kataList().map(function (k) {
         return segB(k.k === c.kata, 'data-tk-kata="' + k.k + '"', k.label);
       }).join('') + '</div>'
-      + sw('no', 'No.') + sw('memo', '備考') + sw('koujo', '控除')
-      + '<div class="tpl-shot tk-shot"><iframe title="選んだ組の見本" tabindex="-1" style="width:100%;height:100%"></iframe></div>';
-    host.querySelector('.tk-shot iframe').srcdoc = kumiMihonHtml(TPL.kumiTemplate(c));
+      + '<div class="tk-sws">' + sw('no', 'No.') + sw('memo', '備考') + sw('koujo', '控除') + '</div>';
+    if (foSel) { var fb = bt.querySelector(foSel); if (fb) { try { fb.focus({ preventScroll: true }); } catch (e) { /* 端末差 */ } } }
+    var html = kumiMihonHtml(TPL.kumiTemplate(c)), mae = shot.querySelector('iframe');
+    if (!mae || mae.srcdoc !== html) {
+      var f = document.createElement('iframe');
+      f.setAttribute('title', '選んだ組の見本'); f.setAttribute('tabindex', '-1');
+      f.style.width = '100%'; f.style.height = '100%';
+      f.onload = function () { while (f.nextSibling) shot.removeChild(f.nextSibling); };
+      f.srcdoc = html;
+      shot.insertBefore(f, shot.firstChild);
+    }
     var ato = function () {
       var nid = TPL.kumiId(tkKumi);
       if (nid !== current) { tkMoto = nid; onPick(nid); return; }
@@ -8493,10 +8513,19 @@
       box.style.display = aku ? '' : 'none';
       $('b-tpl-open').setAttribute('aria-expanded', aku ? 'true' : 'false');
       $('b-tpl-open').textContent = aku ? '閉じる' : '変える';
+      var pvc = $('set-pv-card'); if (pvc) pvc.classList.toggle('hanasu', aku);
+      $('s-tpl-card').classList.toggle('aki', aku);   /* 開いている 間は 見出しと［閉じる］を 1行に */
       /* ★開いた 絵が 画面の外だと 気づけない★（2026-08-26 司さんの 指摘と 同じ型）
          ＝押した その場に 見本を 持ってくる。 */
       if (aku) {
-        try { $('s-tpl-card').scrollIntoView({ block: 'start' }); } catch (e) { /* 端末によっては 動かない */ }
+        try { (global.innerHeight <= 600 ? box : $('s-tpl-card')).scrollIntoView({ block: 'start' }); } catch (e) { /* 端末によっては 動かない */ }
+      } else if (pvc) {
+        /* 閉じると 下見の札が また 貼り付く＝その 下に 隠れたら 出す */
+        var tc = $('s-tpl-card'), shita = pvc.getBoundingClientRect().bottom;
+        if (tc.getBoundingClientRect().top < shita) {
+          try { tc.style.scrollMarginTop = Math.ceil(shita + 10) + 'px'; tc.scrollIntoView({ block: 'start' }); } catch (e) { /* 端末差 */ }
+          tc.style.scrollMarginTop = '';
+        }
       }
     };
     if ($('b-bank-add')) $('b-bank-add').onclick = function () {
