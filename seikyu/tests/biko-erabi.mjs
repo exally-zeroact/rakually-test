@@ -16,11 +16,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { kumiNi } from './fixtures/tpl-kumi-osu.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let JSDOM; try { ({ JSDOM } = await import('jsdom')); }
 catch { console.log('★jsdomが入っていません。この検証は飛ばせません（SKIPを緑と呼ばない）。npm install してください。'); process.exit(1); }
 
+const TPLK = createRequire(import.meta.url)(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
 const SELF = process.argv.includes('--self-test');
 let pass = 0, fail = 0;
 /* ★2つに 割って 回す★（--bu=1 / 2）＝1段 180秒の 網に 収める（全部で 約115秒）。--bu 無し＝全部 */
@@ -189,9 +192,7 @@ const hakkoSumi = async (tpl) => {
 const erabiNaosu = async (t, tpl) => {
   await shuseiDe(t);
   await oshu(t, '#b-tpl-pt');
-  const sel = t.$('s-ptpl'); ok(sel, '★取引先の 様式の 欄が 無い★');
-  ok([...sel.options].some((o) => o.value === tpl), '★様式の 欄に ' + tpl + ' が 無い★');
-  sel.value = tpl; sel.dispatchEvent(new t.win.Event('change', { bubbles: true })); await nemuru(50);
+  ok(kumiNi(t.doc, TPLK, tpl, '#s-pt-tpl'), '★取引先の 部品で ' + tpl + ' の 組を 押せない★'); await nemuru(50);
   await oshu(t, '.bn[data-scr="scr-edit"]');
   await nemuru(1800);                        /* 当てた 様式が 自動で しまわれる */
 };
@@ -243,8 +244,7 @@ michi('⑤下書きは 今まで通り（設定の 様式に その場で 合う
 /* ★taiketsu 10-29 2回目★ 客の 道の 違い（発行した 直後の 画面から／設定から 一覧の「修正」で 開き直して） */
 const erabuDake = async (t, tpl) => {
   await oshu(t, '#b-tpl-pt');
-  const sel = t.$('s-ptpl');
-  sel.value = tpl; sel.dispatchEvent(new t.win.Event('change', { bubbles: true })); await nemuru(50);
+  ok(kumiNi(t.doc, TPLK, tpl, '#s-pt-tpl'), '★取引先の 部品で ' + tpl + ' の 組を 押せない★'); await nemuru(50);
 };
 const atattaKa = (t) => {
   eq(t.S.cur.status, 'issued', '★戻った 画面が 発行済みの 1通で ない（白紙が 開いた）★');
@@ -468,7 +468,7 @@ if (!SELF) {
   const app = fs.readFileSync(path.join(ROOT, 'seikyu', 'js', 'seikyu-app.js'), 'utf8').replace(/\r\n/g, '\n');
   const kowasu = [
     ['戻っても その 1通に 当てない', '    if (!m.erabi) return;\n', '    return;\n', '①'],
-    ['取引先の 様式を 選んでも 印を 付けない', "        if (id === 's-ptpl' && S.tplErabi && S.tplErabi.pid === pp.id) S.tplErabi.erabi = true;", '', '①'],
+    ['取引先の 様式を 選んでも 印を 付けない', "    if (S.tplErabi && S.tplErabi.pid === pid) S.tplErabi.erabi = templateForPartner(pid) !== S.tplErabi.moto;", '', '①'],
     ['印を 見ず 写しの 列を 使う（確認・まとめ出し）', '    var erabiNaoshi = !!(snapTpl && v.template_id && v.data && v.data.tplErabi === v.template_id && snapTpl !== v.template_id);', '    var erabiNaoshi = false;', '②'],
     ['発行済みにも 設定の 様式を 当てる（過去の 紙が 変わる）', "    if (v.status && v.status !== 'draft') return;\n", '', '③'],
     ['当てる 釦を 出さない', '      show(ab, !!saki);', '      show(ab, false);', '⑩'],

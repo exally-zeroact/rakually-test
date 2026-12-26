@@ -49,6 +49,10 @@
     dirty: false,
     /* ★消した 取引先★（id → 行）＝名前を 引く 為だけ（新しい 請求書の 相手には 出さない・2026-10-23 ⑤） */
     gonePartners: {},
+    /* ★この 画面で 選んだ 相手の 様式★（TPL-AITE C7）＝相手id → { id, at, j, why, sumiBan }
+       j＝mada（未保存）／oku（送信中）／dame（失敗）／fumei（20秒 返事なし）／sumi（済み）。
+       ptOkuri＝返事を 待って いる 保存（相手id → { ji, aka }・aka＝赤い 枠に 出す 知らせ）／ptTplAki＝部品を 開いて いる 相手／ptSumiMise＝「保存しました」を 見せて いる 相手 */
+    ptErabi: {}, ptOkuri: {}, ptTplAki: '', ptSumiMise: '',
   };
 
   function $(id) { return document.getElementById(id); }
@@ -1038,7 +1042,8 @@
   }
   /** ★読み直した 後、請求/集計を 開いていたら 描き直す★（同じ 中身なら 紙は 作り直さない） */
   function billRedraw() {
-    ptPicsRedraw();   /* ★設定の 取引先の 絵も★ 読めた・読めない で 描き直す（2026-11-13 件2・中で 転んでも 外へ 投げない） */
+    /* ★設定の 取引先の 紙の 1行も★（「前回と同じ」は 請求書の 一覧から 決まる）。転んでも 外へ 投げない＝一覧が「読めていません」に ならない */
+    try { ptTplEgaku(); } catch (e) { console.error('★取引先の 紙の 1行を 描けませんでした★', e); }
     var sb = $('scr-bill');
     if (!sb || !sb.classList.contains('active')) return;
     try { renderBill(); renderReport(); } catch (e) { box('bk-err', '請求書の画面が 描けませんでした（' + (e && e.message) + '）。'); }
@@ -2329,77 +2334,6 @@
 
   var DED_MIHON = [{ name: '（見本）弁当代', amount: 7310 }];
   var DED_MIHON_KEI = 7310;
-  function dedMihon(inv, id) {
-    if (!TPL.usesDeduction(id)) return inv;
-    var d = (inv.data && inv.data.deductions) || [];
-    if (d.length) return inv;
-    return Object.assign({}, inv, { data: Object.assign({}, inv.data || {}, { deductions: DED_MIHON }) });
-  }
-  /** ★控除の 行そのものも 渡す★
-   *  紙は 行を ★o.deductLines★ から 描く（seikyu-paper.js:333）。
-   *  inv.data.deductions は「箱を 出すか」の 判定にしか 使われないので、
-   *  ここを 渡し忘れると ★箱は 出るのに 中身が 空で 控除計 ¥0★ になる（2026-09-05 実測）。 */
-  function dedMihonOpts(id, inv) {
-    if (!TPL.usesDeduction(id)) return {};
-    var d = (inv && inv.data && inv.data.deductions) || [];
-    if (d.length) return {};
-    return { deductLines: DED_MIHON, deduct: DED_MIHON_KEI };
-  }
-
-  function tplSampleHtml(id) {
-    /* ★本物の紙を作る★。まだ中身が整っていない時だけ 見本の中身で描く（見本と分かる字を入れる）。 */
-    /* ★紙は inv.template_id を見る★（o.templateId ではない）。
-       ここを間違えると ★見本2枚が 同じ絵★になる（2026-08-24 に実際に踏んだ＝★見本が嘘★）。
-       列も その様式の物へ差し替える（様式ごとに列が違う）。 */
-    var pi = paperInput();
-    if (naiyouAru(pi)) return fitInFrame(PAPER.build(Object.assign({}, pi, dedMihonOpts(id, pi.inv), {
-      inv: dedMihon(Object.assign({}, pi.inv, { template_id: id }), id),
-      templateId: id,
-      /* ★様式そのもの（罫線・呼び名・振込先1行）も 差し替える★
-         ＝前は cols だけ 差し替えていたので ★見た目が 元の様式のまま★だった */
-      template: TPL.getOrDefault(id),
-      /* ★紙は o.theme を 見る（o.template は 見ていない）★＝seikyu-paper.js:501。
-         ここを 渡さないと ★下書きの 様式の 見た目のまま★の 絵が 3枚 並ぶ。 */
-      theme: TPL.getOrDefault(id).theme,
-      cols: COLS.normalizeSpec(TPL.getOrDefault(id).cols),
-    })).html);
-    /* ★作り物の見本を置かない★（司さん 2026-08-18 代行請求で同じ事を言われている:
-       「他のアプリは実際の見せとんのに なんでこれだけ意味わからんやり方なんど」）
-       ⇒ 作りかけの1通が 無い時は ★見本の中身で 本物の紙を組む★（字で言い訳しない）。
-       ★設定から選ぶ時は 作りかけの1通が 無いのが ふつう★なので、
-       ここで「明細を1件 入れると…」と書くと ★3枚とも 同じ字の板★になり 選べない
-       （2026-08-31 実際に そうなった）。 */
-    var ln = [{ name: '（見本）品名', qty: '1', unit: '式', price: '30000', rate: 10 }];
-    var t = TAX.compute({ lines: ln, taxMode: 'exclusive', rounding: 'floor' });
-    return fitInFrame(PAPER.build(Object.assign({}, dedMihonOpts(id, null), {
-      inv: dedMihon({ no: '（見本）', issue_ymd: todayYmd(), kind: 'invoice', lines: ln,
-        totals: { grandTotal: t.grandTotal }, data: {}, template_id: id }, id),
-      tax: t, partner: { name: '（取引先）', honor: '御中' },
-      /* ★振込先も 見本を 入れる★（2026-09-09 司さん「ほんで振込先は？」）
-         ★実測★ 見本は 会社の設定の 振込先を そのまま 使うので、
-           まだ 口座を 入れていない 会社では ★足元が 空っぽの 見本★に なっていた
-           （4様式とも）。振込先は ★載る行数にも 効く★ので、
-           見本と 本物の 紙で 見え方が ずれる。
-         ⇒ 設定が 空の時だけ ★（見本）と 分かる 口座★を 入れる。
-           ★入っている 会社は そのまま★＝本物の 口座で 見える。 */
-      org: Object.assign({}, S.org || {}, {
-        /* ★名義は 書かない★＝配る物に 別の会社名を 残さない
-           （tests/own-name.test.mjs が 捕まえた。見本の 会社名は 合同会社Rakunally だけ）。 */
-        bank: settings().bank || '（見本）銀行 ◯◯支店 普通 1234567' }),
-      template: TPL.getOrDefault(id), templateId: id,
-      /* ★ここにも theme が 要る★（2026-09-09 実測）
-         ★紙は o.template を 見ていない★＝o.theme／o.style／inv.data.style だけ
-         （seikyu-paper.js:553 themeOf）。上の 道（下書きが 在る時）には 渡してあったが
-         ★こちら（下書きが 無い時＝設定から 選ぶ ふつうの場合）に 渡し忘れていた★。
-         ⇒ 見本 5枚が ★どれも 既定の 見た目★で 並び、違うのは 列だけだった。
-         「すきま自動(slim)」は 列が std1 と 同じなので ★1枚目と 同じ絵★になり、
-         state-seikyu が「見本が 嘘」と 赤にして 見つかった。
-         ★2026-08-24 に 一度 踏んだ 穴が、もう一方の 道に 残っていた★。 */
-      theme: TPL.getOrDefault(id).theme,
-      cols: COLS.normalizeSpec(TPL.getOrDefault(id).cols),
-    })).html);
-  }
-
   /** ★紙の様式は 設定で 決める★（司さん 2026-09-05
    *  「設定で 会社情報やるんやったら 設定やないか？ 取引先マスタは 設定にあるんやろが？」）
    *  ＝会社の情報（自社の情報）も 取引先も ★設定に 在る★。紙の様式だけ 入力にも 在って
@@ -2424,7 +2358,7 @@
       : dashita ? ((v.data && v.data.tplErabi === v.template_id && v.snapshot && v.snapshot.templateId !== v.template_id)
         ? '発行した 後に この1通の 紙を 選び直しました'
         : (v.status === 'void' ? '取り消し済み' : '発行済み') + '＝出した時の 紙のまま' + (tplAteruSaki(v)
-          ? '（この取引先の 今の紙は「' + TPL.getOrDefault(tplAteruSaki(v)).label + '」です。「この1通も この取引先の紙にする」で この1通も その紙に できます）'
+          ? '（この取引先の 今の紙は「' + (ptTplJo(v.partner_id) ? ptTplNa(v.partner_id) : TPL.getOrDefault(tplAteruSaki(v)).label) + '」です。「この1通も この取引先の紙にする」で この1通も その紙に できます）'
           : '（「この取引先の紙を変える」で 選び直すと この1通にも 当たります）'))
       : tplKara(v.partner_id).kara;
     setText('tpl-strip-why', kara + '。項目（列）も 設定で 足す・消す・並べ替えが できます。');
@@ -2497,7 +2431,11 @@
     var kaisha = TPL.getOrDefault(settings().template).label;
     var pt = SCOPE && SCOPE.partnerPaper(p).template;
     var g = tplFromRireki(pid);
-    var kara = (pt && TPL.get(pt))
+    /* ★まだ 倉庫に 入って いない 様式を「してあります」と 言わない★（TPL-AITE C8） */
+    var jo = ptTplJo(pid);
+    var kara = jo
+      ? (na + ' は 設定 ▸ 取引先 で ' + ((pt && TPL.get(pt)) ? 'この紙を 選んでいます' + jo : ptTplNa(pid) + 'を 選んでいます') + '（会社の既定は「' + kaisha + '」）')
+      : (pt && TPL.get(pt))
       ? (na + ' は 設定 ▸ 取引先 で この紙に してあります（会社の既定は「' + kaisha + '」）')
       : (g && g.id === cur) ? (na + ' には 前回 この紙で 出しています（' + (g.ymd || '日付なし') + '）')
         : '会社の 既定（設定の「紙の様式」）です。取引先ごとに 別の紙にも できます';
@@ -5372,37 +5310,10 @@
   /** ★様式は 絵で選ぶ★（司さん 2026-08-31「テンプレ選ぶ所も分かりにくい」
    *  ＝字だけの札では ★何が違うか 分からない★。入力の見本と ★同じ物★を 設定にも出す。
    *  ★見本は 本物の紙★（作り物の絵を置かない）。 */
-  /* opts.items（並べる札・既定 TPL.list()）・opts.htmlOf（絵の 中身・既定 tplSampleHtml）＝取引先の 絵（ptPicsDraw・2026-11-13 件2）が 使い回す */
-  function renderTplPicks(host, current, onPick, opts) {
-    var o = opts || {};
-    var htmlOf = o.htmlOf || tplSampleHtml;
-    host.innerHTML = '';
-    (o.items || TPL.list()).forEach(function (t) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tpl-pick' + (t.id === current ? ' on' : '');
-      b.setAttribute('data-tpl', t.id);
-      var bg = document.createElement('div'); bg.className = 'tpl-badge'; bg.textContent = '✓';
-      b.appendChild(bg);
-      var shot = document.createElement('div'); shot.className = 'tpl-shot';
-      var f = document.createElement('iframe');
-      f.setAttribute('title', t.label + ' の見本');
-      f.setAttribute('tabindex', '-1');
-      f.style.width = '100%'; f.style.height = '100%';
-      f.srcdoc = htmlOf(t.id);
-      shot.appendChild(f);
-      var nm = document.createElement('div'); nm.className = 'tpl-nm'; nm.textContent = t.label;
-      var no = document.createElement('div'); no.className = 'tpl-note'; no.textContent = t.note || '';
-      b.appendChild(shot); b.appendChild(nm); b.appendChild(no);
-      b.onclick = function () { onPick(t.id); };
-      host.appendChild(b);
-    });
-  }
-
   /* ═══ 型3つ＋［No.］［備考］［控除］（TPL-KIRIKAE・2026-12-21 司さん）═══
      ★見本は 決まった 数字で 描く★（下書きに 依らない＝アカウントで 違って 見えない）。
      ★24組とも 押すと その様式を 選ぶ★（TPL24-B・倉庫へは［保存］で 入る）。 */
-  var tkKumi = null, tkMoto = null;     /* 今 見せている 組／その組を 起こした 様式 id */
+  /* ★今 見せている 組（tkKumi）と その組を 起こした 様式 id（tkMoto）は host ごとに 持つ★（会社と 取引先で 混ざらない・TPL-AITE C2） */
   /* ★見本の 中身は ここ1か所★＝［テンプレ］の 絵と 下の 大きい 紙が 同じ 明細・同じ 控除に なる。
      控除は 様式の theme.dedHead が 在る 時だけ（印の 位置決めは theme を 渡さない＝控除なし）。 */
   function mihonNaka(theme, ymd, id) {
@@ -5427,8 +5338,8 @@
     })).html);
   }
   function renderTplKumi(host, current, onPick) {
-    if (!tkKumi || tkMoto !== current) { tkKumi = TPL.kumiOf(current); tkMoto = current; }
-    var c = tkKumi;
+    if (!host.tkKumi || host.tkMoto !== current) { host.tkKumi = TPL.kumiOf(current); host.tkMoto = current; }
+    var c = host.tkKumi;
     var segB = function (on, attr, txt) {
       return '<button class="seg-b' + (on ? ' on' : '') + '" type="button" ' + attr
         + ' aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(txt) + '</button>';
@@ -5466,17 +5377,17 @@
       shot.insertBefore(f, shot.firstChild);
     }
     var ato = function () {
-      var nid = TPL.kumiId(tkKumi);
-      if (nid !== current) { tkMoto = nid; onPick(nid); return; }
+      var nid = TPL.kumiId(c);
+      if (nid !== current) { host.tkMoto = nid; onPick(nid); return; }
       /* ★今の 様式の 組を もう1度 押した＝前の 札と 同じく「今 これを 選んだ」を 覚える★（tpl-kiku-ui G4b） */
       onPick(nid);
       renderTplKumi(host, current, onPick);
     };
     Array.prototype.forEach.call(host.querySelectorAll('[data-tk-kata]'), function (b) {
-      b.onclick = function () { tkKumi.kata = b.getAttribute('data-tk-kata'); ato(); };
+      b.onclick = function () { c.kata = b.getAttribute('data-tk-kata'); ato(); };
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-tk-sw]'), function (b) {
-      b.onclick = function () { tkKumi[b.getAttribute('data-tk-sw')] = b.getAttribute('data-v') === '1'; ato(); };
+      b.onclick = function () { c[b.getAttribute('data-tk-sw')] = b.getAttribute('data-v') === '1'; ato(); };
     });
   }
 
@@ -7095,9 +7006,9 @@
     return S.store.partners.patch(id, patch).then(function (r) {
       if (!r || !r.ok) {
         box('pt-err', '保存できませんでした（' + ((r && r.reason) || '理由不明') + '）。もう一度 押してください。');
-        return S.store.partners.list().then(function (list) { S.partners = list; renderPtAsk(); kamiYoyaku(); });
+        return ptYomu().then(function () { renderPtAsk(); kamiYoyaku(); });
       }
-      return S.store.partners.list().then(function (list) { S.partners = list; renderPtAsk(); kamiYoyaku(); });
+      return ptYomu().then(function () { renderPtAsk(); kamiYoyaku(); });
     }).catch(function (e) {
       box('pt-err', '保存できませんでした（' + ((e && e.message) || 'error') + '）。もう一度 押してください。');
     });
@@ -7194,9 +7105,10 @@
   /* ★押した時の配線は 描く時に する★（画面の他の所と 同じやり方）
      ＝ログインの後だけ縛る形にすると ★試験で 1回も押せない★（2026-08-29 に踏んだ）。 */
   function bindPartnerPaper() {
-    var box2 = $('s-ptpl'); if (!box2 || box2.dataset.bound) return;
+    var box2 = $('s-prows'); if (!box2 || box2.dataset.bound) return;
     box2.dataset.bound = '1';
-    ['s-ptpl', 's-prows', 's-psubject'].forEach(function (id) {
+    /* ★様式（s-ptpl）は ここで 拾わない★＝変える 道は ptTplKaeru 1本（TPL-AITE C1） */
+    ['s-prows', 's-psubject'].forEach(function (id) {
       var el = $(id); if (!el) return;
       /* ★選んだ その場で 効かせる★（保存を押すまで 何も変わらない、にしない） */
       var run = function () {
@@ -7204,10 +7116,6 @@
         if (!pp) return;
         pp.data = pp.data || {};
         pp.data.paper = partnerPaperFromForm(pp.id);
-        if (id === 's-ptpl' && S.tplErabi && S.tplErabi.pid === pp.id) S.tplErabi.erabi = true;   /* 覚えた 1通の 相手の 様式を 選んだ */
-        /* ★様式を 選び直しても この相手だけの列は 消さない・上書きしない★（2026-10-24 taiketsu 止3）
-           ＝合わない 様式の 紙では 使わない だけ（colsOf ②）。元の様式に 戻すと 手で 作った列が 帰る。
-           知らせは fillPartnerPaper（s-pcols-hint）が 中身どおりに 言う。 */
         fillPartnerPaper(pp);
         renderColEditor();
       };
@@ -7274,14 +7182,13 @@
     bindPartnerPaper();
     var pp = SCOPE.partnerPaper(p);
     var st = settings();
-    var defLabel = (TPL.getOrDefault(st.template).label || st.template);
-    /* ★様式の 名前は 選ぶ欄の 外（上の 一言）に 出す★＝欄の 中に 入れると 280px〜横向きで 字が 切れた（12-08 MIKIRE-ALL） */
-    setText('s-ptpl-def', '（' + defLabel + '）');
-    sel.innerHTML = '<option value="">会社の既定のまま</option>'
-      + TPL.list().map(function (t) {
-        return '<option value="' + esc(t.id) + '">' + esc(t.label) + '</option>';
-      }).join('');
-    sel.value = pp.template || '';
+    /* ★隠した 控えは 24通り 全部（k- も）を 持つ★（TPL.list は 6つだけ＝足さないと 口座や 行数を 触った 時に 様式が 落ちる・C1）。
+       今の 選びに 無い 前の 様式（elegant）を 持つ 相手は その 名も 足す＝同じ 理由 */
+    var ids = tplZenbuId();
+    if (pp.template && TPL.get(pp.template) && ids.indexOf(pp.template) < 0) ids.push(pp.template);
+    fillSelect(sel, [{ v: '', t: '会社の既定のまま' }].concat(ids.map(function (id) {
+      return { v: id, t: TPL.getOrDefault(id).label };
+    })), pp.template || '');
     $('s-prows').value = (pp.paperRows === undefined || pp.paperRows === null || pp.paperRows === '')
       ? '' : String(pp.paperRows);
     $('s-psubject').value = (pp.subjectOn === true) ? 'on' : ((pp.subjectOn === false) ? 'off' : '');
@@ -7299,30 +7206,195 @@
           + (moto.length ? '。「' + TPL.getOrDefault(moto[0]).label + '」に 戻すと また 使います' : '') + '）。'));
     renderPartnerBanks(p);
     drawPtTplNow(p);
-    ptPicsDraw(p);   /* ★様式を 絵でも 選べる★（2026-11-13 案 v8 件2） */
+  }
+  /** 型3つ × ［No.］［備考］［控除］＝選べる 24通りの id */
+  function tplZenbuId() {
+    var out = [];
+    TPL.kataList().forEach(function (k) {
+      [true, false].forEach(function (no) { [true, false].forEach(function (memo) { [true, false].forEach(function (koujo) {
+        out.push(TPL.kumiId({ kata: k.k, no: no, memo: memo, koujo: koujo }));
+      }); }); });
+    });
+    return out;
   }
   /** ★この取引先に 今 出る紙を 1行で★（「ぜんぶ見る」を 開かなくても 見える所に 出す）
    *  （2026-10-23 司さん「会社ごとに 請求書の様式の変えも ちゃんとできるか 分かりにくい」）
    *  ＝前は 取引先の 紙の様式が「ぜんぶ見る」の 畳みの 中に だけ 在り、
-   *    ★今 どの紙で 出るのか★は どこにも 出ていなかった。 */
+   *    ★今 どの紙で 出るのか★は どこにも 出ていなかった。
+   *  ★［変える］で 開く 部品・［保存］・戻す・知らせも ここで 描く★（TPL-AITE C2・C3・C9＝描く 所は 1つ） */
   function drawPtTplNow(p) {
     drawTplPtList();                      /* 会社の「紙の様式」の 一覧も 合わせる */
     var row = $('s-pt-tpl-row'); if (!row) return;
-    if (!p) { show(row, false); show($('s-pt-tpl-why'), false); return; }
-    var k = tplKara(p.id);
-    setText('s-pt-tpl-now', k.label);
-    show(row, true);
-    setText('s-pt-tpl-why', k.kara + '。');
-    show($('s-pt-tpl-why'), true);
+    var pid = (p && ptLive(p.id)) ? p.id : '';
+    if (S.ptTplAki !== pid) S.ptTplAki = '';        /* 相手を 替えたら 閉じる */
+    var aki = !!pid && S.ptTplAki === pid;
+    var e = S.ptErabi[pid] || {}, chu = !!S.ptOkuri[pid];
+    var cur = pid ? templateForPartner(pid) : '', own = false, zenkai = false;
+    show(row, !!pid);
+    if (pid) {
+      var pt = SCOPE.partnerPaper(p).template, g = tplFromRireki(pid);
+      own = !!(pt && TPL.get(pt)); zenkai = !own && !!(g && g.id === cur);
+      setText('s-pt-tpl-now', TPL.getOrDefault(cur).label + (own ? '' : zenkai ? '（前回と同じ）' : '（会社と同じ）') + ptTplJo(pid));
+    }
+    var ob = $('b-pt-tpl-open');
+    ob.textContent = aki ? '閉じる' : '変える';
+    ob.setAttribute('aria-expanded', aki ? 'true' : 'false');
+    show($('s-pt-tpl-box'), aki);
+    if (aki) {
+      renderTplKumi($('s-pt-tpl'), cur, function (id) {
+        /* ★押した 組は 会社と 同じでも id で 持つ★／もう 持って いる 組なら 何もしない（C2） */
+        if (SCOPE.partnerPaper(partnerById(pid)).template !== id) ptTplKaeru(pid, id);
+      });
+    }
+    var mada = e.j === 'mada' || e.j === 'dame';
+    box('s-pt-tpl-ok', (e.j === 'sumi' && S.ptSumiMise === pid) ? '紙の様式を保存しました。' : '');
+    box('s-pt-tpl-err', e.j === 'dame' ? '保存できませんでした（' + e.why + '）。もう一度押してください。' : e.j === 'fumei' ? PT_FUMEI : '');
+    show($('s-pt-tpl-btns'), aki || mada);
+    show($('b-pt-tpl-modosu'), aki && (own || zenkai));
+    /* ★返事まで 塞ぐのは 送った 相手だけ★（C9） */
+    Array.prototype.forEach.call($('s-pt-tpl').querySelectorAll('button'), function (b) { b.disabled = chu; });
+    $('b-pt-tpl-save').disabled = chu || !mada;      /* 選んで いない 時は しまう 物が 無い */
+    $('b-pt-tpl-modosu').disabled = chu;
+    if ($('b-pt-save')) $('b-pt-save').disabled = !p || chu;
+  }
+
+  /* ═══ ★取引先の 紙の 様式＝選ぶ・しまう・名を 出す★（TPL-AITE・定め sadame_tpl_aite_v5.md）═══ */
+  var PT_KIGEN = 20000;      /* 返事を 待つ 長さ（会社の SET_KIGEN と 同じ） */
+  var PT_FUMEI = '保存できたか、まだ分かりません。アプリを閉じて開き直してください。';
+  var PT_JO = { mada: '（未保存）', oku: '（保存中）', fumei: '（保存中）', dame: '（保存できていません）' };
+  /** 倉庫に 入ったと まだ 言えない 相手の 印（済み・選んで いない＝''） */
+  function ptTplJo(pid) {
+    var e = S.ptErabi[pid];
+    return (e && ptLive(pid) && PT_JO[e.j]) || '';
+  }
+  /** ★相手の 様式の 名★＝出す 所は 全部 ここ（C8）。様式を 持たず 決まって いる 相手は '' */
+  function ptTplNa(pid) {
+    var t = SCOPE.partnerPaper(partnerById(pid)).template, jo = ptTplJo(pid);
+    if (t && TPL.get(t)) return TPL.getOrDefault(t).label + jo;
+    return jo ? '会社と同じ' + jo : '';
+  }
+  /** 状態か 一覧が 変わったら 名を 出す 所を 全部 描き直す（C8） */
+  function ptTplEgaku() {
+    drawPtTplNow(partnerById($('s-partner') && $('s-partner').value));
+    ptHeads();
+    /* 入力の 1行は ★入力の 1通★で 描く（一覧の「確認」で 入れ替えて いる 間の 別の 1通で 塗らない） */
+    var ima = S.cur;
+    if (S.lookMae) S.cur = S.lookMae.cur;
+    try { renderTplAsk(); } finally { S.cur = ima; }
+  }
+  /** data に 重ねる 3つだけ（様式・時刻・k- の 控え）を 作る（C6）。id が '' ＝会社と 同じ */
+  function ptTplKasane(d, id, at) {
+    var paper = Object.assign({}, (d && d.paper) || {}, { templateAt: at });
+    if (id) paper.template = id; else delete paper.template;
+    return { paper: paper, paperTplK: ptTplK(id, at) };
+  }
+  function ptTplK(id, at) { return /^k-/.test(id || '') ? { id: id, at: at || null } : null; }
+  /** ★取引先の 様式を 変える 道は これ 1本★（C1・戻す＝id ''）。その場で 手元と 発行に 効く。倉庫へは［保存］ */
+  function ptTplKaeru(pid, id) {
+    var p = ptLive(pid);
+    if (!p || (id && !TPL.get(id)) || S.ptOkuri[pid]) return;
+    var mae = Date.parse(SCOPE.partnerPaper(p).templateAt || '');
+    /* ★時刻は 必ず 前より 進める★（端末の 時計が 遅れて いても・C1） */
+    var at = new Date(Math.max(Date.now(), mae > 0 ? mae + 1 : 0)).toISOString();
+    p.data = Object.assign({}, p.data || {}, ptTplKasane(p.data, id, at));
+    S.ptErabi[pid] = { id: id, at: at, j: 'mada' };
+    /* 発行済みの 1通から 来た 時＝★来た 時の 様式と 違う 時だけ★ その 1通にも 当てる（C12） */
+    if (S.tplErabi && S.tplErabi.pid === pid) S.tplErabi.erabi = templateForPartner(pid) !== S.tplErabi.moto;
+    /* ★様式を 選び直しても この相手だけの列は 消さない・上書きしない★（2026-10-24 taiketsu 止3）
+       ＝合わない 様式の 紙では 使わない だけ（colsOf ②）。元の様式に 戻すと 手で 作った列が 帰る。
+       知らせは fillPartnerPaper（s-pcols-hint）が 中身どおりに 言う。 */
+    if ($('s-partner') && $('s-partner').value === pid) { fillPartnerPaper(p); renderColEditor(); }
+    ptTplEgaku();
+  }
+  /** ★取引先の 一覧を 読む★＝番号は 読みを 出した 時に 振る（C7） */
+  var ptBan = 0;
+  function ptYomu() {
+    var ban = ++ptBan;
+    return S.store.partners.list().then(function (list) { ptIreru(ban, list); return list; });
+  }
+  /** ★S.partners へ 入れる 所は ここ 1本★（C7）＝済む 前の 選びと、済む 前に 出た 読みには 選んだ 様式を 重ねる。
+   *  済んだ 後に 出た 読みは 倉庫の まま（倉庫と 違う 紙を 見せ続けない） */
+  function ptIreru(ban, list) {
+    S.partners = (list || []).map(function (p) {
+      var e = S.ptErabi[p.id];
+      if (!e) return p;
+      if (e.j === 'sumi' && ban > e.sumiBan) {
+        var pp = SCOPE.partnerPaper(p);
+        if (S.ptSumiMise === p.id && ((pp.template || '') !== e.id || pp.templateAt !== e.at)) S.ptSumiMise = '';
+        return p;
+      }
+      return Object.assign({}, p, { data: Object.assign({}, p.data || {}, ptTplKasane(p.data, e.id, e.at)) });
+    });
+    ptTplEgaku();
+  }
+  /** ★相手 1件の 保存を 送る★（様式だけの［保存］と「この取引先を保存」の 2つが 使う）。
+   *  at＝送った 様式の 時刻。★同じ at の 選びだけ★ 状態を 動かす（C7）。返り＝{ ok, ji（断りの 訳） } */
+  function ptOkuru(pid, add, at, osoi) {
+    var chu = S.ptOkuri[pid] = { ji: '' };
+    var jotai = function (j, why) {
+      var e = S.ptErabi[pid];
+      if (e && e.at === at && e.j !== 'sumi') {
+        e.j = j; e.why = why || '';
+        if (j === 'sumi') { e.sumiBan = ptBan; S.ptSumiMise = ($('s-partner') && $('s-partner').value === pid) ? pid : S.ptSumiMise; }
+      }
+      ptTplEgaku();
+    };
+    jotai('oku');
+    var tokei = global.setTimeout(function () { jotai('fumei'); if (osoi) osoi(chu); }, PT_KIGEN);
+    var p;
+    try { p = Promise.resolve(S.store.partners.patch(pid, add)); } catch (e) { p = Promise.reject(e); }
+    return p.catch(function (e) { return { ok: false, reason: (e && e.message) || '' }; }).then(function (r) {
+      global.clearTimeout(tokei);
+      delete S.ptOkuri[pid];
+      var ok = !!(r && r.ok), ji = ok ? '' : ptWhy(r && r.reason);
+      if (!ok && !/[ぁ-んァ-ヶ一-龠]/.test(ji)) ji = '理由不明';      /* 英語の 誤り文を 客に 見せない */
+      jotai(ok ? 'sumi' : 'dame', ji);
+      return { ok: ok, ji: ji };
+    });
+  }
+  /** ★［保存］＝様式だけ★（C6）。倉庫の 最新の data に 3つだけ 重ねる＝口座・住所・聞いた 印は 倉庫の まま。一覧は 読まない */
+  function ptTplHozon() {
+    var pid = ($('s-partner') && $('s-partner').value) || '', e = S.ptErabi[pid];
+    if (!ptLive(pid) || !e || (e.j !== 'mada' && e.j !== 'dame') || S.ptOkuri[pid]) return Promise.resolve();
+    var id = e.id, at = e.at;
+    return ptOkuru(pid, function (d) { return ptTplKasane(d, id, at); }, at);
+  }
+  /** 今の 高さの 位置（見えて いない 物は null） */
+  function ptIchi(el) { var r = el && el.getBoundingClientRect(); return (r && r.height > 0) ? r.top : null; }
+  /** ★貼り付く 下見を 隠すのは「取引先の面・相手の札・部品」が 揃って 開く 間だけ★（C13）。
+   *  出し入れで 高さが 変わる＝押した 所（el・押す 前の 位置 mae）を 元の 位置へ 合わせる（貼り付く 下見の 下には 隠さない） */
+  function ptShitami(el, mae) {
+    var pvc = $('set-pv-card'); if (!pvc) return;
+    var pid = ($('s-partner') && $('s-partner').value) || '';
+    var kakusu = (S.setSeg || 'torihiki') === 'torihiki' && !!pid && S.ptTplAki === pid && !!ptLive(pid);
+    if (kakusu === (pvc.style.display === 'none')) return;
+    show(pvc, !kakusu);
+    /* 隠れて いた 間に 描いた 紙は 幅 0 で 測られて いる＝描き直す（setPvHiraku と 同じ） */
+    if (!kakusu) { var fr = $('set-paper'); if (fr) fr.removeAttribute('data-h'); drawSetPaper(); }
+    if (mae === null || mae === undefined || ptIchi(el) === null) return;
+    var haru = !kakusu && global.getComputedStyle(pvc).position === 'sticky';
+    var saki = haru ? Math.max(mae, pvc.getBoundingClientRect().height + 10) : mae;
+    var zure = ptIchi(el) - saki;
+    if (zure) { try { global.scrollBy(0, zure); } catch (e) { /* 端末差 */ } }
+  }
+  /** ［変える］／［閉じる］ */
+  function ptTplAkeru(on) {
+    var pid = ($('s-partner') && $('s-partner').value) || '', row = $('s-pt-tpl-row');
+    if (!ptLive(pid)) return;
+    var mae = ptIchi(row);
+    S.ptTplAki = on ? pid : '';
+    drawPtTplNow(partnerById(pid));
+    ptShitami(row, mae);
+  }
+  /** 開いた 部品を 見える 所へ（会社の［変える］と 同じ＝背の 低い 画面は 釦から） */
+  function ptTplMiseru() {
+    try { (global.innerHeight <= 600 ? $('s-pt-tpl-box') : $('s-pt-tpl-row')).scrollIntoView({ block: 'start' }); } catch (e) { /* 端末差 */ }
   }
   /** ★会社の「紙の様式」に 取引先ごとの 紙も 並べる★（どこで 変えられるか・今 だれが 別の紙か） */
   function drawTplPtList() {
     var el = $('s-tpl-pt'); if (!el) return;
-    var betsu = (S.partners || []).filter(function (p) {
-      var t = SCOPE.partnerPaper(p).template;
-      return t && TPL.get(t);
-    }).map(function (p) {
-      return ((p.data && p.data.name) || '(名称未設定)') + '＝「' + TPL.getOrDefault(SCOPE.partnerPaper(p).template).label + '」';
+    var betsu = (S.partners || []).filter(function (p) { return ptTplNa(p.id); }).map(function (p) {
+      return ((p.data && p.data.name) || '(名称未設定)') + '＝「' + ptTplNa(p.id) + '」';
     });
     setText('s-tpl-pt', 'ここは 会社の既定です。取引先ごとに 別の紙にも できます（上の「取引先」で 相手の札を 開く）。'
       + (betsu.length ? ' 今 別の紙の取引先：' + betsu.join('／') : ' 今は どの取引先も 会社の既定の紙です。'));
@@ -7347,114 +7419,14 @@
     renderColEditor();
   }
 
-  /* ══ ★この相手だけの紙の 様式を 絵で 選ぶ★（2026-11-13 案 v8 件2・コンサル an.md v4/v5/v6）══════════
-     ・select（s-ptpl）は 残す。絵は その ★下★（ptTplHiraku の focus で 絵が 画面の 外に 出ない）。
-     ・押して ★今と 同じ 値なら 何もしない★（select は 同じ物の 選び直しで change が 来ない＝同じ 形）。
-       違う 時だけ s-ptpl に 入れて change を 出す＝今の run（bindPartnerPaper）が そのまま 走る。保存は 今どおり b-pt-save。
-     ・中身は この相手の ★一番新しい 発行済みの 請求書★（請求書の 棚＝billSrc・billIssued と 同じ 絞り）。
-       描く 間は ★毎回 S.cur を 入れ替える★（無い 時は null）＝入力で 開いている 別の 相手の 1通を 見本と 言って 出さない（taiketsu 止1）。
-       字は ★実際に 描いた 中身★で 決める（1通が 在っても 紙に できない 時は 見本と 言う）。
-     ・★中で 転んでも 外へ 投げない★（loadList の then で 投げると 一覧が「読めていません」・fillEdit で 投げると 鍵が かからない＝taiketsu 止2）。
-     ・同じ 札の 並びなら 札は 作り直さず、★中身（srcdoc）が 違う 時だけ★ 差し替える（行数・件名を 変えても 古い 絵を 残さない＝止3・押した 札の focus も 残る）。
-     ・描くのは ★設定の 画面に 居る 時だけ★（入力の 画面で 7枚の 紙を 作らない）。 */
-  function ptPicsShown() {
-    var sc = $('scr-set');
-    return !!(sc && sc.classList.contains('active'));
-  }
-  function ptNewestInv(pid) {
-    var best = null;
-    billSrc().list.forEach(function (v) {
-      if (!v || v.status !== 'issued' || (v.doc_type || 'invoice') !== 'invoice') return;   /* 発行済みの 請求書 だけ（billIssued と 同じ 絞り） */
-      if (String(v.partner_id || '') !== String(pid)) return;
-      var a = String(v.issue_ymd || ''), b = best ? String(best.issue_ymd || '') : '';
-      if (!best || a > b || (a === b && String(v.updated_at || '') > String(best.updated_at || ''))) best = v;
-    });
-    return best;
-  }
-  function ptPicsPick(id) {
-    var sel = $('s-ptpl');
-    if (!sel || sel.disabled) return;
-    if ((sel.value || '') === (id || '')) return;
-    sel.value = id || '';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  function ptPicsDraw(p) {
-    var host = $('s-ptpl-e'), why = $('s-ptpl-e-why'), sel = $('s-ptpl');
-    if (!host || !sel) return;
-    if (!p || !ptPicsShown()) {
-      host.innerHTML = ''; host.removeAttribute('data-sig');
-      show(host, false); setText('s-ptpl-e-why', ''); show(why, false);
-      return;
-    }
-    var src = billSrc();
-    /* ★まだ 1回も 読みに 行っていない 時だけ 読む★（落ちた 時に 呼び直さない＝落ち続ける 時の 輪を 作らない） */
-    if (src.ok !== true && S.billOk === undefined && S.listReadOk !== null) loadBillInv();
-    src = billSrc();
-    var v = (src.ok === true) ? ptNewestInv(p.id) : null;
-    var defId = settings().template;
-    var items = [{ id: '', label: '会社の既定のまま（' + (TPL.getOrDefault(defId).label || defId) + '）', note: '何も選ばない時の紙です。' }]
-      .concat(TPL.list());
-    var htmls = {}, real = false, err = null;
-    var keep = S.cur, keepDirty = S.dirty;
-    try {
-      var c = null;
-      if (v) {
-        c = JSON.parse(JSON.stringify(v));
-        if (!c.data) c.data = {};
-        if (!Array.isArray(c.lines) || !c.lines.length) c.lines = [blankLine()];
-      }
-      S.cur = c;   /* ★無い 時も 入れ替える★（入力の 1通を 見本の 中身に しない＝止1） */
-      if (c) { var pi = null; try { pi = paperInput(); } catch (e0) { pi = null; } real = naiyouAru(pi); }
-      items.forEach(function (t) { htmls[t.id] = tplSampleHtml(t.id || defId); });
-    } catch (e) { err = e; } finally { S.cur = keep; S.dirty = keepDirty; }
-    /* paperInput は 入力の 画面の 合計も 塗る＝入力で 開いている 1通で 塗り直して 戻す（billPaperInputs と 同じ） */
-    if (S.cur && S.cur === S.gamen) { try { recalc(); } catch (e2) { /* 戻せなくても 絵は 出す */ } }
-    show(host, !err); show(why, true);
-    if (err) {
-      console.error('★取引先の 様式の 絵を 描けませんでした★', err);
-      host.innerHTML = ''; host.removeAttribute('data-sig');
-      setText('s-ptpl-e-why', '紙の 絵を 描けませんでした。上の「様式」の 欄からは 選べます。');
-      return;
-    }
-    var cur = sel.value || '';
-    var sig = items.map(function (t) { return t.id + ':' + t.label; }).join('|');
-    if (host.getAttribute('data-sig') !== sig) {
-      renderTplPicks(host, cur, ptPicsPick, { items: items, htmlOf: function (id) { return htmls[id]; } });
-      host.setAttribute('data-sig', sig);
-    } else {
-      Array.prototype.forEach.call(host.querySelectorAll('[data-tpl]'), function (b) {
-        var id = b.getAttribute('data-tpl') || '';
-        b.classList.toggle('on', id === cur);
-        var f = b.querySelector('iframe'), h = htmls[id];
-        if (f && f.getAttribute('srcdoc') !== h) f.srcdoc = h;
-      });
-    }
-    Array.prototype.forEach.call(host.querySelectorAll('[data-tpl]'), function (b) { b.disabled = !!sel.disabled; });
-    var w;
-    if (real) w = 'この相手の 一番新しい 請求書（' + (v.no || '未採番') + '・' + (v.issue_ymd || '') + '）を それぞれの 紙で 見せています。';
-    else if (src.ok === null) w = 'この相手の 請求書を 読み込んでいます…（今は 見本の 中身で 見せています）。';
-    else if (src.ok === false) w = 'この相手の 請求書を 読めていません（見本の 中身で 見せています）。一覧の「もう一度読み込む」で 読み直せます。';
-    else if (v) w = 'この相手の 一番新しい 請求書（' + (v.no || '未採番') + '）は 中身が 整っていないので、見本の 中身で 見せています。';
-    else w = 'この相手には まだ 発行した 請求書が ありません（見本の 中身で 見せています）。';
-    setText('s-ptpl-e-why', w + ' 押すと 上の 様式に 入ります（残すのは 下の「この取引先を保存」）。');
-  }
-  /** 読めた・読めない の 後に 描き直す（billRedraw から）。★外へ 投げない★ */
-  function ptPicsRedraw() {
-    try {
-      if (!ptPicsShown()) return;
-      var p = partnerById($('s-partner') && $('s-partner').value);
-      if (p) ptPicsDraw(p);
-    } catch (e) { console.error('★取引先の 様式の 絵の 描き直しに 失敗しました★', e); }
-  }
-
-  /** ★取引先の「様式」の 欄を 開いて 見せる★（「ぜんぶ見る」の 畳みを 開ける） */
+  /** ★入力の「この取引先の紙を変える」から 来た★＝部品を 開いて 見せ、最初の 釦へ（C12） */
   function ptTplHiraku() {
-    var d = $('pt-all'); if (d) d.open = true;
-    var t = $('s-ptpl'); if (!t) return;
+    ptTplAkeru(true);
+    if (!S.ptTplAki) return;
     global.setTimeout(function () {
-      if (typeof t.scrollIntoView !== 'function') return;
-      try { t.scrollIntoView({ block: 'center' }); } catch (e) { try { t.scrollIntoView(); } catch (e2) { /* 着いている */ } }
-      try { t.focus(); } catch (e3) { /* 端末差 */ }
+      ptTplMiseru();
+      var b = $('s-pt-tpl').querySelector('button');
+      if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* 端末差 */ } }
     }, 60);
   }
 
@@ -7479,7 +7451,7 @@
     ['s-pcode', 's-phonor', 's-pperson', 's-paddr', 's-pzip', 's-ptel', 's-pinvoice', 's-pterm', 's-ptermn', 's-pgensen',
       's-ptpl', 's-prows', 's-psubject'].forEach(function (x) { if ($(x)) $(x).disabled = !on; });
     ['b-pcols-own', 'b-pcols-clear'].forEach(function (x) { if ($(x)) $(x).disabled = !on; });
-    $('b-pt-save').disabled = !on;
+    $('b-pt-save').disabled = !on || !!S.ptOkuri[id];
   }
 
   /* ═══ ★設定を 3つに 分ける★（司さん 2026-10-23 ⑥「設定の中身も 代行請求書アプリのように 分かりやすく、
@@ -7498,6 +7470,8 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
+    ptTplEgaku();      /* 会社の 様式を 変えて 戻った 時も 今の 紙の 名に 合わせる */
+    ptShitami();
   }
 
   /* ═══ ★取引先は 会社ごとの 札★（司さん 2026-10-23 ⑥・手本＝代行請求書の 会社マスタ）══════════
@@ -7522,8 +7496,8 @@
     var bits = [];
     var h = d.honor || d.keisho || '';
     if (h && h !== '（なし）') bits.push(h);
-    var pp = SCOPE.partnerPaper(p);
-    if (pp.template && TPL.get(pp.template)) bits.push(TPL.getOrDefault(pp.template).label);
+    var na = p ? ptTplNa(p.id) : '';
+    if (na) bits.push(na);
     return bits.join('・');
   }
   /** 中の 欄を 預かり所へ 戻す（札を 描き直す 前に＝欄ごと 消さない） */
@@ -7536,6 +7510,7 @@
     ptPark();
     if (!S.partners.length) {
       host.innerHTML = '<p class="hint">取引先は まだ ありません。下に 会社名を 入れて 足してください。</p>';
+      ptShitami();
       return;
     }
     host.innerHTML = S.partners.map(function (p) {
@@ -7558,6 +7533,7 @@
     }).join('');
     ptCardsSync();
     ptSwipe();
+    ptShitami();
   }
 
   /* ═══ ★取引先を 消す★（司さん 2026-10-23 ⑤「取引先を削除できるようにしろ」）══════════════
@@ -7584,10 +7560,9 @@
         return;
       }
       S.gonePartners[id] = p;
+      delete S.ptErabi[id];      /* 消した 相手の 選びは 捨てる（C9） */
       var mae = ($('s-partner') && $('s-partner').value) || '';
-      return S.store.partners.list().then(function (list) {
-        S.partners = list;
-      }, function () {
+      return ptYomu().then(null, function () {
         S.partners = S.partners.filter(function (x) { return x.id !== id; });
       }).then(function () {
         fillPtSelect(mae === id ? '' : mae);
@@ -7715,12 +7690,16 @@
     if (id && !ptLive(id)) id = '';
     var sel = $('s-partner');
     var mae = (sel && sel.value) || '';
+    /* 押した 札の 位置（下見の 出し入れで 飛ばさない・C13） */
+    var hd = Array.prototype.filter.call(document.querySelectorAll('#pt-cards .pt-co-hd'), function (h) { return h.getAttribute('data-pt-open') === (id || mae); })[0];
+    var ichi = ptIchi(hd);
     if (sel) sel.value = id || '';
-    /* ★別の 相手へ 移ったら 前の 相手の「保存しました」を 残さない★ */
-    if (mae !== (id || '')) { box('pt-ok', ''); box('pt-err', ''); }
+    /* ★別の 相手へ 移ったら 前の 相手の「保存しました」を 残さない★（返事を 待って いる 相手に 戻ったら その 知らせを 出す） */
+    if (mae !== (id || '')) { box('pt-ok', ptOkuriJi(id, false)); box('pt-err', ptOkuriJi(id, true)); S.ptSumiMise = ''; }
     fillPartnerForm(id || '');
     renderPtAsk();
     ptCardsSync();
+    ptShitami(hd, ichi);
   }
   function ptToggle(id) {
     var cur = ($('s-partner') && $('s-partner').value) || '';
@@ -7748,6 +7727,7 @@
         + '返ってくるまで 待ってください（このまま 作りも 戻しも しません）。');
     }, PT_ADD_KIGEN);
     var osoi = function () { waza.err('確かめが 遅れたので、取引先は 作りも 戻しも しませんでした。もう一度 押してください。'); };
+    var ban = ++ptBan;
     var hontai = Promise.all([
       S.store.partners.list(),
       Promise.resolve(S.store.partners.gone ? S.store.partners.gone() : null),
@@ -7756,7 +7736,7 @@
       var live = r[0], gone = r[1];
       if (!Array.isArray(live) || !Array.isArray(gone)) { waza.err(DAME); return; }
       /* 読めた 物で 控えも 直す（以後の 画面も 正しく） */
-      S.partners = live;
+      ptIreru(ban, live);
       gone.forEach(function (x) { if (x && x.id) S.gonePartners[x.id] = x; });
       S.goneReadOk = true;
       var onaji = function (x) { return String(((x && x.data && x.data.name) || '')).trim() === name; };
@@ -7828,8 +7808,7 @@
     return S.store.partners.revive(g.id).then(function (r) {
       if (!r || !r.ok) { box('pt-list-err', '戻せませんでした（' + ptWhy(r && r.reason) + '）。もう一度 押してください。'); return; }
       delete S.gonePartners[g.id];
-      return S.store.partners.list().then(function (list) {
-        S.partners = list;
+      return ptYomu().then(function () {
         var inp = $('pt-add-name'); if (inp) inp.value = '';
         fillPtSelect('');
         renderPtCards();
@@ -7846,8 +7825,7 @@
     var inp = $('pt-add-name');
     return S.store.partners.create({ name: name }).then(function (r) {
       if (!r || !r.ok) { box('pt-list-err', '足せませんでした（' + ptWhy(r && r.reason) + '）。もう一度 押してください。'); return; }
-      return S.store.partners.list().then(function (list) {
-        S.partners = list;
+      return ptYomu().then(function () {
         if (inp) inp.value = '';
         fillPtSelect('');
         renderPtCards();
@@ -7947,8 +7925,7 @@
        ＝倉庫を 読み直す → 生きている 同じ 名前なら それを 選ぶ／前に 消した 同じ 名前に 請求書が 残れば 混ぜるかを 訊く／
          読めなければ 作らない。★混ぜる＝前の 相手を 戻して この 請求書の 相手に する★（前の 請求書・繰越が 続く）。 */
     var tsukau = function (id, ji) {
-      return S.store.partners.list().then(function (list) {
-        S.partners = list;
+      return ptYomu().then(function () {
         $('pt-new-name').value = '';
         S.ptNewOpen = false;              // 作れたら 欄は閉じる（空欄を残さない）
         /* ★作った相手を そのまま使う★＝選びで 変えた 時と 同じ 道（aiteWoKaeta）を 通す（taiketsu S1・もう在った 相手でも） */
@@ -8020,9 +7997,15 @@
     return out;
   }
 
+  /* 返事を 待って いる 相手の 知らせ。送信中＝緑の 枠（失敗では ない）・無返事＝赤い 枠 */
+  function ptOkuriJi(id, aka) {
+    var c = S.ptOkuri[id];
+    return (c && !!c.aka === aka && c.ji) || '';
+  }
   function savePartner() {
     var id = $('s-partner').value;
     if (!id) { box('pt-err', '先に取引先を選んでください。'); return Promise.resolve(); }
+    if (S.ptOkuri[id]) return Promise.resolve();      /* ★同じ 相手は 同時に 1本だけ★ */
     var kind = $('s-pterm').value;
     var add = {
       code: $('s-pcode').value.trim(),
@@ -8038,6 +8021,7 @@
       /* ★この相手だけの紙★（空＝会社の既定のまま） */
       paper: partnerPaperFromForm(id),
     };
+    add.paperTplK = ptTplK(add.paper.template, add.paper.templateAt);
     /* ★「ぜんぶ見る」で自分で入れた物も『答えた』にする★
        ＝ここで入れたのに あとから同じ事を聞かれる（＝2度 聞く）のを止める。 */
     var askOk = Object.assign({}, ((partnerById(id) || {}).data || {}).askOk || {});
@@ -8046,11 +8030,27 @@
     /* ★登録番号は当てない★＝形が違う時だけ止める（検査用数字の違いは注意に留める） */
     var chk = TOROKU.check($('s-pinvoice').value);
     if (!chk.ok) { box('pt-err', chk.msg); return Promise.resolve(); }
+    /* ★待つ 間に 別の 相手を 開いても どの 相手の 話か 分かる★＝名を 付ける（C9） */
+    var na = '「' + (((partnerById(id) || {}).data || {}).name || '(名称未設定)') + '」';
     box('pt-err', '');
-    return S.store.partners.patch(id, add).then(function (r) {
-      if (!r.ok) { box('pt-err', '保存できませんでした（' + r.reason + '）'); return; }
-      box('pt-ok', '保存しました。' + (chk.level === 'digit' ? '（' + chk.msg + '）' : ''));
-      return S.store.partners.list().then(function (list) { S.partners = list; renderPtAsk(); kamiYoyaku(); });
+    var kekka = ptOkuru(id, add, add.paper.templateAt, function (chu) {
+      chu.ji = na + 'を 保存できたか、まだ分かりません。アプリを閉じて開き直してください。';
+      chu.aka = true;
+      if ($('s-partner').value === id) box('pt-ok', '');
+      box('pt-err', chu.ji);
+    });
+    S.ptOkuri[id].ji = na + 'を 保存しています。';
+    box('pt-ok', S.ptOkuri[id].ji);
+    return kekka.then(function (r) {
+      if (!r.ok) { if ($('s-partner').value === id) box('pt-ok', ''); box('pt-err', na + 'を 保存できませんでした（' + r.ji + '）。もう一度押してください。'); return; }
+      var ima = $('s-partner').value;
+      /* 今 開いて いる 相手も 返事待ちなら その 知らせは 残す */
+      box('pt-err', ptOkuriJi(ima, true));
+      box('pt-ok', (ima === id ? '' : na + 'を ') + '保存しました。' + (chk.level === 'digit' ? '（' + chk.msg + '）' : '') + ptOkuriJi(ima, false));
+      return ptYomu().then(function () { renderPtAsk(); kamiYoyaku(); }, function (e) {
+        /* 保存は 出来て いる＝読み直しだけ 落ちた。打った 字の まま 残す */
+        console.error('★保存した 後の 取引先の 読み直しに 失敗しました★', e);
+      });
     });
   }
 
@@ -8284,7 +8284,7 @@
     if (tplPt) tplPt.onclick = function () {
       var pid = S.cur && S.cur.partner_id;
       /* ★発行済みの 1通から 来たら その 1通を 覚える★＝設定で この 相手の 様式を 選んだら、戻った 時に その 1通にも 当てる（erabiAteru） */
-      S.tplErabi = (S.cur && S.cur.id && S.cur.status && S.cur.status !== 'draft' && pid) ? { id: S.cur.id, pid: pid, erabi: false } : null;
+      S.tplErabi = (S.cur && S.cur.id && S.cur.status && S.cur.status !== 'draft' && pid) ? { id: S.cur.id, pid: pid, erabi: false, moto: templateForPartner(pid) } : null;
       fillSettings();
       goScreen('scr-set');
       /* ★取引先は「取引先」の 切り替えの 中の 札★（2026-10-23 ⑥ 設定を 3つに 分けた）＝その 相手の 札を 開く */
@@ -8292,7 +8292,13 @@
       if (pid && ptLive(pid)) ptOpen(pid);
       ptTplHiraku();
     };
-    if ($('b-pt-tpl-open')) $('b-pt-tpl-open').onclick = function () { ptTplHiraku(); };
+    if ($('b-pt-tpl-open')) $('b-pt-tpl-open').onclick = function () {
+      var on = !S.ptTplAki;
+      ptTplAkeru(on);
+      if (on) ptTplMiseru();
+    };
+    if ($('b-pt-tpl-save')) $('b-pt-tpl-save').onclick = function () { return ptTplHozon(); };
+    if ($('b-pt-tpl-modosu')) $('b-pt-tpl-modosu').onclick = function () { ptTplKaeru($('s-partner').value, ''); };
     $('b-no-edit').onclick = function () {
       var open = $('e-no').style.display !== 'none';
       if (open) {
@@ -8620,6 +8626,7 @@
      ・1回だけ間を置いて取り直す（トークンが乗る前の1発目で落ちることがある）
      ・それでも読めなければ ★読めなかったと言う★（空と作り分ける）。発行も止める。 */
   function loadMasters(retried) {
+    var ban = ++ptBan;
     return Promise.all([
       S.suite.org.get().then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }),
       S.suite.partners.list().then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }),
@@ -8631,8 +8638,8 @@
       S.orgReadOk = r[0].ok;
       S.orgGyou = !r[0].ok ? 'fumei' : (r[0].v ? 'aru' : 'nai');      // 会社の 行＝在った／無い（新しい 会社）／分からない（設定の 保存が 見る）
       S.org = r[0].ok ? orgYomu(r[0].v || {}) : null;      // ★読めなかったら null。{} にしない
-      S.partners = r[1].ok ? (r[1].v || []) : [];
       S.partnersReadOk = r[1].ok;
+      ptIreru(ban, r[1].ok ? r[1].v : []);
       furuiStd1(S.invoices); furuiStd1(S.quotes);      // 一覧の 方が 先に 読めて いた 時
       if (bad.length) {
         console.error('★自社・取引先を 取って来られませんでした★', bad[0].e);   /* ★生の 文は 画面に 出さず ここに 残す★ */
@@ -8644,7 +8651,9 @@
 
   /* ★倉庫に まだ 無い 物が 在るか★（ログインの 札が 言う・2026-12-25 件HITO）＝確認の 窓の 後ろの 1通と 返事待ちの 発行も 数える */
   function uchikake() {
-    return !!(S.dirty || (S.lookMae && S.lookMae.dirty) || S.hakkoChu || Object.keys(S.ochita || {}).length);
+    return !!(S.dirty || (S.lookMae && S.lookMae.dirty) || S.hakkoChu || Object.keys(S.ochita || {}).length
+      /* 選んだ 取引先の 紙で 済みで ない 物（消した 相手は 数えない。取引先を 読めて いない 時は 消えたか 分からない＝数える） */
+      || Object.keys(S.ptErabi).some(function (id) { return S.ptErabi[id].j !== 'sumi' && (S.partnersReadOk === false || !!ptLive(id)); }));
   }
 
   global.SeikyuApp = {
@@ -8655,6 +8664,8 @@
     _new: newInvoice,
     _fillSettings: fillSettings,
     _setKigenForTest: function (ms) { SET_KIGEN = ms; },         // テスト用: 設定の 保存の 返事を 待つ 長さを 縮める
+    _setPtKigenForTest: function (ms) { PT_KIGEN = ms; },         // テスト用: 取引先の 保存の 返事を 待つ 長さを 縮める
+    _ptTplKaeruForTest: function (pid, id) { return ptTplKaeru(pid, id); },   // テスト用: 取引先の 様式を 変える（知らない id を 渡した 時を 見る）
     _showSetSegForTest: function (k) { return showSetSeg(k); },   // テスト用: 設定の 切り替え（取引先／自社情報／テンプレート）
     _openRowsForTest: function () { return openRowsSetting(); },  // テスト用: 入力の「枠を増やす」と 同じ 道
     _ptAddKigenForTest: function (ms) { PT_ADD_KIGEN = ms; },     // テスト用: 取引先を 足す 確かめの 期限を 縮める

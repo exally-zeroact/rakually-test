@@ -335,7 +335,8 @@ if (BU === 3) {
     if (await tab('scr-set')) {
       await hakaru(pg, '請求書 設定 取引先');
       if (await nagaiNamae(pg, '.pt-co-name, .pt-co-sub')) await hakaru(pg, '請求書 設定 取引先 長い 名前');
-      if (await oshite(pg, '.pt-co-hd', '請求書 取引先を 開く')) await hakaru(pg, '請求書 取引先の 中（この相手だけの紙）');
+      if (await oshite(pg, '.pt-co-hd', '請求書 取引先を 開く')) await hakaru(pg, '請求書 取引先の 中（この取引先の紙・紙の細かい設定）');
+      if (await oshite(pg, '#b-pt-tpl-open', '請求書 取引先の 紙を 変える')) await hakaru(pg, '請求書 取引先の 紙を 選ぶ 部品');
       if (await oshite(pg, '.set-seg-b[data-setseg="jisha"]', '請求書 自社情報')) await hakaru(pg, '請求書 自社情報（口座）');
       if (await oshite(pg, '.set-seg-b[data-setseg="tpl"]', '請求書 テンプレート')) {
         await pg.evaluate(() => document.querySelectorAll('#scr-set details').forEach((d) => { d.open = true; }));

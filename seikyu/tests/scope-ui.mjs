@@ -143,13 +143,17 @@ const set = (id, v) => {
 T('★⑥ 画面の欄で「この相手だけの紙」を 決められる（欄が 実在する）', () => {
   reset();
   goSet('reno');
-  ['s-ptpl', 's-prows', 's-psubject', 'b-pcols-own'].forEach((id) => {
+  /* ★様式は 会社と 同じ 部品で 選ぶ★（TPL-AITE 2026-12-26）＝1行の［変える］が 道・s-ptpl は 隠した 控え */
+  ['b-pt-tpl-open', 's-pt-tpl', 's-ptpl', 's-prows', 's-psubject', 'b-pcols-own'].forEach((id) => {
     ok(doc.getElementById(id), '★' + id + ' が 画面に 無い＝客は 決められない★');
   });
   const opts = [...doc.getElementById('s-ptpl').options].map((o) => o.value);
   eq(opts[0], '', '★1つ目が「会社の既定のまま」でない★');
-  ok(opts.length >= 4, '様式が ' + opts.length + '個しか無い');
-  console.log('     欄 4つ 実在 ／ 様式の選択肢 ' + opts.length + '個（1つ目＝会社の既定のまま）');
+  eq(opts.length, 25, '★控えが 会社の既定＋24通りで ない（落ちた 様式は 口座や 行数を 触ると 消える）★');
+  A._bindForTest();      /* ［変える］は ログインの 後の 配線（この 試験は ログインを 通らない） */
+  doc.getElementById('b-pt-tpl-open').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  eq(doc.querySelectorAll('#s-pt-tpl [data-tk-kata]').length, 3, '★［変える］を 押しても 型の 釦が 出ない＝様式を 選べない★');
+  console.log('     欄と 部品 実在 ／ 様式の選択肢 ' + opts.length + '個（1つ目＝会社の既定のまま）');
 });
 
 T('★⑦ 欄を 選ぶと その場で 相手に 入る（保存を押すまで 何も起きない、にしない）', () => {
