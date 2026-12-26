@@ -1323,6 +1323,7 @@
       var sh = AOA.build(x.pi);
       var ws = X.utils.aoa_to_sheet(sh.aoa);
       if (sh.cols) ws['!cols'] = sh.cols;            // ★これが無いと相手の画面で ######## になる
+      if (sh.merges.length) ws['!merges'] = sh.merges;
       (sh.numFmt || []).forEach(function (f) {
         var ref = X.utils.encode_cell({ r: f.r, c: f.c });
         if (ws[ref] && typeof ws[ref].v === 'number') ws[ref].z = f.z;
@@ -1335,7 +1336,7 @@
       X.utils.book_append_sheet(wb, ws, nm);
     });
     var bytes = X.write(wb, { bookType: 'xlsx', type: 'array' });
-    global.FileOut.deliver(bytes, name)
+    OUT.chijimeru(bytes).then(function (b) { return global.FileOut.deliver(b, name); })
       .then(function () {
         box('bk-ok', name + ' を保存しました（' + made.length + '通を 1冊に・1通 1シート）。'
           + (bookSaved() ? '自社の Excel に 入れるのは 1通ずつの 時です（取引先を 選ぶと 使えます）。' : ''));

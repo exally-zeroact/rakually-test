@@ -250,8 +250,29 @@
       return { wch: Math.max(6, Math.min(60, Math.round(w / 5.5))) };
     });
 
-    return { aoa: aoa, cols: cols, numFmt: numFmt, name: heading, YEN_FMT: YEN_FMT, NUM_FMT: NUM_FMT };
+    /* chijimu＝入り切らない数は セルの中で 字を小さくして 収める（書く側＝SeikyuOut.chijimeru） */
+    return { aoa: aoa, cols: cols, numFmt: numFmt, merges: tsunagu(aoa, cols, numFmt), chijimu: true, name: heading, YEN_FMT: YEN_FMT, NUM_FMT: NUM_FMT };
   }
 
-  return { build: build, YEN_FMT: YEN_FMT, NUM_FMT: NUM_FMT, jpDate: jpDate, honorOf: honorOf };
+  /* 書式どおりの字数。'#,##0.###' は 整数でも 末尾に「.」が 付く（Excel の 決まり） */
+  function numLen(v, z) {
+    var s = v.toLocaleString('en-US', { maximumFractionDigits: z === NUM_FMT ? 3 : 0 });
+    if (z === NUM_FMT && s.indexOf('.') < 0) s += '.';
+    return s.length;
+  }
+  /* ★「名前｜額」だけの行（ご請求金額・繰越）は 右の空きマスと つなぐ★（EXCEL-HABA-A）
+     縮めるだけだと 一番大事な額が 小さい字になる。1つでも 入り切らない時だけ、揃えて 全部 つなぐ。
+     PAGE_WCH＝A4 縦の 1頁に 入る字数（本物の Excel で 測った 82 の 内側）。越えるなら つながない＝額が 2頁に またがらない。 */
+  var PAGE_WCH = 80;
+  function tsunagu(aoa, cols, numFmt) {
+    var gyo = numFmt.filter(function (f) { return f.c === 1 && aoa[f.r].length === 2 && typeof aoa[f.r][1] === 'number'; });
+    var need = gyo.reduce(function (n, f) { return Math.max(n, numLen(aoa[f.r][1], f.z)); }, 0);
+    if (cols.length < 3 || need <= cols[1].wch) return [];
+    var e = 1, w = cols[1].wch;
+    while (w < need && e < cols.length - 1) { e++; w += cols[e].wch; }
+    if (cols[0].wch + w > PAGE_WCH) return [];
+    return gyo.map(function (f) { return { s: { r: f.r, c: 1 }, e: { r: f.r, c: e } }; });
+  }
+
+  return { build: build, numLen: numLen, YEN_FMT: YEN_FMT, NUM_FMT: NUM_FMT, jpDate: jpDate, honorOf: honorOf };
 });

@@ -11,6 +11,7 @@
  * 使い方: node seikyu/tests/seikyu-aoa.test.mjs
  *         node seikyu/tests/seikyu-aoa.test.mjs --self-test
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -480,6 +481,113 @@ if (process.argv.includes('--self-test')) {
   const rowsBad2 = roundTripRows(bad(dedInput_({ deduct: null })));
   T('作り物（控除を読まない）は 読めない控除でも 額を書く＝上の検査が赤にする',
     () => ok(headOf_(rowsBad2) !== '（未確認）', '空振り'));
+}
+
+/* ── EXCEL-HABA-A：入り切らない数を ######## にしない（2026-12-26） ───────────
+   紙＝reports/rakunally_excel_haba_a_v9.md。本物の Excel で ######## の在る紙 396/696 → 0・頁と改頁の違い 0 を 測った形。
+   ここは その形（縮める印・つなぐ行・幅は前のまま）が 出来た .xlsx に 在る事を 見る。 */
+const ZIP_ = require_(path.join(ROOT, 'lib/zip-surgeon.js'));
+const yomu_ = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
+const kae_ = (src, from, to) => { if (!from) return src; if (src.split(from).length !== 2) throw new Error('書き替える所が 1つでない: ' + from); return src.replace(from, () => to); };
+function aoaWith_(from, to) {
+  const m = { exports: {} };
+  new Function('module', 'exports', 'require', kae_(yomu_('seikyu/lib/seikyu-aoa.js'), from, to))(m, m.exports, createRequire(path.join(ROOT, 'seikyu/lib/seikyu-aoa.js')));
+  return m.exports;
+}
+/* 本物の seikyu-out.js を 画面なしで 動かす（渡し口だけ 受け皿） */
+function outWith_(from, to) {
+  const g = { XLSX, ZipSurgeon: ZIP_, FileOut: { deliver: (b) => { g.deta = b; return Promise.resolve(); } } };
+  new Function('window', 'globalThis', 'self', kae_(yomu_('seikyu/js/seikyu-out.js'), from, to))(g, g, g);
+  return g;
+}
+const TPL_ = require_(path.join(ROOT, 'seikyu/lib/seikyu-templates.js'));
+const GEN_ = require_(path.join(ROOT, 'seikyu/lib/seikyu-gensen.js'));
+const HABA_IDS = [];
+for (const k of TPL_.kataList()) for (const no of [true, false]) for (const memo of [false, true]) for (const koujo of [false, true]) {
+  const id = TPL_.kumiId({ kata: k.k, no, memo, koujo }); if (id) HABA_IDS.push(id);
+}
+function habaInput_(id, price, qty, widths) {
+  const koujo = TPL_.kumiOf(id).koujo;
+  const lines = [{ name: '外壁の補修', qty, unit: '式', price, rate: STD, extra: {}, gensen: true }, { name: '軽減', qty: 1, unit: '式', price: 800, rate: RED, extra: {} }];
+  const inv = { doc_type: 'invoice', no: '202612-001', status: 'draft', issue_ymd: '2026-12-25', due_ymd: '2027-01-31', template_id: id, tax_mode: 'exclusive', rounding: 'floor', lines,
+    data: { subject: '12月分', memo: '', deductions: koujo ? [{ name: '材料代', amount: 5000 }] : [] } };
+  const tax = TPL_.totalsOf({ inv, lines });
+  if (!tax.ok) throw new Error('税が 出ない: ' + tax.errors);
+  const cols = JSON.parse(JSON.stringify(TPL_.colsOf(inv)));
+  if (widths === 'tonari') cols.widths[cols.items[2]] = 400;   // 隣の列だけ 広い会社
+  else if (widths) cols.items.forEach((k) => { cols.widths[k] = widths; });
+  return { inv, tax, cols, theme: TPL_.getOrDefault(id).theme, style: {}, carry: null,
+    gensen: GEN_.compute({ lines, tax, taxMode: 'exclusive', rounding: 'floor' }),
+    partner: { name: '見本建設株式会社', keisho: '御中', addr: '東京都架空区1-2-3' },
+    org: { yago: '合同会社見本', addr: '東京都架空区4-5-6', tel: '00-0000-0000', invoiceNo: 'T9000000000009', bank: '見本銀行' },
+    deduct: DOC_.deductTotalOf(inv), deductLines: DOC_.deductionsOf(inv).map((d) => ({ name: String(d.name || ''), amount: DOC_.receiptAmountOf(d.amount) })) };
+}
+/* 要る字数＝手で数えた表（Excel に 出る字：-1,234,567 は 10字・数量の 1 は「1.」で 2字） */
+const HABA_HYOU = [
+  [0, '#,##0', 1], [999, '#,##0', 3], [1000, '#,##0', 5], [-1234567, '#,##0', 10], [123456789, '#,##0', 11],
+  [1, '#,##0.###', 2], [0.5, '#,##0.###', 3], [1234, '#,##0.###', 6], [1234.567, '#,##0.###', 9], [-0.125, '#,##0.###', 6],
+];
+/* 出来た .xlsx の セルごとの「縮める印」 */
+async function shirushi_(bytes) {
+  const z = ZIP_.read(new Uint8Array(bytes)), st = await z.text('xl/styles.xml'), sh = await z.text('xl/worksheets/sheet1.xml');
+  const xf = /<cellXfs[\s\S]*?<\/cellXfs>/.exec(st)[0].match(/<xf\b[^>]*?\/>|<xf\b[\s\S]*?<\/xf>/g).map((x) => x.includes('shrinkToFit="1"'));
+  const m = {}; for (const c of sh.match(/<c r="[^>]*>/g)) m[/r="([A-Z]+\d+)"/.exec(c)[1]] = xf[+((/ s="(\d+)"/.exec(c) || [0, 0])[1])];
+  return m;
+}
+const HABA_BA = [[48000, 2, 0], [123456789, 1.125, 0], [-123456789, 1, 0], [123456789, 0.5, 3], [123456789, 1, 400], [123456789, 1, 'tonari']];
+/* 悪い所を 全部 返す（空＝良い） */
+async function habaWarui_(A, g) {
+  const w = [], SO = SeikyuAoaMae_;
+  HABA_HYOU.forEach(([v, z, n]) => { if (A.numLen(v, z) !== n) w.push('字数 ' + v + ' ' + z + '=' + A.numLen(v, z) + ' 正=' + n); });
+  let kazu = 0, tsunagi = 0, nashi = 0;
+  for (const id of HABA_IDS) for (const [p, q, wd] of HABA_BA) {
+    const a = A.build(habaInput_(id, p, q, wd)), na = id + ' ' + p + ' 幅' + wd;
+    await g.SeikyuOut.excel(a, 'x.xlsx');
+    const ws = XLSX.read(g.deta, { type: 'array' }).Sheets, sh = ws[Object.keys(ws)[0]], mk = await shirushi_(g.deta);
+    a.numFmt.forEach((f) => { const r = XLSX.utils.encode_cell(f), v = a.aoa[f.r][f.c]; if (typeof v !== 'number') return; kazu++;
+      if (!mk[r]) w.push(na + ' 縮める印が 無い ' + r); if (!sh[r] || sh[r].v !== v) w.push(na + ' 値が 変わった ' + r); });
+    Object.keys(mk).forEach((r) => { if (sh[r] && sh[r].t === 's' && mk[r]) w.push(na + ' 字まで 縮めた ' + r); });
+    const atama = a.aoa.findIndex((r) => String(r[0]).startsWith('ご請求金額')), hyou = String(SO.kazoe(a.aoa[atama][1]));
+    const tarinai = +hyou > a.cols[1].wch, mg = (sh['!merges'] || []).filter((m) => m.s.r === atama);
+    const e = mg[0] ? mg[0].e.c : 1, haba = a.cols.slice(1, e + 1).reduce((n, c) => n + c.wch, 0);
+    if (tarinai && a.cols[0].wch <= 60 && wd === 0) { tsunagi++; if (haba < +hyou) w.push(na + ' 請求額の 行が つながっていない'); }
+    if (!tarinai) { nashi++; if (mg.length) w.push(na + ' 足りているのに つないだ'); }
+    (sh['!merges'] || []).forEach((m) => { for (let c = m.s.c + 1; c <= m.e.c; c++) if (a.aoa[m.s.r][c] !== undefined) w.push(na + ' 中身の在るマスを つないだ');
+      if (a.cols.slice(0, m.e.c + 1).reduce((n, c) => n + c.wch, 0) > 80) w.push(na + ' 頁を またぐ つなぎ'); });
+  }
+  if (HABA_IDS.length !== 24 || kazu < 1000 || !tsunagi || !nashi) w.push('空振り ' + [HABA_IDS.length, kazu, tsunagi, nashi]);
+  return w;
+}
+/* アプリの数え方を 借りない（桁＋区切り＋負号・整数の額だけ） */
+const SeikyuAoaMae_ = { kazoe: (v) => { const n = String(Math.abs(v)).length; return (v < 0 ? 1 : 0) + n + Math.floor((n - 1) / 3); } };
+const TA = async (n, fn) => { let e = null; try { await fn(); } catch (x) { e = x; } T(n, () => { if (e) throw e; }); };
+await TA('★24様式×6場面：数のセルは 全部 縮める印つき・請求額は つないで 普通の字・値は そのまま', async () => {
+  const w = await habaWarui_(AOA, outWith_()); ok(!w.length, w.length + '件: ' + w.slice(0, 3).join(' ／ '));
+});
+await TA('印の無いシート（月次の集計）は 今までと 同じ形で 渡る', async () => {
+  const g = outWith_(); await g.SeikyuOut.excel({ aoa: [['計', 1]], cols: [{ wch: 6 }, { wch: 6 }], numFmt: [{ r: 0, c: 1, z: '#,##0' }], name: 'x' }, 'x.xlsx');
+  ok(!Object.values(await shirushi_(g.deta)).some(Boolean), '印が 付いた');
+});
+await TA('「まとめ」も 同じ仕上げを 通る（つなぐ行も 渡す）', async () => {
+  const app = yomu_('seikyu/js/seikyu-app.js');
+  ok(app.includes('OUT.chijimeru(bytes).then(function (b) { return global.FileOut.deliver(b, name); })') && app.includes("ws['!merges'] = sh.merges"), 'まとめが 仕上げを 通っていない');
+  ok(typeof outWith_().SeikyuOut.chijimeru === 'function', 'chijimeru が 外に 出ていない');
+});
+if (process.argv.includes('--self-test')) {
+  console.log('\n[self-test 幅] 壊した版は 落ちるか');
+  const A = 'aoa', O = 'out';
+  for (const [na, k, from, to, ji] of [
+    ['縮める印を 書かない', O, '<alignment shrinkToFit="1"/>', '', '縮める印が 無い'],
+    ['字の書式まで 縮める', O, '/ numFmtId="0"/.test(a) ? x : ', '', '字まで 縮めた'],
+    ['1通で 仕上げを 飛ばす', O, 'if (!sheet.chijimu) return', 'if (true) return', '縮める印が 無い'],
+    ['つながない', A, 'if (cols.length < 3 || need <= cols[1].wch) return [];', 'return [];', 'つながっていない'],
+    ['足りていても つなぐ', A, 'if (cols.length < 3 || need <= cols[1].wch) return [];', 'if (cols.length < 3) return [];', '足りているのに'],
+    ['頁の幅を 見ない', A, 'if (cols[0].wch + w > PAGE_WCH) return [];', '', '頁を またぐ'],
+    ['負号を 数えない', A, '    return s.length;', "    return s.replace('-', '').length;", '字数 -1234567'],
+  ]) await TA('壊した版（' + na + '）は 赤', async () => {
+    const w = await habaWarui_(k === A ? aoaWith_(from, to) : AOA, k === O ? outWith_(from, to) : outWith_());
+    ok(w.some((x) => x.includes(ji)), '★赤に ならない＝空振り★ ' + w.slice(0, 2).join(' ／ '));
+  });
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

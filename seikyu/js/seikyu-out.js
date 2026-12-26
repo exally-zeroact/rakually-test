@@ -46,6 +46,27 @@
   /* 中身を見るだけ（刷らない） */
   function preview(html, title) { return openPaper(html, title); }
 
+  /* ★入り切らない数を ######## にしない★（EXCEL-HABA-A・2026-12-26）
+     数の書式の付いたセルに Excel の「縮小して全体を表示する」を 付ける。
+     ★列の幅・頁の割れは 触らない★＝列を広げると 額と名前が 別の頁に 落ちる紙が 出た（測った）。
+     SheetJS は この印を 書けないので 出来た xlsx の styles.xml だけ 直す。bytes → Promise<bytes>。 */
+  function chijimeru(bytes) {
+    if (!global.ZipSurgeon) return Promise.reject(new Error('Excelを仕上げる部品(zip-surgeon.js)が読み込めていません'));
+    var NA = 'xl/styles.xml', z;
+    return Promise.resolve().then(function () {
+      z = global.ZipSurgeon.read(new Uint8Array(bytes));
+      return z.text(NA);
+    }).then(function (t) {
+      var m = /<cellXfs[\s\S]*?<\/cellXfs>/.exec(t);
+      if (!m) throw new Error('Excelの書式の置き場が見つかりません');
+      var at = m[0].replace(/<xf\b([^>]*?)\/>/g, function (x, a) {
+        return / numFmtId="0"/.test(a) ? x : '<xf' + a + ' applyAlignment="1"><alignment shrinkToFit="1"/></xf>';
+      });
+      z.replaceText(NA, t.slice(0, m.index) + at + t.slice(m.index + m[0].length));
+      return z.build();
+    }).then(function (r) { return r.bytes; });
+  }
+
   /* Excel。★XLSX.writeFile は使わない★（種類が付かず iPhone で開けない） */
   function excel(sheet, filename) {
     var X = global.XLSX;
@@ -54,13 +75,15 @@
     var wb = X.utils.book_new();
     var ws = X.utils.aoa_to_sheet(sheet.aoa);
     if (sheet.cols) ws['!cols'] = sheet.cols;          // ★これが無いと相手の画面で ######## になる
+    if (sheet.merges && sheet.merges.length) ws['!merges'] = sheet.merges;
     (sheet.numFmt || []).forEach(function (f) {
       var ref = X.utils.encode_cell({ r: f.r, c: f.c });
       if (ws[ref] && typeof ws[ref].v === 'number') ws[ref].z = f.z;
     });
     X.utils.book_append_sheet(wb, ws, sheet.name || 'Sheet1');
     var bytes = X.write(wb, { bookType: 'xlsx', type: 'array' });
-    return global.FileOut.deliver(bytes, filename);
+    if (!sheet.chijimu) return global.FileOut.deliver(bytes, filename);
+    return chijimeru(bytes).then(function (b) { return global.FileOut.deliver(b, filename); });
   }
 
   /** ★自作PDFを 落とす★（司さん 2026-08-30）
@@ -99,6 +122,6 @@
     return global.FileOut.sharePdf(bytes, filename, { text: text, open: function () { return global.FileOut.deliver(bytes, filename); } });
   }
 
-  global.SeikyuOut = { preview: preview, excel: excel, openPaper: openPaper,
+  global.SeikyuOut = { preview: preview, excel: excel, chijimeru: chijimeru, openPaper: openPaper,
     pdf: pdf, pdfOpen: pdfOpen, pdfView: pdfView, pdfDraft: pdfDraft, pdfSave: pdfSave };
 })(typeof window !== 'undefined' ? window : globalThis);
