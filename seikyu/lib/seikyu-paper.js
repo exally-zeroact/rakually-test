@@ -81,6 +81,13 @@
      明細・締め・控除・（内訳）で バラバラ（1.2mm と 3mm）だったので、
      ★数字の右端が表ごとに違う位置★に来ていた。ここで1つに決める。 */
   var EDGE = '1.2mm';
+  /* ★紙の 全部の 文字を 左右 1本ずつの 線に 揃える★（司さん 2026-12-26「赤の線で全ての文字が揃うべき」・KAMI-HASHI）
+     ＝線は 帯・罫線の 端から 3mm。宛名・日付・会社名・見出し・振込先の 字も 同じ 線。帯・罫線・箱の 枠は 端の まま。
+     ＝列どうしの 間は 1.2mm の まま。番号の 列も 左の 線から 書く（中央に しない）。
+       消費税と 広い（30mm〜）金額の 列は 元から 空きが 在る＝幅は そのまま。
+       ほかの 列が 端の 時だけ 足した 分（1.8mm）を 広い（30mm〜）金額 → 備考 → 一番 広い 列 の 順で 取る＝項目名の 折れを 増やさない。
+     直す前に 発行した 紙（kyuKao）は 出した時の 顔のまま＝足さない。 */
+  var HASHI_MM = 3;
   var ROW_H = '6.3mm';
   /* ★あて名の下と「◯月分」の間の余白（mm）★＝★元の紙と同じ数★（実測 15.3mm）
      ここを 0にしてしまい 司さんに 差し戻された（2026-08-31）。★言われていない所は 変えない★ */
@@ -808,8 +815,9 @@
     }
 
     /* 明細の見出し（items のとおり・その順） */
+    var hashiW = TH.kyuKao ? colW : hashiHaba(colW, layout === 'col1' ? 190 : 133);
     var headHtml = spec.items.map(function (k, c) {
-      return '<th class="c-col' + gapR(spec, c) + '" style="width:' + colW[c].toFixed(4) + '%;text-align:' + COLS.alignOf(spec, k) + '">' + esc(k) + '</th>';
+      return '<th class="c-col' + gapR(spec, c) + '" style="width:' + hashiW[c].toFixed(4) + '%;text-align:' + COLS.alignOf(spec, k) + '">' + esc(k) + '</th>';
     }).join('');
 
     /* ★足りない行は「空の枠」のまま残す★（罫線を消さない・詰めない）
@@ -903,6 +911,30 @@
            ★「消費税の 右隣が 備考」なら いつでも★ 効くようにする）。
        ★消費税が いちばん右の 様式（std1・elegant）には 効かない★＝
          そこに すきまを 足すと 紙の 右の 余白が ずれるだけ。 */
+    /* 両端の 列を 足した 余白の 分だけ 広げ、一番 広い 列から 引く（％・合計は 同じ） */
+    function hashiHaba(w, mm) {
+      var out = w.slice(), n = out.length, t = (HASHI_MM - 1.2) / mm * 100;
+      if (n < 2) return out;
+      var hiro = out.indexOf(Math.max.apply(null, out));
+      spec.items.forEach(function (k, i) { if (COLS.roleOfIn(spec, k) === 'memo') hiro = i; });
+      spec.items.forEach(function (k, i) { if (COLS.roleOfIn(spec, k) === 'amount' && i > 0 && i < n - 1 && out[i] * mm / 100 >= 30) hiro = i; });
+      [0, n - 1].forEach(function (i) {
+        var r = COLS.roleOfIn(spec, spec.items[i]);
+        if (i === hiro || r === 'tax' || (r === 'amount' && out[i] * mm / 100 >= 30)) return;
+        /* 番号は 左の 線から 書く＝桁が 入る 分だけ 要る（ふつうは 今の 幅で 足りる） */
+        var ta = r === 'index' ? Math.max(0, (HASHI_MM + String(lines.length).length * 1.95 + 0.8) / mm * 100 - out[i]) : t;
+        out[i] += ta; out[hiro] -= ta;
+      });
+      /* 一番 右の 額が 入り切らないと 右の 線を 越える＝桁が 多い 紙だけ 要る 分を 広げる（ふつうの 額では 動かない） */
+      var mg = COLS.roleOfIn(spec, spec.items[n - 1]);
+      if ((mg === 'amount' || mg === 'tax') && hiro !== n - 1) {
+        var gaku = (tax && tax.lines || []).map(function (x) { return Math.abs(Number(x.amount) || 0) * (mg === 'tax' ? 0.1 : 1); });
+        gaku.push(Math.abs(Number(tax && (mg === 'tax' ? tax.taxTotal : tax.subtotal)) || 0));
+        var ji = comma(Math.round(Math.max.apply(null, gaku))), iru = (ji.replace(/,/g, '').length * 1.95 + (ji.split(',').length - 1) * 0.8 + 1.3 + HASHI_MM + 1.2) / mm * 100;
+        if (iru > out[n - 1]) { out[hiro] -= iru - out[n - 1]; out[n - 1] = iru; }
+      }
+      return out;
+    }
     function gapR(sp, i) {
       var items = (sp && sp.items) || [];
       if (i < 0 || i + 1 >= items.length) return '';
@@ -933,7 +965,10 @@
            ★担当者が居る時は 会社行に 御中を付けない★＝二重敬称（御中＋様）を作らない */
         + (function () {
           var ad = DOC.addresseeOf(p);
-          return '<div class="to-name">' + (esc(ad.line1) || '（取引先が未選択）')
+          /* 相手の名前と 自社の名前が 両方 長いと、内側へ 寄せた 分で 横に ぶつかる＝その 紙だけ 相手の 字を 2pt 下げる */
+          var haba = function (t) { return Array.from(String(t || '')).reduce(function (a, c) { return a + (c.charCodeAt(0) < 256 ? 0.6 : 1); }, 0); };
+          var semai = !TH.kyuKao && haba(ad.line1 + (ad.honor1 ? '　' + ad.honor1 : '')) * 4.94 + haba(g.yago) * 3.88 > 178;
+          return '<div class="to-name"' + (semai ? ' style="font-size:12pt"' : '') + '>' + (esc(ad.line1) || '（取引先が未選択）')
             + (ad.honor1 ? '　' + esc(ad.honor1) : '') + '</div>'
             + (ad.line2 ? '<div class="to-sub">' + esc(ad.line2)
               + (ad.honor2 ? '　' + esc(ad.honor2) : '') + '</div>' : '');
@@ -1192,7 +1227,7 @@
       if (!rows) rows = '<tr><td class="r-none" colspan="3">区分はまだありません</td></tr>';
       return '<div class="bd"><div class="bd-h">（内訳）</div>'
         /* ★列の幅を決める★＝見出しと本文が必ず同じ幅で並ぶ（auto だと毎回 幅が動いてずれて見える） */
-        + '<table class="rates">'
+        + '<table class="rates' + (!TH.kyuKao && Math.abs(Number(tax.subtotal) || 0) >= 1e7 ? ' rates-f' : '') + '">'
         + '<colgroup><col class="rc-k"><col class="rc-n"><col class="rc-n"></colgroup>'
         + '<thead><tr><th class="rt-l">区分</th><th class="rt-r">対象額</th><th class="rt-r">消費税</th></tr></thead>'
         + '<tbody>' + rows + '</tbody></table></div>';
@@ -1702,6 +1737,21 @@
       /* ★消費税の 右に すきま★（2026-09-10 司さん「消費税を もう少し 金額側に 寄せて 間をもって」）
          ＝右寄せの 数字が 右へ 寄り切らない＝金額の 側に 寄る。 */
       '.items .c-gap-r,.items tfoot .r-sum td.c-gap-r{padding-right:5mm;}',
+      (TH.kyuKao ? '' : ['.items', '.ded', '.sums', '.bsum', '.rates'].map(function (t) {
+        return '.sheet ' + t + ' tr>:first-child:not(.c-empty){padding-left:' + HASHI_MM + 'mm;}'
+          + '.sheet ' + t + ' tr>:last-child:last-child{padding-right:' + HASHI_MM + 'mm;}';
+      }).join('') + '.sheet .bd .bd-h{padding-left:' + HASHI_MM + 'mm;}'
+        + '.sheet .rates col.rc-k{width:27.8mm;}.sheet .rates col.rc-n{width:20.2mm;}.sheet .rates col.rc-n:last-child{width:22mm;}'
+        /* 1千万円から 上は 決まった 幅に 入らない＝中身に 合わせる */
+        + '.sheet .rates-f{table-layout:auto;}.sheet .rates-f col.rc-k,.sheet .rates-f col.rc-n,.sheet .rates-f col.rc-n:last-child{width:auto;}.sheet .rates-f th,.sheet .rates-f td{white-space:nowrap;}'
+        /* 番号など 中央寄せの 列が 一番 左に 来た 時は 左の 線から */
+        + '.sheet .items tr>.c-center:first-child,.sheet .items tr>[style*="align:center"]:first-child{text-align:left!important;}'
+        + '.sheet .meta{right:' + (10 + HASHI_MM) + 'mm;}@media print{.sheet .meta{right:' + (12 + HASHI_MM) + 'mm;}}'
+        + '.sheet .party td.party-to,.sheet .party td.party-mid,.sheet .st,.sheet .pageno,.sheet .rc-but,.sheet .rc-stamp,.sheet .rc-ack,.sheet .rc-way{padding-left:' + HASHI_MM + 'mm;box-sizing:border-box;}'
+        /* 内側へ 寄せた 分は 反対側へ 伸ばす＝長い 名前の 折れを 増やさない */
+        + '.sheet .from-box{margin-left:-' + HASHI_MM + 'mm;}.sheet .to-name,.sheet .to-sub,.sheet .to-subject{margin-right:-' + HASHI_MM + 'mm;}'
+        + '.sheet .cont,.sheet .party td.party-from{padding-right:' + HASHI_MM + 'mm;}'
+        + '.sheet .grand{margin-left:' + HASHI_MM + 'mm;width:calc(100% - ' + HASHI_MM + 'mm);}.sheet .party-mid .grand{margin-left:0;width:100%;}'),
       '.c-empty{text-align:center;color:' + SUB + ';padding:6mm 2mm;}',
 
       /* ★足元＝左に振込先／右に合計（表の2列＝文が縦に割れない）★ */
@@ -1863,7 +1913,7 @@
          ＝separate に戻してから余白を付ける。 */
       /* ★備考の 箱は 振込先と 同じ 見た目★（2026-09-10）＝新しい 顔を 作らない。 */
       '.note-bank,.note-memo{display:table;border-collapse:separate;border:' + HAIR + ' solid ' + LINE + ';',
-      'background:' + TH.headBg + ';border-radius:1.5mm;padding:2.4mm 4mm;margin:0 0 2.4mm;}',
+      'background:' + TH.headBg + ';border-radius:1.5mm;padding:2.4mm ' + (TH.kyuKao ? 4 : HASHI_MM) + 'mm' + ';margin:0 0 2.4mm;' + (TH.kyuKao ? '' : 'border-spacing:0 2px;') + '}',
       '.note-bank .note-h,.note-memo .note-h{margin-bottom:1.6mm;}',
       /* ★空の 備考の枠★＝手で 書き足せる 広さ（2行ぶん） */
       '.note-mb{min-height:40px;}',

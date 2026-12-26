@@ -113,7 +113,7 @@ const tax = TAX.compute({ lines, taxMode: 'exclusive', rounding: 'floor' });
 const kin = { items: ['項目', '金額', '備考'], widths: {}, aligns: {} };
 const KUMI = ['std1', 'elegant', 'koujo', 'std1memo', 'genba', 'koujomemo'].map((id) => [id, TPL.get(id).cols, TPL.get(id).theme]).concat([['型3備考', kin, TPL.get('std1').theme]]);
 /* 新しい 紙から 札と 余白の class だけ 戻すと 前の 紙と 1字も 違わない＝他は 何も 変わっていない */
-const naosu = (h) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/ c-gap-r/g, '').replace(/ご(請求|見積)金額/g, '御$1金額');
+const naosu = (h) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/ c-gap-r/g, '').replace(/(<th class="c-col" style="width:)[\d.]+%/g, '$1%').replace(/ご(請求|見積)金額/g, '御$1金額');
 for (const doc of ['invoice', 'quote', 'delivery']) {
   const warui = [], fuda = [];
   for (const [id, cols, th] of KUMI) for (const n of [1, 45]) {
@@ -121,6 +121,10 @@ for (const doc of ['invoice', 'quote', 'delivery']) {
     const o = (theme) => ({ inv: { doc_type: doc, no: 'X-1', issue_ymd: '2026-12-25', tax_mode: 'exclusive', template_id: id, lines: L, data: {} }, tax: n === 1 ? tax : TAX.compute({ lines: L, taxMode: 'exclusive', rounding: 'floor' }), cols, theme, partner: { name: 'A', keisho: '御中' }, org: { yago: '見本', invoiceNo: 'T9000000000009' } });
     const a = PAPER.build(o(th)).html, b = PAPER.build(o(Object.assign({}, th, { kyuKao: true }))).html;
     if (naosu(a) !== naosu(b)) warui.push(id + n);
+    /* 列の 幅は 両端の 余白（KAMI-HASHI）で 動く＝合計は 100% の まま・1列の 動きは 2列ぶん（3.6mm）まで。前の 紙は 3mm の 決めを 持たない */
+    const hb = (h) => [...h.matchAll(/<th class="c-col[^"]*" style="width:([\d.]+)%/g)].map((m) => Number(m[1])), wa = hb(a), wb = hb(b);
+    if (!wa.length || wa.length !== wb.length || wa.some((v, i) => Math.abs(v - wb[i]) > 1.9) || Math.abs(wa.reduce((x, y) => x + y, 0) - wb.reduce((x, y) => x + y, 0)) > .01) warui.push('幅 ' + id + n);
+    if (!/\.sheet \.items tr>:last-child:last-child\{padding-right:3mm;\}/.test(a) || /padding-right:3mm/.test(b)) warui.push('端 ' + id + n);
     if (/御(請求|見積)金額/.test(a)) fuda.push(id + n);
     const xa = JSON.stringify(AOA.build(o(th)).aoa), xb = JSON.stringify(AOA.build(o(Object.assign({}, th, { kyuKao: true }))).aoa);
     if (naosu(xa) !== naosu(xb)) warui.push('Excel ' + id + n);
