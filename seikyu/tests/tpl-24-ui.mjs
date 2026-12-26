@@ -311,7 +311,7 @@ const yomu = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const APP = yomu('seikyu/js/seikyu-app.js'), STORE = yomu('seikyu/js/seikyu-store.js');
 const ZENKAI = 'if (kaishaEranda && (!erandaAt || /^k-/.test(org0.invoiceTemplate))) return null;';
 const KOWASU = [
-  ['k- の 組を 選べない 姿に 戻す', 'seikyu-app.js', APP, 'var nid = TPL.kumiId(tkKumi);', "var nid = TPL.kumiId(tkKumi); if (/^k-/.test(nid)) nid = 'std1';", '24'],
+  ['k- の 組を 選べない 姿に 戻す', 'seikyu-app.js', APP, 'var nid = TPL.kumiId(c);', "var nid = TPL.kumiId(c); if (/^k-/.test(nid)) nid = 'std1';", '24'],
   ['控えを しまわない', 'seikyu-store.js', STORE, 'row.data = retsuHikae(row, cols);', '', '24'],
   ['控えを 手元で 外さない', 'seikyu-store.js', STORE, 'return (r.data || []).map(hikaeHazusu);', 'return r.data || [];', '24'],
   ['手直しの 列の 控えを 押すたびに 空にする', 'seikyu-app.js', APP, 'if (chigau) colsUndo = { tpl: mae.template, cols: maeCols };', 'colsUndo = chigau ? { tpl: mae.template, cols: maeCols } : null;', 'hoka'],

@@ -46,11 +46,20 @@
     return /23505/.test(s) || /duplicate key|uq_pay_invoices_no/i.test(String((e && e.message) || ''));
   }
 
+  /** p が 終わるか ms 経つまで 待つ */
+  function matsuMade(p, ms) {
+    return new Promise(function (res) {
+      var t = global.setTimeout(res, ms);
+      p.then(function () { global.clearTimeout(t); res(); });
+    });
+  }
+
   function create(opts) {
     opts = opts || {};
+    var ptMae = {};      /* 取引先id → 今 走っている 最後の patch（C10） */
     var sb = opts.client;
     var suite = opts.suite || null;
-    if (!sb) throw new Error('SeikyuStore.create: client(supabaseクライアント) が必要です');
+    if (!sb) throw new Error('SeikyuStore.create: client が必要です');
     var DOC = global.SeikyuDoc;
     if (!DOC) throw new Error('seikyu-doc.js を先に読んでください');
 
@@ -372,19 +381,33 @@
             });
           });
         },
-        /* ★丸ごと置換しない★ 既存の data（他の画面が入れた名称・住所など）を残して足す */
+        /* ★丸ごと置換しない★ 既存の data（他の画面が入れた名称・住所など）を残して足す。
+           add が 関数なら ★今 読み直した data を 渡して 足す物を 作らせる★（paper の 中の 一部だけ 重ねる 時・TPL-AITE C6） */
         patch: function (id, add) {
           if (!suite) return Promise.resolve({ ok: false, reason: '共有データ層がありません' });
-          return suite.partners.list().then(function (list) {
-            var cur = list.filter(function (x) { return x.id === id; })[0];
-            if (!cur) return { ok: false, reason: 'この取引先が見つかりません' };
-            var data = Object.assign({}, cur.data || {}, add || {});
-            /* ★読んでから書くまでに 別の端末で 消された時は 共有層が {reason:'deleted'} を返す（生き返らせない）＝画面の字にする */
-            return Promise.resolve(suite.partners.upsert({ id: id, sort: cur.sort, data: data })).then(function (w) {
-              return (w && w.ok === false && w.reason === 'deleted') ? { ok: false, reason: 'この取引先は他の端末で消されています' } : w;
+          var yomiKaki = function () {
+            return suite.partners.list().then(function (list) {
+              var cur = list.filter(function (x) { return x.id === id; })[0];
+              if (!cur) return { ok: false, reason: 'この取引先が見つかりません' };
+              var data = Object.assign({}, cur.data || {}, (typeof add === 'function' ? add(cur.data || {}) : add) || {});
+              /* ★読んでから書くまでに 別の端末で 消された時は 共有層が {reason:'deleted'} を返す（生き返らせない）＝画面の字にする */
+              return Promise.resolve(suite.partners.upsert({ id: id, sort: cur.sort, data: data })).then(function (w) {
+                return (w && w.ok === false && w.reason === 'deleted') ? { ok: false, reason: 'この取引先は他の端末で消されています' } : w;
+              });
             });
-          });
+          };
+          /* ★同じ 相手の 前の 1本を 待ってから 読み書き★（TPL-AITE C10）＝重なると 後の 1本が 前の 1本の 欄を 古い 値で 上書きした。
+             待つのは 前の 1本が ★読み書きを 始めてから★ patchMachi まで（返らない 1本で ずっと 止まらない） */
+          var mae = ptMae[id], hajime, p;
+          if (mae) {
+            hajime = mae.hajime.then(function () { return matsuMade(mae.owari, api.partners.patchMachi); });
+            p = hajime.then(yomiKaki);
+          } else { hajime = Promise.resolve(); p = yomiKaki(); }
+          var ima = ptMae[id] = { hajime: hajime, owari: p.then(function () {}, function () {}) };
+          ima.owari.then(function () { if (ptMae[id] === ima) delete ptMae[id]; });
+          return p;
         },
+        patchMachi: 20000,
         /* ★取引先を 消す★（司さん 2026-10-23 ⑤「取引先を削除できるようにしろ」）
            ＝共有層（js/suite-data.js の partners.remove）を ★呼ぶだけ★＝行は 消さず deleted_at を 立てる（論理削除）。
            ★出した請求書・下書きは 1通も 触らない★（pay_invoices は そのまま＝partner_id も 写しも 残る）。 */
