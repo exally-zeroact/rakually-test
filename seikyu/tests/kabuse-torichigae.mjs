@@ -24,6 +24,9 @@ async function boot(machi, kowasu) {
     { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/seikyu/index.html' });
   const win = dom.window, doc = win.document;
   win.fetch = () => Promise.reject(new Error('no net')); win.scrollTo = () => {}; win.confirm = () => true;
+  /* ★画面の 今日を 2026-12-15 に 合わせる★（番号は 今日の 年月で 付く＝年を またいだ 2027-01-01 から 正「202612-003」と 食い違った）。時計は 進む まま */
+  const HonD = win.Date, zure = new HonD(2026, 11, 15, 12).getTime() - HonD.now();
+  win.Date = class extends HonD { constructor(...a) { if (a.length) super(...a); else super(HonD.now() + zure); } static now() { return HonD.now() + zure; } };
   for (const m of HTML.matchAll(/<script src="([^"]+)"><\/script>/g)) {
     const src = m[1].split('?')[0];
     if (/^https?:/.test(src) || ['supa-config.js', 'auth.js', 'env-badge.js'].includes(src.split('/').pop())) continue;
