@@ -129,7 +129,7 @@ const SHIKEN = [
     t.$('b-bank-save').click(); await nemuru(40);   /* 読み直す 前の 画面で 押せても 書かない */
     const b = await yominaosu(t, kw); b.doc.querySelector('[data-scr="scr-set"]').click(); await nemuru(30);
     ok(b.$('s-bank').value.includes('2222222'), '★B の 欄★'); b.$('b-bank-save').click(); await nemuru(40);
-    eq(b.$('bank-ok').textContent.trim(), '保存しました。', '前提：しまえた');
+    eq(b.$('b-bank-save').textContent.trim(), '保存しました', '前提：しまえた');
     eq(b.sb.T.pay_org[1].data.bank, '見本銀行　西支店　普通　2222222　カ）ビー', '★B の 口座★'); nashi(b.sb.uB(), 'B の 行');
   }],
   ['3 しまいの 返事待ちに 発行 → 切れる → B で 入る → 返事が 落ちる → B の 倉庫に 1行も 増えない', async (kw) => {

@@ -203,12 +203,12 @@ async function run(label, o) {
 if (SELF) {
   const CALL = "if (id === 'scr-edit') { aiteYomiNoAto(); kamiIma(); fitPreview(); }";
   const HINT = '      aiteSelectWoKaku();\n      aiteHintWoKaku();\n';
-  const DEL = "        try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }\n        box('pt-list-ok', '「' + nm + '」を取引先から削除しました";
+  const DEL = "        try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }\n        box('pt-list-ok', '');\n      });";
   ok(APP.includes(CALL), '★直しの 行が 見つからない（自己確認が 空回り する）★');
   const cases = [
     ['入力に 入る 時に 選びを 描き直さない', { app: APP.replace(CALL, "if (id === 'scr-edit') { kamiIma(); fitPreview(); }") }],
     ['入力に 入る 時に 0社の 注意書きと 作る 欄を 描き直さない', { app: APP.replace(HINT, '      aiteSelectWoKaku();\n') }],
-    ['消した 後に 一覧の 絞り込みを 描き直さない', { app: APP.replace(DEL, "        box('pt-list-ok', '「' + nm + '」を取引先から削除しました") }],
+    ['消した 後に 一覧の 絞り込みを 描き直さない', { app: APP.replace(DEL, "        box('pt-list-ok', '');\n      });") }],
   ];
   ok(APP.includes(HINT), '★入る 時の 注意書きの 描き直しの 行が 見つからない★');
   ok(APP.includes(DEL), '★消した 後の 描き直しの 行が 見つからない★');

@@ -118,7 +118,7 @@ async function retsuWoTasu(r) {
     eq(ji(r, 'col-err'), '', '列「' + c + '」を 足せない');
   }
   r.doc.getElementById('b-set-save').click();
-  await matsu(() => /保存しました/.test(ji(r, 'set-ok')), () => '★設定の 保存が 通っていない★ ' + ji(r, 'set-err'));
+  await matsu(() => /^保存しました$/.test(ji(r, 'b-set-save')), () => '★設定の 保存が 通っていない★ ' + ji(r, 'set-err'));
 }
 
 /** 1行目の 欄（列の 名前で 引く） */

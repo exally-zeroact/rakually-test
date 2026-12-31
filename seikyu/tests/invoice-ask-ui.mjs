@@ -254,7 +254,7 @@ if (process.argv.includes('--self-test')) {
     A._fillEdit();
     ok(/この請求書の件名は？/.test(txt()), '★印を消しても 聞き直さない＝印が 効いていない★');
   });
-  T('★自② 「押すと直せます」で 聞き直せる', () => {
+  T('★自② 「答えた物」を 押すと 聞き直せる', () => {
     reset();
     click('[data-iask-ok="subject"]');
     click('[data-iask-ok="due"]');

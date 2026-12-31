@@ -116,7 +116,7 @@ async function settei(r) {
 }
 async function hozon(r) {
   r.$('b-set-save').click(); await sleep(150);
-  ok(/保存しました/.test(r.$('set-ok').textContent), '★設定の 保存が 通らない★ ' + r.$('set-err').textContent);
+  ok(/^保存しました$/.test(r.$('b-set-save').textContent), '★設定の 保存が 通らない★ ' + r.$('set-err').textContent);
 }
 /** 釦の 姿（on と aria-pressed が 揃って いる 物）＝「型|No.|備考|控除」 */
 function sugata(r) {

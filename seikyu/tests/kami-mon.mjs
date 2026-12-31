@@ -127,7 +127,6 @@ const f = 'seikyu-app.js';
 const KOWASHI = [
   { ate: '1 ', na: '② 渡す 直前の 門', f, from: "var dame = mon ? mon() : '';\n      if (dame) { box(okId", to: "var dame = '';\n      if (dame) { box(okId" },
   { ate: '1 ', na: 'あ 返事待ち', f, from: 'if (hakkoMachi(o.held)) return KAMI_MACHI;', to: '' },
-  { ate: '1 ', na: '「作っています」を 消す', f, from: "if (dame) { box(okId, ''); shiraseObi(dame); return; }", to: 'if (dame) { shiraseObi(dame); return; }' },
   { ate: '2 ', na: '発行で 帯を 消す', f, from: 'tabi.parentNode.removeChild(tabi);', to: '' },
   { ate: '2 ', na: 'その 1通の 帯だけ', f, from: 'if (tabi && tabi._kami && hakkoMachi(tabi._kami))', to: 'if (tabi)' },
   { ate: '2b', na: '③ 見るだけの 帯の 門', f: 'seikyu-out.js', from: '{ text: text, mae: mae });\n  }\n  /* ★領収書', to: '{ text: text });\n  }\n  /* ★領収書' },

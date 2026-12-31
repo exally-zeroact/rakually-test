@@ -14,11 +14,11 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../img/favicon-16.png?v=c6856bdb">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- ★字体の CSS は給与と同じ手元の1枚（外の CSS を待って画面が止まっていた・中の訳は kyuyo/css/fonts-google.css の頭） -->
-<link rel="stylesheet" href="../kyuyo/css/fonts-google.css?v=f00fa4a6">
+<link rel="stylesheet" href="../kyuyo/css/fonts-google.css?v=2f18166a">
 <!-- ★見た目の本体はスイート共通の皮。請求書の app.css は差分だけ（読む順は皮が先） -->
-<link rel="stylesheet" href="../css/rakunally-ui.css?v=f00fa4a6">
-<link rel="stylesheet" href="css/app.css?v=f00fa4a6">
-<link rel="stylesheet" href="../css/botan-takasa.css?v=f00fa4a6">
+<link rel="stylesheet" href="../css/rakunally-ui.css?v=2f18166a">
+<link rel="stylesheet" href="css/app.css?v=2f18166a">
+<link rel="stylesheet" href="../css/botan-takasa.css?v=2f18166a">
 </head>
 <body>
 
@@ -64,7 +64,6 @@
       <p class="list-sum" id="list-sum"></p>
       <!-- ★この字は JS（seikyu-app.js の drawDocWords）が 必ず 上書きする★
            ＝2か所で 別々に 直すと 片方が 残る。ここは 出るまでの つなぎ。 -->
-      <p class="hint" id="list-hint">出した請求書も、あとから中身を直せます。番号は同じ物を二度使いません。</p>
       <div class="bad" id="list-err" style="display:none"></div>
       <!-- ★保存できなかった 1通★ 2026-10-14＝1通ごとに 覚え、保存が 通るまで 消さない（drawOchita） -->
       <div class="warn" id="list-ochita" style="display:none"></div>
@@ -163,7 +162,6 @@
         <button class="btn-ghost" type="button" id="b-delivery">納品書</button>
         <button class="btn-ghost" type="button" id="b-xlsx">Excel</button>
       </div>
-      <p class="hint">「印刷 / 送る」は PDF を 作って 開きます（印刷・保存・送るは その画面から）。Excel は この端末の「ファイル」（ダウンロード）に 落ちます。</p>
       <div class="bad" id="lv-err" style="display:none"></div>
       <div class="ok" id="lv-ok" style="display:none"></div>
       <div class="pv-wrap" id="lv-wrap"><iframe class="pv" id="lv" title="請求書の紙"></iframe></div>
@@ -251,7 +249,6 @@
         <select class="finput" id="e-partner"></select>
         <!-- ★取引先ごとに 紙を 変えられる事を ここで 言う★（司さん 2026-09-05
              「上の だれにの 横に 取引先ごとに 請求書は 選べますって いるやろ」） -->
-        <p class="hint">相手ごとに 別の 紙の様式に 出来ます（この相手だけ 項目を 変える事も できます）。</p>
         <p class="hint" id="e-partner-hint" style="display:none"></p>
         <div class="pt-new" id="pt-new" style="display:none">
           <input class="finput" id="pt-new-name" type="text" placeholder="会社名を入れてください">
@@ -271,6 +268,7 @@
             <button class="mini" type="button" id="b-no-edit">変える</button>
           </div>
           <input class="finput" id="e-no" type="text" style="margin-top:6px;display:none">
+          <p class="hint" id="e-no-hint"></p>
         </div>
       </div>
     </div>
@@ -338,7 +336,7 @@
              実物: 例野工業「控除明細／弁当代 紅林 11,340」小計292,600 − 11,340 ＝ 281,260
          ★名前は会社が決める★（「弁当代」「立替」は現場の言い方＝器に焼き込まない） -->
     <div class="card" id="ded-card">
-      <div class="card-h">控除</div>
+      <div class="card-h">控除（税込の合計から引く）</div>
       <div id="ded-list"></div>
       <button class="btn-add" type="button" id="b-ded-add">＋ 控除の行を足す</button>
       <p class="hint" id="ded-why"></p>
@@ -419,13 +417,11 @@
           <option value="exclusive">税抜で入れる（消費税を足す）</option>
           <option value="inclusive">税込で入れる（中から消費税を出す）</option>
         </select>
-        <p class="hint" id="e-taxmode-hint"></p>
       </div>
       <div class="frow">
         <label class="check"><input type="checkbox" id="e-gensen"><span>源泉徴収する<span class="guess-tag" id="tag-gensen" style="display:none">前回から</span></span></label>
         <p class="hint" id="e-gensen-hint"></p>
       </div>
-      <p class="hint">税の入れ方・円未満の丸め方・紙の様式は「設定」で1回 決めたら、以後は聞きません。</p>
     </details>
 
     <div class="card">
@@ -443,9 +439,6 @@
         <button class="btn-primary btn-big" type="button" id="b-e-okuru" style="display:none">📄 印刷 / 送る</button>
         <button class="btn-ghost btn-big" type="button" id="b-save">保存</button>
       </div>
-      <p class="hint">「発行する」を 押すと その時の 中身が そのまま 固まって 発行済みになります
-        （番号が 決まります。中身は あとからでも 直せます。消す事だけ 出来ません＝間違えた時は「取り消し」で 出し直します）。
-        押すまでは 下書きです＝何度でも 直せます。</p>
       <p class="why" id="act-why"></p>
       <div class="ok" id="edit-ok" style="display:none"></div>
       <!-- ★12-21 SLIM-A＝「出来た紙を見る」（after-issue）は 消した＝発行した 後は 上の［印刷 / 送る］が 出る（押す物が 無くならない） -->
@@ -509,7 +502,6 @@
     <div class="set-panel on" data-setseg="torihiki" id="set-p-torihiki" role="tabpanel">
       <div class="card">
         <div class="card-h">取引先</div>
-        <p class="hint">請求書を出す相手の一覧です。押すと開いて、敬称・住所・支払いの約束・この相手だけの紙を決められます。</p>
         <!-- ★1社ずつ 選ぶ 選び箱は やめた★（司さん 2026-10-23 ⑥＝手本の 会社マスタと 同じ 札の 一覧）
              ★s-partner は 中で 動く 相手の 印として 残す★（見せない）＝前の 関数は ぜんぶ これを 読む。 -->
         <select class="finput" id="s-partner" style="display:none" aria-hidden="true" tabindex="-1"></select>
@@ -545,15 +537,14 @@
           <div id="s-pt-tpl-box" style="display:none">
             <div class="tpl-kumi" id="s-pt-tpl"></div>
           </div>
-          <div class="ok" id="s-pt-tpl-ok" style="display:none"></div>
           <div class="bad" id="s-pt-tpl-err" style="display:none"></div>
           <div class="btn-row" id="s-pt-tpl-btns" style="display:none">
-            <button class="btn-primary" type="button" id="b-pt-tpl-save">保存</button>
+            <button class="btn-primary btn-zumi" type="button" id="b-pt-tpl-save">保存</button>
             <button class="btn-ghost" type="button" id="b-pt-tpl-modosu">会社と同じ紙に戻す</button>
           </div>
           <div id="pt-ask-set"></div>
           <details class="pt-all" id="pt-all">
-            <summary>ぜんぶ見る（聞かれていない物も ここで直せます）</summary>
+            <summary>ぜんぶ見る</summary>
             <div class="frow2">
               <div class="frow">
                 <div class="flabel">敬称</div>
@@ -569,7 +560,6 @@
             <div class="frow">
               <div class="flabel">住所</div>
               <input class="finput" id="s-paddr" type="text" placeholder="例：東京都架空区見本台1-1">
-              <p class="hint">自社の Excel の様式を使う時だけ 出ます。</p>
             </div>
             <!-- ★聞く順からは外したが 画面からは消さない★（指示役 2026-08-18）
                  ＝入れてある会社が「無くなった」と思う／郵送・電話に使う人が居る。
@@ -586,7 +576,6 @@
                 <input class="finput" id="s-ptel" type="tel" placeholder="例：090-0000-0000">
               </div>
             </div>
-            <p class="hint">郵便番号と電話番号は 出ません（連絡用の控えです）。</p>
             <div class="frow2">
               <div class="frow">
                 <div class="flabel">取引先コード</div>
@@ -601,11 +590,10 @@
             <div class="frow">
               <div class="flabel">この相手のインボイス登録番号</div>
               <input class="finput" id="s-pinvoice" type="text" inputmode="numeric" placeholder="T のあと 13桁">
-              <p class="hint" id="s-pinvoice-hint">紙には出ません。控えとして持っておく欄です。</p>
+              <p class="hint" id="s-pinvoice-hint"></p>
             </div>
             <div class="frow">
               <label class="check"><input type="checkbox" id="s-pgensen"><span>この取引先は源泉徴収の対象（新しく作る1通に最初から入る）</span></label>
-              <p class="hint">対象かどうかは相手（払う側）が決めます。1通ごとに変える時は、入力の「細かく決める」から。</p>
             </div>
             <!-- ★この相手だけの紙★（司さん 2026-08-29
                  「これは取引先ごとに請求書の様式をちゃんと設定できてる前提やけど その認識で合ってるか？」
@@ -669,7 +657,6 @@
       <div class="card">
         <div class="card-h">自社の情報（紙に刷られる物）</div>
         <div id="org-view"></div>
-        <p class="hint">会社の情報は 1か所にまとめています。直すと 他の紙にも同じように出ます。</p>
         <div class="btn-row">
           <!-- ★飛び先は Rakunally の入口の「共有データ＞会社」。会社マスタは1か所だけ（二つ目の編集を作らない）★ -->
           <a class="btn-ghost" style="text-decoration:none;display:inline-block" href="../index.html#kaisha?back=seikyu">会社の情報を直す</a>
@@ -691,25 +678,22 @@
              ⇒ 1口座 1行の 欄を 並べ、「＋ 口座を 足す」で 増やす。
                ★倉庫の 形は 変えない★＝つないで 改行1つで しまう（bankLines が そのまま 読む）。 -->
         <div class="frow">
-          <div class="flabel">お振込先（紙に出ます）<span class="hint2">1つの口座＝紙の1行</span></div>
+          <div class="flabel">お振込先（紙に出ます）</div>
           <div id="s-bank-list"></div>
           <div class="btn-row">
             <button class="btn-ghost" type="button" id="b-bank-add">＋ 口座を足す</button>
           </div>
-          <p class="hint">1つの口座が そのまま 紙の1行に なります（勝手に 折り返しません）。</p>
           <!-- ★倉庫へ しまう 形★＝画面から 組み立てる（人は 触らない） -->
           <input id="s-bank" type="hidden">
         </div>
         <div class="btn-row">
-          <button class="btn-primary" type="button" id="b-bank-save">保存</button>
+          <button class="btn-primary btn-zumi" type="button" id="b-bank-save">保存</button>
         </div>
-        <div class="ok" id="bank-ok" style="display:none"></div>
         <div class="bad" id="bank-err" style="display:none"></div>
       </div>
 
       <div class="card">
         <div class="card-h">角印（会社の印）</div>
-        <p class="hint">紙の自社名の下に、薄く重ねて刷ります。PNG か JPEG の画像を選んでください（背景が透けている PNG がいちばんきれいです）。</p>
         <!-- ★★撮り方の 説明★★（司さん 2026-09-10
                「なら 説明書きしとけ／★影がないように★と ★明るさや色の調整を できるだけ★ しとけって
                  大きさは どんな大きさでも 大丈夫なんやろ？」）
@@ -727,7 +711,7 @@
         </ul>
         <div class="seal-row">
           <img class="seal-pv" id="seal-pv" alt="角印の下見" style="display:none">
-          <span class="hint" id="seal-none">まだ入れていません（印を押さずに刷ります）。</span>
+          <span class="hint" id="seal-none">まだ入れていません。</span>
         </div>
         <div class="frow2">
           <div class="frow">
@@ -757,7 +741,6 @@
              重ねたくない会社は 左に置ける。そこから 横・縦に mm でずらせる（＋は 右／下）。 -->
         <details class="more" id="seal-pos-box">
           <summary class="more-s">印の場所を 決める（紙の上を つまんで動かす）</summary>
-          <p class="hint">紙の絵の中で 印を つまんで（指でも マウスでも）動かせます。押した所に 置く事もできます。</p>
           <div class="seal-stage" id="seal-stage">
             <iframe class="seal-paper" id="seal-paper" title="紙の下見" tabindex="-1"></iframe>
             <img class="seal-drag" id="seal-drag" alt="" draggable="false">
@@ -778,7 +761,7 @@
           <p class="hint" id="seal-pos-why"></p>
         </details>
         <div class="btn-row">
-          <button class="btn-primary" type="button" id="b-seal-save">保存</button>
+          <button class="btn-primary btn-zumi" type="button" id="b-seal-save">保存</button>
           <button class="bdel" type="button" id="b-seal-clear">印を消す</button>
         </div>
         <p class="why" id="seal-why"></p>
@@ -788,9 +771,6 @@
 
       <div class="card">
         <div class="card-h">自社の請求書（Excel）を使う</div>
-        <p class="hint">いつも使っている Excel の請求書を そのまま使えます。
-          読み込むと、どのセルに 何を入れるかを 当てて 見せます。合っていれば「この形で使う」を押してください。
-          使うのは Excelに書き出す時です（紙・PDFは これまで通り）。</p>
         <!-- ★ここも 同じ★＝ブラウザの 英語の ボタンを 出さない（司さん 2026-09-10）。
              ★作る道が 2本 在る時は 両方 直す★＝判子だけ 直すと ここに 英語が 残る。 -->
         <div class="frow">
@@ -856,7 +836,6 @@
         <summary class="more-s">詳しい設定（紙の行数・明細の列）</summary>
 
         <div class="sub-h">紙の行数</div>
-        <p class="hint">明細が少ない月でも、枠の分だけ空の行を残して刷ります。</p>
         <div class="frow2">
           <div class="frow">
             <div class="flabel">明細の枠（行）</div>
@@ -873,7 +852,6 @@
         <p class="hint" id="s-rows-note"></p>
 
         <div class="sub-h">明細の列</div>
-        <p class="hint">請求書に並べる列は、会社ごとに自由に決められます。足す・消す・並べ替える・幅を変える・揃えを変える。知らない名前の列（例：行き先・距離・担当者）も足せます。</p>
         <div id="col-list"></div>
         <div class="btn-row">
           <input class="finput" id="col-new" type="text" placeholder="例：行き先" style="flex:1 1 150px">
@@ -912,7 +890,6 @@
           <label class="flabel" style="display:block">
             <input type="checkbox" id="s-reset"> 年（または年月）が変わったら 1 に戻す
           </label>
-          <p class="hint">戻さない場合は、年をまたいでも通し番号が続きます。どちらでも 同じ番号を 二度 出すことはありません。</p>
         </div>
         <div class="frow2">
           <div class="frow">
@@ -927,14 +904,11 @@
             <select class="finput" id="s-round"></select>
           </div>
         </div>
-        <p class="hint">決めるのは 丸め方だけです（税率ごとの合計は 国の定めどおり）。</p>
         <div class="frow">
           <label class="check"><input type="checkbox" id="s-carry"><span>紙に「繰越」を出す（前回請求額・入金額・繰越額）</span></label>
-          <p class="hint" id="s-carry-hint">毎月まとめて払われる相手に使います。入金が読めない時は、0と書かず「未確認」と出します。</p>
         </div>
         <div class="frow">
           <label class="check"><input type="checkbox" id="s-voidpay" checked><span>取り消した請求書に残っている入金を、同じ取引先のほかの請求書に充てる</span></label>
-          <p class="hint">入れると、返金を記録するまで相手から預かっている額として数えます（取り消して出し直しても二重に請求しません）。切ると、取り消した請求書の入金は無かったものとして数えます。一覧の入金の状態と繰越の両方に効きます。切の時、取り消した請求書の入金を返金した記録がある取引先は、どの返金か分からないので「未確認」にして発行を止めます。</p>
         </div>
 
         <!-- ★紙の書き方（会社ごとに選べる）★（指示役 2026-08-28「カスタム性があるようにしろや」）
@@ -943,7 +917,6 @@
              既定と その根拠は docs/CUSTOM_10_2026-08-28.md に1行ずつ書いてあります。 -->
         <details id="s-style-box">
           <summary class="sub-h">紙の書き方（言い方と並び）</summary>
-          <p class="hint">ここで変えるのは <b>言い方と並びだけ</b>です。相手に合わせて選べます。</p>
           <!-- ★★2026-09-10 ここを 7つ → 2つに しました★★
                司さん「ごちゃごちゃするから ユーザーが 設定で ★詳細いじるのは 少しにしろよ★
                  シンプルで 分かりやすい アプリにしろ」／「分かりにくいって おれは 思ってしまう」
@@ -968,7 +941,7 @@
             </div>
           </div>
           <div class="frow">
-            <div class="flabel">消費税の一言<span class="hint2">空なら 出しません</span></div>
+            <div class="flabel">消費税の一言</div>
             <!-- ★法定の率を 説明文に直書きしない★＝見本の文は lib の率から作る（js が入れる）
                  ★聞いてあげる。埋めさせない★＝札を 押すだけで 入る（打ちたい人は 下の欄に 打てる）。
                  実物45枚（16社）は ★45枚とも この一言が 在った★（となっております35／とします11）。 -->
@@ -978,7 +951,7 @@
         </details>
 
         <div class="btn-row">
-          <button class="btn-primary" type="button" id="b-set-save">保存</button>
+          <button class="btn-primary btn-zumi" type="button" id="b-set-save">保存</button>
         </div>
         <div class="ok" id="set-ok" style="display:none"></div>
         <div class="bad" id="set-err" style="display:none"></div>
@@ -1013,7 +986,6 @@
 
     <div class="bk-panel on" data-bseg="invoice">
       <div class="card">
-        <p class="hint">月と取引先を選ぶと、発行した請求書の紙が下に出ます。そのまま 印刷 / 送る・Excel にできます（下書きは出しません）。</p>
         <div class="bill-pick">
           <select class="finput" id="bk-month" aria-label="何年何月分"></select>
           <select class="finput" id="bk-partner" aria-label="取引先"></select>
@@ -1035,7 +1007,6 @@
 
     <div class="bk-panel" data-bseg="report">
       <div class="card">
-        <p class="hint">選んだ月の「どの取引先に いくら請求／入金／残り」を 一覧で 確かめられます。</p>
         <div class="bill-pick">
           <select class="finput" id="bk-rep-month" aria-label="集計する月"></select>
         </div>
@@ -1065,7 +1036,6 @@
 <div class="ov" id="fn-ov">
   <div class="ov-card">
     <div class="ov-t">この名前で保存します</div>
-    <p class="hint">中身（日付・相手・種類・金額）から作りました。直してから保存できます。</p>
     <input class="finput" id="fn-input" type="text">
     <div class="ov-ext" id="fn-ext"></div>
     <div class="btn-row">
@@ -1077,63 +1047,63 @@
 
 </div>
 
-<script src="../lib/supabase-js-2.112.4.min.js?v=f00fa4a6"></script>
-<script src="../js/supa-config.js?v=f00fa4a6"></script>
-<script src="../lib/xlsx.full.min.js?v=f00fa4a6"></script>
-<script src="../js/file-out.js?v=f00fa4a6"></script>
-<script src="../js/suite-data.js?v=f00fa4a6"></script>
-<script src="../kyuyo/lib/shouhizei-ritsu.js?v=f00fa4a6"></script>
+<script src="../lib/supabase-js-2.112.4.min.js?v=2f18166a"></script>
+<script src="../js/supa-config.js?v=2f18166a"></script>
+<script src="../lib/xlsx.full.min.js?v=2f18166a"></script>
+<script src="../js/file-out.js?v=2f18166a"></script>
+<script src="../js/suite-data.js?v=2f18166a"></script>
+<script src="../kyuyo/lib/shouhizei-ritsu.js?v=2f18166a"></script>
 <!-- ★源泉徴収の率と式は【給与の lib】が持つ＝請求書側には率を1つも書かない★
      （国税庁 No.2798。100万円の境目も、1円未満の切り捨ても、あちらの gensenA が唯一の正） -->
-<script src="../kyuyo/lib/shiharai-chosho.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-tax.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-gensen.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-carry.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-cols.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-templates.js?v=f00fa4a6"></script>
-<script src="../lib/toroku-no.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-doc.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-partner-ask.js?v=f00fa4a6"></script>
+<script src="../kyuyo/lib/shiharai-chosho.js?v=2f18166a"></script>
+<script src="lib/seikyu-tax.js?v=2f18166a"></script>
+<script src="lib/seikyu-gensen.js?v=2f18166a"></script>
+<script src="lib/seikyu-carry.js?v=2f18166a"></script>
+<script src="lib/seikyu-cols.js?v=2f18166a"></script>
+<script src="lib/seikyu-templates.js?v=2f18166a"></script>
+<script src="../lib/toroku-no.js?v=2f18166a"></script>
+<script src="lib/seikyu-doc.js?v=2f18166a"></script>
+<script src="lib/seikyu-partner-ask.js?v=2f18166a"></script>
 <!-- ★字体を 軽くする（使う字だけ 形を 残す）★（司さん 2026-09-05「重すぎるやろが」）
      ★seikyu-pdf.js より 先に 読む★＝後だと 1通目だけ 丸ごとの 重い紙が 出る -->
-<script src="../lib/font-slim.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-pdf.js?v=f00fa4a6"></script>
+<script src="../lib/font-slim.js?v=2f18166a"></script>
+<script src="lib/seikyu-pdf.js?v=2f18166a"></script>
 <!-- ★入れた判子が 会社の角印か 個人の丸い印かを 見分ける（大きさを 当てて見せる）★ -->
 <!-- ★判子の白抜き★＝代行請求／Exally の hanko.js を ★1文字も変えずに★ 借りた道具。
      白い紙に押した判子を そのまま入れると 白い四角が 社名の上に かぶさる。 -->
-<script src="../js/hanko.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-seal.js?v=f00fa4a6"></script>
+<script src="../js/hanko.js?v=2f18166a"></script>
+<script src="lib/seikyu-seal.js?v=2f18166a"></script>
 <!-- ★月ごと・取引先ごとの集計（数え方は seikyu-doc が正・ここは まとめるだけ）★ -->
-<script src="lib/seikyu-report.js?v=f00fa4a6"></script>
+<script src="lib/seikyu-report.js?v=2f18166a"></script>
 <!-- ★よく使う品目（過去の紙から覚える。登録させない）★ -->
-<script src="lib/seikyu-items.js?v=f00fa4a6"></script>
+<script src="lib/seikyu-items.js?v=2f18166a"></script>
 <!-- ★毎月の請求（今月まだの相手を 当てて見せる。勝手に作らない）★ -->
-<script src="lib/seikyu-recurring.js?v=f00fa4a6"></script>
+<script src="lib/seikyu-recurring.js?v=2f18166a"></script>
 <!-- ★探す（相手・請求日・金額。電子帳簿保存法の検索要件と同じ形）★ -->
-<script src="lib/seikyu-find.js?v=f00fa4a6"></script>
+<script src="lib/seikyu-find.js?v=2f18166a"></script>
 <!-- ★自社のExcelを そのまま使う★（読む・当てる・書く）
      ＝2026-08-12 に作ってあったのに ★画面から1度も呼ばれていなかった★（司さん 2026-08-31） -->
-<script src="../lib/zip-surgeon.js?v=f00fa4a6"></script>
-<script src="../lib/xlsx-edit.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-book.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-scope.js?v=f00fa4a6"></script>
-<script src="../lib/kikan.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-invoice-ask.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-paper-ask.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-name.js?v=f00fa4a6"></script>
-<script src="lib/kami-ji.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-paper.js?v=f00fa4a6"></script>
-<script src="lib/seikyu-aoa.js?v=f00fa4a6"></script>
-<script src="js/seikyu-store.js?v=f00fa4a6"></script>
-<script src="js/seikyu-out.js?v=f00fa4a6"></script>
-<script src="js/seikyu-app.js?v=f00fa4a6"></script>
-<script src="../js/rakunally-login.js?v=f00fa4a6"></script>
-<script src="js/auth.js?v=f00fa4a6"></script>
+<script src="../lib/zip-surgeon.js?v=2f18166a"></script>
+<script src="../lib/xlsx-edit.js?v=2f18166a"></script>
+<script src="lib/seikyu-book.js?v=2f18166a"></script>
+<script src="lib/seikyu-scope.js?v=2f18166a"></script>
+<script src="../lib/kikan.js?v=2f18166a"></script>
+<script src="lib/seikyu-invoice-ask.js?v=2f18166a"></script>
+<script src="lib/seikyu-paper-ask.js?v=2f18166a"></script>
+<script src="lib/seikyu-name.js?v=2f18166a"></script>
+<script src="lib/kami-ji.js?v=2f18166a"></script>
+<script src="lib/seikyu-paper.js?v=2f18166a"></script>
+<script src="lib/seikyu-aoa.js?v=2f18166a"></script>
+<script src="js/seikyu-store.js?v=2f18166a"></script>
+<script src="js/seikyu-out.js?v=2f18166a"></script>
+<script src="js/seikyu-app.js?v=2f18166a"></script>
+<script src="../js/rakunally-login.js?v=2f18166a"></script>
+<script src="js/auth.js?v=2f18166a"></script>
 <!-- ★Service Worker は登録しない＝キャッシュで古い版が居座る問題を根絶。
      開くたびに既存SWを登録解除＋全キャッシュ削除して常に最新にする（給与と同じ）。 -->
 <script>try{if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}}catch(e){}</script>
 <!-- ★テスト環境の帯★ 本番の倉庫では出ない。今どの倉庫かは js/supa-config.js が唯一の正。
      ホスト名では決めない（配り方は変わるが「本番のデータか」は変わらないため）。 -->
-<script src="../js/env-badge.js?v=f00fa4a6"></script>
+<script src="../js/env-badge.js?v=2f18166a"></script>
 </body>
 </html>

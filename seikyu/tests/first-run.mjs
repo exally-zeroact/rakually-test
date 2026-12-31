@@ -143,7 +143,7 @@ await T('★⑥ 下書きが 保存できる', async () => {
   await A._saveDraftForTest();
   await new Promise((r) => setTimeout(r, 60));
   ok(DB.length >= 1, '★保存が 走っていない★');
-  ok(/保存しました/.test(txt('edit-ok')), '★保存したと 言っていない★：' + txt('edit-ok'));
+  ok(txt('b-save') === '保存しました', '★保存したと 言っていない★：' + txt('b-save') + ' / ' + txt('edit-err'));
 });
 
 await T('★⑦ 発行の前に 止める物が 正しい（0円・相手なしは 出させない）', () => {
@@ -231,8 +231,7 @@ await T('★⑫ 入金を付けると「領収書PDF」が 出て、押すと PD
   $('fn-ok').click();
   await new Promise((r) => setTimeout(r, 200));
   ok(opened === 'blob:rc-pdf', '★領収書の「送る」で 別の窓が 開いていない★（' + opened + '）');
-  ok(/共有|送/.test(txt('pay-ok')), '★どうやって送るかを 言っていない★：' + txt('pay-ok'));
-  console.log('     領収書を送る → ' + txt('pay-ok').slice(0, 46));
+  eq(txt('pay-ok') + txt('pay-err'), '', '★出せたのに 説明の字が 残る★');   /* 窓が 開いた 事が 答え（2027-01-01 司さん「こんな説明いらん」） */
 });
 
 /* ★領収書PDFを 作っている間に もう一度 押しても 2枚 作らない★（2026-11-19・請求書PDF と 同じ 鍵）
@@ -250,13 +249,16 @@ await T('★⑫-b 領収書PDFの 2度押しで 2枚 作らない・失敗の �
     $('fn-ok').click();
     await new Promise((r) => setTimeout(r, 60));
   };
+  const rcJi = () => doc.querySelector('[data-rcpdf]').textContent.trim(), rcMae = rcJi();
   await oshu();
+  eq(rcJi(), 'PDF作成中…', '★作って いる 間の ボタンの 字★');
   eq(built, 1, '1回目で PDF を 作りに 行っていない');
   await oshu();
   eq(built, 1, '★作っている 最中の 2度押しで 2枚目を 作った★');
-  ok(/作っています/.test(txt('pay-ok')), '★断った 訳を 言っていない★：' + txt('pay-ok'));
+  eq(rcJi(), 'PDF作成中…', '★断った 訳（作成中）が 見えない★'); eq(txt('pay-ok'), '', '★説明の 箱が 出た★');
   hold(new Uint8Array([1, 2, 3]));
   await new Promise((r) => setTimeout(r, 120));
+  eq(rcJi(), rcMae, '★出来た 後も ボタンが 作成中の まま★');
   await oshu();
   eq(built, 2, '★出来た 後も 鍵が 残り 次を 作れない★');
   /* 作るのが 失敗しても 鍵は 解ける */
@@ -269,13 +271,14 @@ await T('★⑫-b 領収書PDFの 2度押しで 2枚 作らない・失敗の �
   eq(built, 3, '失敗の 試しで 作りに 行っていない');
   await new Promise((r) => setTimeout(r, 60));
   ok(/作れませんでした/.test(txt('pay-err')), '★失敗を 言っていない★：' + txt('pay-err'));
+  eq(rcJi(), rcMae, '★失敗の 後も ボタンが 作成中の まま★');
   eq(txt('pay-ok'), '', '★作れなかったのに 緑が 残っている★');
   win.SeikyuPdf.build = () => { built++; return Promise.resolve(new Uint8Array([1, 2, 3])); };
   await oshu();
   eq(built, 4, '★失敗の 後に 鍵が 残り 次を 作れない★');
   await new Promise((r) => setTimeout(r, 120));
   eq(txt('pay-err'), '', '★作り直せたのに 前の 赤が 残っている★');
-  ok(txt('pay-ok'), '★作れた 事を 言っていない★');
+  eq(txt('pay-ok'), '', '★出せたのに 説明の字が 残る★'); eq(rcJi(), rcMae, '★出来た 後の ボタンの 字★');
   /* ★紙を 組む所が 投げた 時★＝鍵を 取る前に 落ちるので 次も 作れる */
   const P = win.SeikyuPaper, motoBuild = P.build;
   let nageta = 0;
@@ -320,8 +323,7 @@ await T('★⑬ 「印刷 / 送る」は 名前を 聞かず 落とさずに 別
   ok(opened === 'blob:test-pdf', '★別の窓で 開いていない★（開いた先: ' + opened + '）');
   ok(!saved, '★開くはずが 落としている★（' + saved + '）');
   eq(madeType, 'application/pdf', '★渡した中身の種類が PDFでない★');
-  ok(/印刷・保存・送る|共有|送/.test(txt('edit-ok')), '★どうやって送るかを 言っていない★：' + txt('edit-ok'));
-  console.log('     ' + txt('edit-ok'));
+  eq(txt('edit-ok') + txt('edit-err'), '', '★出せたのに 説明の字が 残る★');
   /* ★納品書も 同じ道で出る★（司さん 2026-08-30「競合が当たり前にしてる事は…」）
      ＝Misoca も freee も 見積→納品→請求→領収 を1押しで出せる。 */
   const dv = $('b-delivery');
@@ -332,8 +334,7 @@ await T('★⑬ 「印刷 / 送る」は 名前を 聞かず 落とさずに 別
   $('fn-ok').click();
   await new Promise((r) => setTimeout(r, 200));
   ok(opened === 'blob:test-pdf', '★納品書が 開いていない★（' + opened + '）');
-  ok(/納品書/.test(txt('edit-ok')), '★納品書と 言っていない★：' + txt('edit-ok'));
-  console.log('     ' + txt('edit-ok'));
+  eq(txt('edit-ok') + txt('edit-err'), '', '★出せたのに 説明の字が 残る★');
 });
 
 /* ★緑と 赤を 同時に 出さない★（12-24 叩き直しの 止め：「作っています…」と「作れませんでした」が 並んだ／押し直して 出来ても 赤が 残った） */
@@ -348,7 +349,7 @@ await T('★⑬-b 印刷 / 送る … 作れない時は 赤だけ・押し直�
   P.build = moto;
   await oshu();
   eq(txt('edit-err'), '', '★作り直せたのに 前の 赤が 残っている★');
-  ok(txt('edit-ok'), '★作れた 事を 言っていない★');
+  eq(txt('edit-ok'), '', '★出せたのに 説明の字が 残る★'); ok(!/作成中/.test(btn.textContent), '★出来た 後も ボタンが 作成中の まま★');
 });
 
 await T('★⑭ ここまで JSの落ちが 0（初めての人が 踏む道で 落ちない）', () => {

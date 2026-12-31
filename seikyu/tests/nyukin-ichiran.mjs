@@ -29,14 +29,14 @@ const SHIKEN = [
     const t = await boot(kw, (sb) => sb.T.pay_receipts.push(RC('r1', 30000))); t.akeru();
     t.sb.tomeru(YOMI);
     t.q('[data-rc="r1"]').click(); await nemuru(40);
-    eq(t.nokori(), '55,000 円', '★残り★'); eq(t.$('pay-ok').textContent, '入金の記録を1件 消しました。', '知らせ');
+    eq(t.nokori(), '55,000 円', '★残り★'); eq(t.q('[data-rc="r1"]'), null, '★消した 行が 残る★'); eq(t.$('pay-err').textContent, '', '赤');
   }],
   ['(4) 記録の 後の 読み直しが 読めなければ「未確認」（0円とも 足した だけの 数とも 言わない）', async (kw) => {
     const t = await boot(kw); t.akeru();
     t.sb.tsugi.push({ kagi: YOMI, fn: () => ({ data: null, error: { message: 'Load failed' } }) });
     t.utsu(30000); t.osu(); await nemuru(60);
     eq(t.nokori(), '（未確認）', '★残り★'); eq(t.St.receipts, null, '入金の 棚');
-    ok(/30,000 円 の入金を記録しました/.test(t.$('pay-ok').textContent), '記録できた 知らせが 無い');
+    eq(t.sb.T.pay_receipts.length, 1, '★倉庫に 1件 入る★');
   }],
   ['(5) ログインが 切れた 0行は「未確認」（0件と 言わない）', async (kw) => {
     const t = await boot(kw, (sb) => sb.T.pay_receipts.push(RC('r1', 30000)));
@@ -92,7 +92,7 @@ const SHIKEN = [
     const t = await boot(kw); t.akeru(); const hanasu = t.sb.tomeru(YOMI);
     t.utsu(30000); t.osu(); await nemuru(40); t.utsu(7000);
     hanasu(); await nemuru(40);
-    eq(t.$('pay-amt').value, '7000', '★次の 額★'); ok(/30,000 円 の入金を記録しました/.test(t.$('pay-ok').textContent), '知らせが 消えた');
+    eq(t.$('pay-amt').value, '7000', '★次の 額★'); eq(t.sb.T.pay_receipts.length, 1, '★倉庫に 1件★'); ok(t.q('[data-rc]'), '★記録した 行が 出ない★');
   }],
 ];
 

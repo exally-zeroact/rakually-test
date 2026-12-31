@@ -195,7 +195,7 @@ async function run(label, o) {
     ok(cardOf(r.doc, 'B工務店'), '★消していない B まで 消えた★');
     eq(r.doc.getElementById('s-partner').value, '', '消した 相手が 選ばれたまま');
     ok(r.doc.getElementById('pt-all') && !r.doc.getElementById('pt-all').closest('.pt-co'), '欄が 札と 一緒に 消えた');
-    ok(/削除しました/.test(r.doc.getElementById('pt-list-ok').textContent), '削除しましたと 言わない');
+    eq(r.doc.getElementById('pt-list-ok').textContent, '', '★札が 消えて 分かる 事を 箱で 言っている★');
   });
 
   await T('④ 左スワイプで 赤い 削除が 出て、押すと 同じ 確かめ → 消える／開いている 札は 動かない', async () => {
@@ -380,7 +380,7 @@ async function run(label, o) {
     eq(rows[0].data.addr, '東京都架空区見本台1-1', '前の 中身が 消えた');
     const c = cardOf(r.doc, 'A株式会社');
     ok(c && c.classList.contains('open'), '戻した 札が 開いていない');
-    ok(/戻しました/.test(r.doc.getElementById('pt-list-ok').textContent), '戻したと 言わない: ' + r.doc.getElementById('pt-list-ok').textContent);
+    eq(r.doc.getElementById('pt-list-ok').textContent, '', '★札が 開いて 分かる 事を 箱で 言っている★');
     /* 新しい 請求書の 相手に また 出る（同じ id＝前の 請求書と 続く） */
     r.doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(150);
     r.doc.getElementById('b-new').click(); await sleep(300);
