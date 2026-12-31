@@ -5,11 +5,11 @@
  *   ★押すと必ず空振り★ なのに ボタンと「二度打ちは不要です」が出ていた。
  *   ＝★出来ていない物のボタンを見せるな★。
  * 決まり（そのまま試験にした）:
- *   ①出す条件＝その月の pay_ledger が1件以上。0件なら ★見出し・ボタン・説明文の3つとも★ 出さない
+ *   ①出す条件＝その月の pay_ledger が1件以上。0件なら ★見出し・ボタンとも★ 出さない
  *   ②読めなかった時（通信失敗・権限）は 出さない＝★「読めない＝在る」にしない★
  *   ③問い合わせを増やすな＝★月ごとに1回だけ★・行は読まない（head:true の countLedger）
  *   ④★初めは出さない → 読めてから出す★（先に描いて後で消すと 一瞬 嘘が見える）
- *   ⑤説明文「二度打ちは不要です」は ボタンが出ている時だけ
+ *   ⑤説明文「二度打ちは不要です」は 2027-01-01 に消した（SETSUMEI-KESHI）＝いつも 0
  *   ⑦★行数を見ずに描いていたら赤★ ← --self-test が これを実際に確かめる
  *
  * 使い方: node kyuyo/tests/ledger-banner.mjs
@@ -179,7 +179,7 @@ async function 一式(appSrc, ラベル) {
     ok(出ていない(banner(doc)), '★見ている画面に あとから 差し込んだ★（押す物が 逃げる）: ' + JSON.stringify(banner(doc)));
     hirakinaosu(A); A.renderInput(); await sleep(30);
     const b = banner(doc);
-    ok(b.見出し === 1 && b.ボタン === 1 && b.説明文 === 1, '次に描いても3件が出ない: ' + JSON.stringify(b));
+    ok(b.見出し === 1 && b.ボタン === 1 && b.説明文 === 0, '次に描いても見出しとボタンが出ない: ' + JSON.stringify(b));
     const btn = doc.getElementById('input-list').querySelector('[data-ledger-import]');
     btn.dispatchEvent(new (doc.defaultView.MouseEvent)('click', { bubbles: true }));
     await sleep(200);

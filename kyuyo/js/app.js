@@ -205,9 +205,9 @@
       var r=applyLedgerToEmployees(state.employees, (res&&res.rows)||[]);
       renderInput(); if(typeof doPreview==='function') doPreview();
       if(window.persistSaveDebounced) persistSaveDebounced();
-      var msg=r.matched?('台帳から'+r.matched+'人ぶんを取り込みました（'+state.month+'）。'):'当月の台帳データはありませんでした。';
-      if(r.unmatched&&r.unmatched.length) msg+='\n※ 台帳にあるがこのアプリに未登録の人が'+r.unmatched.length+'人います（従業員登録が必要です）。';
-      uiAlert(msg);
+      var msg=r.matched?'':'当月の台帳データはありませんでした。';
+      if(r.unmatched&&r.unmatched.length) msg+=(msg?'\n':'')+'※ 台帳にあるがこのアプリに未登録の人が'+r.unmatched.length+'人います（従業員登録が必要です）。';
+      if(msg) uiAlert(msg);
       return {ok:true, matched:r.matched, unmatched:r.unmatched};
     }).catch(function(e){ uiAlert('台帳の取り込み中にエラー：'+((e&&e.message)||e)); return {ok:false,reason:'exception'}; });
   }
@@ -215,25 +215,14 @@
   var WORK_STATUS=[['normal','通常'],['sankyu','産休'],['ikukyu','育休'],['kaigokyu','介護休'],['byoukyu','病気休職'],['kyugyo','休業(会社都合)']];
   var WS_LABEL=function(k){ var f=WORK_STATUS.find(function(x){return x[0]===k;}); return f?f[1]:'通常'; };
   var HELP={
-    migrate:{ t:'💡 他ソフトから移行（一括）', b:'今お使いの給与ソフト（freee・マネーフォワード・弥生・ジョブカン・給料王など）や自作Excelから出した<b>CSV/Excelを1ファイル投げるだけ</b>で、<b>全従業員をまとめて</b>取り込みます（人数ぶんの手作業は不要）。\n\n● 取り込む列は<b>見出しで自動判定</b>（表記ゆれOK）：氏名／従業員番号／生年月日／基本給／各手当／通勤／扶養／時給／都道府県／住民税。\n● 「先月の総支給・差引・各控除」の列があれば、<b>先月分を再現して「1円まで合うか」突合</b>し、確認してから移行できます。\n● 取り込む前に<b>どの列を何として読むか</b>を確認・訂正できます（勝手に埋めません。読めない項目は空欄＝要入力）。\n\n※CSVはExcel(Shift-JIS)・UTF-8を自動判別。写真/PDFの読み取りは少人数向けの別機能です。' },
-    kintaicsv:{ t:'💡 勤怠CSV取込', b:'他社の勤怠システム（KING OF TIME・ジョブカン勤怠など）や自作Excelから出した<b>勤怠CSV</b>を取り込んで、当月の入力に反映します。<b>打刻機能は持ちません</b>（集計済みCSVを流し込むだけ）。\n\n● 取り込む列（見出しで自動判定・表記ゆれOK）：氏名／出勤日数／欠勤／有給／労働時間／残業／深夜／休日。\n● 氏名で従業員に自動照合（「従業員番号」列があればそれを優先）。一致しない人は反映されず一覧で表示します。\n● 労働/残業/深夜/休日の時間は「160:30」「160.5」「160」どれでもOK。\n● 反映後も各自 手修正できます（上書きされるのは取り込んだ項目だけ）。\n\n※CSVはExcel(Shift-JIS)・UTF-8どちらも自動判別します。' },
-    furidata:{ t:'💡 総合振込データ（全銀ファイル）', b:'給与を銀行の<b>「総合振込」</b>でまとめて振り込むためのデータです。\n\n● <b>全銀ファイル</b>＝銀行のインターネットバンキング等に取り込む固定長データ（全銀協規定形式・Shift-JIS）。手入力の振込を無くせます。\n● <b>振込一覧Excel</b>＝銀行のWeb画面に手で入れる場合や、確認用の一覧。\n\n【必要な準備】\n① 各従業員の<b>設定 ▸ 従業員マスタ ▸ 総合振込データ用</b>に、銀行コード(4桁)・支店コード(3桁)・科目・口座番号(7桁)・受取人名(半角ｶﾅ)を入力。\n② ここの<b>委託者情報</b>（委託者コード・自社の銀行/支店/口座）を入力。値は取引銀行から通知されます。\n\n※振込金額＝各人の<b>差引支給額（手取り）</b>。振込先が未入力の人は全銀ファイルから除外されます（一覧Excelには載ります）。' },
     bonusPrev:{ t:'💡 賞与の所得税と「前月の給与（社保後）」', b:'賞与（ボーナス）の所得税は、月給とは別の<b>「賞与に対する源泉徴収税額の算出率の表」</b>で決まります。\n\n● 使う数字＝<b>前月の給与から社会保険料（健保・厚年・雇用・介護）を引いた後の金額</b>と<b>扶養人数</b>。\n● この2つで「税率（％）」が決まり、賞与額（社保を引いた後）にかけて所得税を出します。\n● 前月の給与をこのアプリで計算・保存していれば<b>自動</b>で入ります。無ければ手入力してください（給与明細の「差引」ではなく、社会保険料を引いた額）。\n\n【特例＝手計算になる場合】\n● 前月に給与が無い、または\n● 賞与（社保後）が前月給与（社保後）の<b>10倍を超える</b>とき\n→ この表が使えず、<b>月額表</b>で計算します（税額が変わるため手計算が必要）。' },
     fuyou:{ t:'💡 扶養人数とは？（配偶者含む）', b:'所得税の計算に使う「扶養親族等の数」です。次の合計人数を入れます。\n\n● <b>源泉控除対象配偶者</b>：1人と数える\n　＝あなたが扶養している配偶者で、配偶者の年収が約150万円以下が目安。\n● <b>控除対象扶養親族</b>：16歳以上で扶養している家族（子・親など）の人数。\n\n※年齢はその年の<b>12月31日時点</b>で判定。<b>16歳未満は数えません（0人）</b>。\n※共働きで配偶者に十分な収入がある場合、配偶者は0。\n\n例）専業主婦の妻＋高校生1人＋5歳の子 → <b>2</b>（妻1＋高校生1。5歳は16歳未満で0）' },
     shaho:{ t:'💡 社会保険（標準報酬月額）とは？', b:'毎月の健康保険・厚生年金・介護は「標準報酬月額」という<b>基準額×料率</b>で決まり、<b>原則1年は固定</b>（残業が多い月でも変わりません）。決め方は4つ：\n\n● <b>毎年の見直し(定時決定)</b>…毎年4〜6月の総支給の平均で決定（支払基礎日数17日以上の月で平均）。9月分〜翌8月分に適用。\n● <b>入社したばかり(資格取得)</b>…実績が無いので入社時の見込み月額で決定。\n● <b>給料が変わった(随時改定)</b>…固定給が変わり3か月平均で2等級以上動いたら途中改定。\n● <b>金額が分かる(直接入力)</b>…決定通知書・額表の額をそのまま。\n\n※支払基礎日数＝給料を払った対象日数。月給は原則その月の暦日数。17日未満の月は平均から外します。' },
     warimashi:{ t:'💡 割増賃金（残業・深夜・休日）', b:'残業などの<b>時間を入れるだけ</b>で、率は法令から自動で計算します。\n\n● 残業（時間外）…<b>1.25倍</b>／月60時間を超えた分は<b>1.5倍</b>\n● 深夜（夜22時〜朝5時）…<b>+0.25</b>（残業中の深夜は合計1.5倍）\n● 法定休日の出勤…<b>1.35倍</b>\n\n1時間あたりの単価は「割増の基礎（基本給＋一律の手当）÷ 1か月平均所定労働時間」で自動算出。時間は<b>「時間」「分」で1分単位</b>、空欄は0です。端数は基発150号どおり処理します。' },
     shoteibase:{ t:'💡 割増の単価のもと', b:'残業代などの「1時間あたり単価」を出すための情報です。\n\n● <b>年間所定休日</b>…会社が決めた1年の休みの日数（例：120日）\n● <b>1日の所定労働</b>…1日の決められた労働時間（例：8時間）\n\n1か月平均所定労働時間 ＝ (365−年間所定休日)×1日所定 ÷ 12。\nこれで単価＝割増基礎÷この時間。法律(施行規則19条)どおりの出し方です。' },
-    kaisharule:{ t:'💡 会社の決まり', b:'残業代などの計算に使う会社のルールです。使う項目だけ表示し、いらない項目はタップで外せます（会社ごとに自由）。<b>設定したものだけを計算</b>します。深夜帯など法律で決まっている所は固定です。' },
-    teikyu:{ t:'💡 休みの日（法定休日）', b:'お店・会社の休みの曜日です。複数えらべます。\n\n● <b>法定休日</b>…法律で「週1日（または4週4日）」与える義務のある休み。出勤すると<b>1.35倍</b>。\n● <b>法定外の休み（所定休日）</b>…それ以外の休み（週休2日の2日目など）。出勤しても割増は週40時間を超えた分の<b>時間外1.25倍</b>だけ。\n\n複数選んだ場合、法律上の休み(法定休日)はアプリが自動で1日特定します（通常は後ろの曜日）。日曜だけ＝週休1日（現場系）もOK。' },
-    shotei:{ t:'💡 1日の働く時間（所定労働）', b:'1日の決められた労働時間（例：8時間）。休憩は含みません。\n残業代の1時間単価（月給÷1か月平均所定労働時間）の計算に使います。' },
-    annual:{ t:'💡 年間の休み', b:'1年間の休日数（例：120日）。\nフルタイム(1日8時間)だと法律の目安は約105日以上。少ないと「年間の労働時間が法律の目安を超える」と黄色で教えますが、残業として割増計算すれば<b>保存も計算もできます</b>（ブロックしません）。' },
-    design:{ t:'💡 明細のデザイン', b:'給与明細の見た目を決めます（ここが毎月の既定）。\n\n● <b>レイアウト</b>…縦1人（1人1枚）／2カラム（1枚に2人）／横ストリップ（横向きに数人）。人数が多くても<b>自動で複数ページに分けて全員</b>出ます。\n● <b>色</b>…アクセント・罫線・文字を別々に。Excelで使える色から選べます。\n● <b>初期設定に戻す</b>…レイアウトと色を最初の状態に戻します。\n\n印刷タブで「その回だけ」変えることもできます。' },
-    workstatus:{ t:'💡 就業状況（産休・育休・休職など）', b:'休んでいる人の区分です。給与計算に自動で反映します（すべて手で調整できます）。\n\n● <b>産休・育休</b>…社会保険（健保・厚年・介護）が<b>免除</b>＝自動で0に。給与は無給が一般的（入力で調整）。出産手当金・育児休業給付金は健保/雇用保険から出るお金で<b>給与には含めません</b>。\n● <b>介護休・病気休職</b>…社会保険は<b>継続</b>（無給でも本人負担が出ます）。介護休業給付金・傷病手当金は別途（給与でない）。\n● <b>休業（会社都合）</b>…<b>休業手当＝平均賃金の60%以上</b>を支給に入れます（課税・社保の対象）。\n\n※自動の社保オフは「法定控除」のチップで個別に戻せます。' },
     houshu:{ t:'💡 源泉区分（報酬・料金の源泉徴収／所得税法204条）', b:'業務委託でも、<b>所得税法204条の掲載報酬</b>を払う場合は源泉徴収が必要です（区分ごとに計算式が違います）。\n\n● <b>非該当（運転代行・運送・軽貨物 等）</b>…源泉なし・支払調書なし（既定）。<b>全部の業務委託に源泉は掛けません。</b>\n● <b>一般・士業（原稿料/講演/デザイン/弁護士/税理士 等）</b>…支払額×10.21%（1回100万円超の部分は20.42%）。\n● <b>司法書士等</b>…（支払額−1万円）×10.21%。\n● <b>外交員等</b>…（その月の報酬−12万円※同月の給与控除後）×10.21%。\n● <b>その他（要確認）</b>…区分が曖昧なら非該当扱い（源泉なし）にして、当たる場合のみ具体区分を選択。\n\n税額は復興特別所得税込み（×1.021）・1円未満切り捨て。対象額は原則<b>税込</b>。支払調書は同一人・年間で 士業/原稿料 5万円超・外交員等 50万円超 で提出（翌年1/31）。<b>最終判断は会社</b>（アプリは目安・ブロックしません）。' },
-    emptype:{ t:'💡 雇用形態（従業員／業務委託）', b:'給与計算の大枠を決めます。\n\n● <b>従業員（正社員/パート）</b>…労働者。社会保険・源泉徴収・住民税・年末調整あり（ふつうの雇用です）。\n● <b>業務委託（個人事業主）</b>…外注先への<b>報酬</b>。<b>控除なしの報酬明細</b>（源泉・社保・住民税・年末調整なし＝支給＝支払額）。運転代行・運送などの外注はこちら。\n\n【源泉徴収】業務委託でも源泉が要るのは原稿料・デザイン・士業・モデル・ホステス等の<b>限定8区分だけ</b>。運転・運送は対象外＝源泉しません（国税庁No.2792）。\n\n【偽装請負に注意】契約が業務委託でも、<b>実態が労働者</b>なら社会保険・労働法の対象になり得ます（総合判断）。当てはまる要素が多いと「従業員の可能性」を黄色でお知らせします（ブロックはしません・最終判断は会社で）。' },
     taxclass:{ t:'💡 所得税の区分（甲・乙・丙）', b:'所得税の源泉徴収の区分です。\n\n● <b>甲欄</b>…「扶養控除等申告書」を提出している人（＝メインの勤務先）。扶養を加味して計算。通常はこちら。\n● <b>乙欄</b>…申告書を未提出の人（副業・掛け持ちの2か所目など）。税率が高め・扶養は加味しません。\n● <b>丙欄</b>…<b>日雇い</b>（日々雇い入れられる人・継続2か月以内）。日額表 丙欄×出勤日数で計算。2か月を超えたら甲/乙へ。\n\n年分は給与の<b>支払日の年</b>から自動で正しい税額表を選びます（例：12月分を翌月払い＝翌年の表）。収録の無い年は直近の表で暫定計算し、警告を出します。' },
     shahoTiming:{ t:'💡 社会保険料の当月／翌月徴収', b:'社会保険料（健保・厚年・介護）を<b>いつの給与から天引きするか</b>です。\n\n● <b>翌月徴収</b>（法律の原則・健保167条/厚年84条）…前月分の保険料を当月の給与から控除。<b>入社した月は天引きなし</b>（翌月から）、<b>月末退職の月は2か月分</b>（前月＋当月）を最終給与から控除。\n● <b>当月徴収</b>…当月分をその月の給与から控除（会社の慣行）。\n\n※このアプリの既定は<b>当月</b>（今までの計算と同じ）。翌月に切り替えると入社月・退職月の天引きが上記のとおり変わります。雇用保険はどちらも実支払額×率です。' },
-    webmeisai:{ t:'💡 Web明細（従業員へ配布）', b:'給与明細を<b>従業員のスマホ/PCで閲覧</b>できるように公開します。\n\n● 「Web明細で公開」を押すと、対象月の在籍者ぶんの明細が公開され、<b>従業員ごとのリンク＋初回コード</b>ができます。\n● 従業員に<b>リンクと初回コード</b>を渡してください（LINE/メール/手渡しでOK）。従業員はリンクを開き、初回だけ<b>初回コードで自分のパスワードを設定</b>→<b>電子交付に同意</b>すると明細を見られます（所得税法の要件）。\n● 次回からは<b>パスワードだけ（その端末では省略）</b>。パスワードを忘れた/漏れたら「初回コード再発行」で再設定できます。\n● 誰が見たか（未読/開封）を一覧で確認できます。\n\n※本番運用はクラウド保存が必要です（同意するまで明細は表示されません）。' },
     commute:{ t:'💡 通勤手当（非課税）', b:'通勤手当は一定額まで所得税が<b>非課税</b>です。\n\n● <b>公共交通（電車・バス）</b>…月15万円まで非課税。\n● <b>マイカー等</b>…片道距離で月額が決まる（2km未満は全額課税〜95km以上66,400円・国税庁No.2585 令和8年4月〜）。\n\n限度を超えた分は課税されます。※所得税の非課税であって、社会保険・雇用保険では全額が算定基礎に入ります。' },
     legalkojo:{ t:'💡 法定控除（健保・厚年・雇用・所得税・住民税）', b:'給料から天引きする法律上の控除です。原則はかかりますが、<b>使わないものは外せます</b>（タップでオフ）。\n\n● 役員（労働者でない）→ <b>雇用保険は対象外</b>＝外す\n● 社会保険に未加入のパート → 健保・厚年を外す\n● 乙欄/別途納付など → 所得税を外す\n\n外すとその控除は計算しません（課税のもとからも引きません）。最終判断は会社で。' },
     warimashiBasis:{ t:'💡 割増の「基礎」に入れる手当', b:'残業代の単価を計算する“もとの賃金”です。手当の<b>名前でなく実態</b>で決めます（労基法37条5項・規則21条）。\n\n<b>外せる手当（限定列挙の7種）</b>…家族・通勤・別居・子女教育・住宅・臨時・1か月超ごとの手当。ただし<b>実態が伴う場合だけ</b>。\n● 例：住宅手当が「全員に一律定額」→ 住宅費用に応じていない＝<b>基礎に入れる</b>。\n● 例：通勤手当・扶養人数で変わる家族手当→ <b>外せる</b>。\n\n上記以外の手当は原則すべて基礎に入ります。タップで含む/外すを切替えできます。' },
@@ -243,14 +232,8 @@
     daikyu:{ t:'💡 代休・振替休日の使い分け', b:'<b>振替休日</b>＝事前に休日と労働日を入れ替え。その出勤は<b>通常労働（割増なし）</b>。割増の「法定休日」に入れず、ふつうの労働時間に入れてください（週40時間を超えた分だけ時間外1.25倍）。\n\n<b>代休</b>＝先に休日労働→後で別の日に休む。休日労働は<b>割増あり</b>（法定休日1.35倍／所定休日は時間外1.25倍）。休む日は入力の「代休取得」へ。\n\n代休で休む日を無給にするか（日給制向け）有給にするか（月給は相殺）は会社規程によります。「代休で休んだ日を出勤から差し引く」をオンにすると出勤から控除します。' },
     saiteigengaku:{ t:'💡 最低賃金の減額の特例', b:'一定の労働者は、<b>都道府県労働局長の許可</b>があれば最低賃金を一定率まで<b>減額</b>できます（最賃法7条）。\n\n<b>対象（5区分）</b>\n● 精神・身体の障害により著しく労働能力の低い方\n● 試用期間中の方\n● 認定職業訓練を受けている方（基礎的な技能習得中）\n● 軽易な業務に従事する方\n● 断続的労働に従事する方\n\n<b>使い方</b>…<b>許可を受けている場合だけ</b>、許可された<b>減額率（％）</b>を入れます。判定は「最低賃金×（1−率）」（円未満切上げ・労働者有利）で行います。\n\n※許可が無い場合は空欄（0）のまま。率は会社が勝手に決めるものではなく、労働局長の審査で決まります。' },
     juminzei:{ t:'💡 住民税（市区町村の税金）', b:'住民税は前年の所得に応じて<b>市区町村が金額を決める</b>税金です。自分で計算する必要はありません。\n\n● 毎年5〜6月ごろ、市区町村から会社へ<b>「特別徴収税額の決定通知書」</b>が届きます。その<b>月額をそのまま入力</b>します（6月〜翌5月の12か月分・端数は6月に寄せます）。\n● <b>特別徴収</b>＝会社が給与から天引きして納める（原則こちら）。\n● <b>普通徴収</b>＝本人が自分で納める。\n\n※入社直後や設立直後で通知書がまだ無いときは<b>0円のままでOK</b>（通知が来たら入れます）。「年額から自動」を選ぶと年額を12分割した概算を出しますが、正は通知書の額です。' },
-    chingindaicho:{ t:'💡 賃金台帳とは？', b:'賃金台帳は、従業員ごとに毎月の<b>労働時間・支給・控除</b>を記録する帳簿で、<b>労働基準法108条</b>で作成・保存が義務づけられています（賃金台帳・出勤簿・労働者名簿で「法定三帳簿」）。\n\n● 各月を入力タブで<b>「今月を確定」</b>すると、その月がこの台帳に自動で入ります。\n● Excelで出力して保存・提出できます。\n\n※未確定（下書き）の月は台帳に載りません。確定した月だけが記録されます。' },
-    santeikiso:{ t:'💡 算定基礎届とは？', b:'算定基礎届は、毎年<b>7月10日まで</b>に日本年金機構へ出す届で、<b>4〜6月の給与</b>から社会保険の「標準報酬月額」（保険料計算のものさし）を決め直すものです（その年9月〜翌8月に適用）。\n\nこの一覧は、その届出や<b>納付額の確認の“素”</b>として使えます（正式な届出書そのものの作成はしません）。' },
-    genzenbo:{ t:'💡 源泉徴収簿とは？', b:'源泉徴収簿は、従業員ごとに1年間の<b>給与・賞与・源泉徴収した所得税</b>をまとめた帳簿で、<b>年末調整の計算の土台</b>になります。\n\nこのアプリでは、<b>確定した月次・賞与</b>から自動で集計してExcel出力できます（各人の年収・源泉税・社会保険料が並びます）。' },
     hyojunbonus:{ t:'💡 標準賞与額とは？', b:'標準賞与額は、<b>賞与の社会保険料を計算するための金額</b>です。賞与額（税引き前）から<b>1,000円未満を切り捨て</b>た額を使います。\n\n保険料がかかる上限：\n● 健康保険＝<b>年度累計573万円</b>まで\n● 厚生年金＝<b>1回あたり150万円</b>まで\n\n※所得税のほうは別の「算出率の表」で、前月給与と扶養人数から率が決まります。' },
     toukyu:{ t:'💡 等級（標準報酬の等級）', b:'等級は、社会保険の<b>「標準報酬月額」が保険料額表の何段目か</b>を表す番号です。報酬が上がると等級も上がります（健康保険は50等級・厚生年金は32等級）。\n\n<b>随時改定（月額変更届）</b>では、固定給が変わってから3か月の平均が、<b>従前と2等級以上ちがう</b>と届出が必要かを判断します。差が1等級以内なら対象外です。' },
-    shimebi:{ t:'💡 締め日・支給日', b:'給与の対象期間と支払日を決めます（会社の給与規程どおりに）。\n\n● <b>締め日</b>＝計算の対象期間の区切り（例：<b>末日締め</b>＝その月の1日〜末日ぶんを計算）。\n● <b>支給日</b>＝その給与を実際に払う日（例：<b>翌月25日</b>＝当月ぶんを翌月25日に支払う）。\n\n「当月／翌月」＋「◯日」で、対象月からいつ払うかを指定します。※この設定は明細の表示と社保の当月／翌月徴収の目安に使い、税額そのものは変わりません。' },
-    shime:{ t:'💡 締め方（期間で分ける）', b:'1か月を<b>期間で分けて、期間ごとに報酬明細</b>を出せます（1〜10／11〜20／21〜末＝月3回 のように分ける）。\n\n● <b>月まとめ</b>…1か月ぶんを 明細1枚で出します。\n● <b>半月</b>…1〜15／16〜末の2期間。\n● <b>10日締め</b>…1〜10／11〜20／21〜末の3期間（月3回）。\n● <b>任意N日</b>…N日ごとに区切ります。\n\n入力タブで<b>日付・金額</b>を入れると、締め方に合わせて期間ごとの明細に自動で振り分きます。\n\n【業務委託】控除なしの報酬明細がそのまま期間ごとに出ます。\n【従業員】社会保険・所得税は<b>月額でまとめて</b>計算するため、期間明細は<b>支給額の概算</b>です（正式な控除は月次明細で。黄色でお知らせします）。' },
-    daily:{ t:'💡 日払い・週払い（日別入力）', b:'支給サイクルが<b>日払い・週払い</b>のとき、日ごとに<b>日付・労働時間・支給額</b>を入れます。\n\n● 所得税は税区分ごとに<b>日額表</b>で日ごとに計算します（甲＝扶養反映／乙／丙＝日雇い）。\n● <b>丙欄（日雇い）</b>は継続2か月以内が対象。2か月を超えたら甲／乙へ。\n\n明細には日別の内訳が出ます。' }
   };
   function openHelp(k){ var h=HELP[k]; if(!h)return; var t=document.getElementById('help-t'),b=document.getElementById('help-b'); t.textContent=h.t; b.innerHTML=h.b; document.getElementById('help-ov').classList.add('on'); }
   // 支給/控除(法定外) のチップ候補
@@ -413,7 +396,7 @@
        （「全員確認済」と「2名が未確認」が同時に出た型）。値の持ち主は1か所＝7問。
      ★割増の率は7問に上げない★＝法定なので聞かない（会社が上げる時だけ ここで触る）。
      残りは ★使う時に初めて聞く★物（賞与・固定残業・代休・支払基礎日数・社保の徴収月 ほか）。 */
-  var RULE_ITEMS=[['companyHol','会社独自の休日'],['warimashiRate','割増の率'],['paymentDays','支払基礎日数の数え方'],['shahoTiming','社保の当月／翌月徴収'],['kekkin','欠勤控除の計算'],['minashi','固定残業（みなし）'],['daikyu','代休・振替休日'],['shoyo','賞与の有無']];
+  var RULE_ITEMS=[['companyHol','会社独自の休日'],['warimashiRate','割増の率'],['paymentDays','支払基礎日数の数え方'],['shahoTiming','社保の当月／翌月徴収'],['kekkin','欠勤控除の計算'],['minashi','固定残業（みなし）'],['daikyu','代休・振替休日']];
   // 会社の既定値(毎回新規オブジェクト=共有参照事故防止)。ロード時はこれにマージ=古い保存で欠けた項目がundefinedにならない。
   /* ★2026-08-18 会社マスタ7問（聞いて選ばす）で使う2つを足した★
      pref       … ★事業場の所在地の県★（最低賃金は「事業場の所在地」で決まる＝会社に1つ持つ）
@@ -473,7 +456,7 @@
     var labels=(e.shikyu||[]).map(function(x){return x.label;}).filter(function(l){return l && !/割増/.test(l);});
     if(!labels.length) return '';
     var wiz=labels.map(function(l){ var on=isInBasis(e,l); return '<span class="wb-chip'+(on?' on':'')+'" data-wb="'+attr(l)+'">'+(on?'✓ ':'')+esc(l)+'</span>'; }).join('');
-    return '<div class="wb-box"><div class="wb-h">割増の基礎に入れる手当<span class="help-i" data-help="warimashiBasis">💡</span></div><div class="wb-chips">'+wiz+'</div><div class="wb-note">通勤・家族手当は既定で外す。住宅手当などは全員一律なら入れる（実態で・詳しくは💡）。</div></div>';
+    return '<div class="wb-box"><div class="wb-h">割増の基礎に入れる手当<span class="help-i" data-help="warimashiBasis">💡</span></div><div class="wb-chips">'+wiz+'</div></div>';
   }
   function dmin(o){ return PM().dmin(o); }
   function warimashiOf(e){ return PM().warimashiOf(e, ctxOf()); }
@@ -532,13 +515,13 @@
     var row=$('#c-paycyclen-row'); if(row) row.style.display=(c==='nweeks')?'':'none';
     var drow=$('#c-paydays-row'); if(drow) drow.style.display=needPayDays()?'':'none';
     var dtxt=payDaysText();
-    var m={ monthly:'月に1回まとめて支給。', weekly:'毎週支給。明細に「週払い」を表示します。', daily:'1日ごとに支給。<b>所得税は日額表</b>で日ごとに計算します（従業員ごとの税区分：甲＝扶養反映／乙／丙＝日雇い）。',
-      nweeks:'<b>'+payCycleNOf()+'週ごと</b>に支給。明細に「'+payCycleNOf()+'週ごと」と表示します。',
-      semimonthly: dtxt?('月に2回（<b>'+dtxt+'</b>）に分けて支給。明細に その日を表示します。')
-        :'月に2回に分けて支給。<b>支給日を入れてください</b>（例：10,25）。',
-      nmonth: dtxt?('月に<b>'+payDaysOf().length+'回</b>（<b>'+dtxt+'</b>）支給。明細に その日を表示します。')
+    var m={ monthly:'', weekly:'', daily:'<b>所得税は日額表</b>で日ごとに計算します（従業員ごとの税区分：甲＝扶養反映／乙／丙＝日雇い）。',
+      nweeks:'<b>'+payCycleNOf()+'週ごと</b>に支給',
+      semimonthly: dtxt?('<b>'+dtxt+'</b>に支給')
+        :'<b>支給日を入れてください</b>（例：10,25）。',
+      nmonth: dtxt?('月に<b>'+payDaysOf().length+'回</b>（<b>'+dtxt+'</b>）支給')
         :'<b>支給日を入れてください</b>（例：10,25／末日は 31）。何日 入れても かまいません。' };
-    el.innerHTML=(m[c]||'')+'<br><span style="color:#6E6E6E">※月の社会保険・所得税の計算方式は変わりません（本設定は明細の表示と税区分の目安）。任意期間で締め直す本格計算は対象外。</span>'; }
+    el.innerHTML=(m[c]?m[c]+'<br>':'')+'<span style="color:#6E6E6E">※月の社会保険・所得税の計算方式は変わりません（本設定は明細の表示と税区分の目安）。任意期間で締め直す本格計算は対象外。</span>'; }
   // K2 締め方(期間分割)。会社設定 shimeMethod/shimeN。Periods libで期間を算出。
   function shimeMethodOf(){ return (state.company&&state.company.shimeMethod)||'monthly'; }
   function shimeNOf(){ return num((state.company&&state.company.shimeN))||10; }
@@ -546,9 +529,9 @@
   function shimeSplit(){ var cyc=(state.company&&state.company.payCycle)||'monthly'; if(cyc==='daily'||cyc==='weekly') return false; return !!(window.Periods&&Periods.hasSplit(shimeMethodOf())); }
   function shimePeriods(ym){ return (window.Periods?Periods.buildPeriods(ym||state.month, shimeMethodOf(), shimeNOf()):[]); }
   function shimeNote(){ var el=$('#shime-note'); if(!el)return; var row=$('#c-shimen-row'); if(row) row.style.display=(shimeMethodOf()==='ndays')?'':'none';
-    if(!shimeSplit()){ el.innerHTML='1か月ぶんを 明細1枚で出します。'; return; }
+    if(!shimeSplit()){ el.innerHTML=''; return; }
     var ps=shimePeriods(); var labels=ps.map(function(p){return p.label;}).join('／');
-    el.innerHTML='当月（'+esc(state.month)+'）は <b>'+ps.length+'期間</b>：'+esc(labels)+'。入力タブで<b>日付・金額</b>を入れると期間ごとの明細に振り分きます。'
+    el.innerHTML='当月（'+esc(state.month)+'）は <b>'+ps.length+'期間</b>：'+esc(labels)
       +'<br><span style="color:#6E6E6E">業務委託＝控除なしの報酬明細。従業員＝社保/所得税は月額基準のため期間明細は<b>概算</b>（黄色でお知らせ）。</span>'; }
   function monthLabel(){ var y=Number((state.month||'2026-06').slice(0,4)), m=Number((state.month||'2026-06').slice(5,7)); var k=['','一','二','三','四','五','六','七','八','九','十','十一','十二']; return '令 和 '+(y-2018)+' 年 '+k[m]+' 月 分'; }
 
@@ -680,10 +663,10 @@
     var realEmp=emps.some(function(e){ return e.name && !/^(山田 太郎|日払 太郎)$/.test(String(e.name).trim()); });
     var conf=state.confirmed&&state.confirmed[state.month]; var inputDone=!!(conf&&Object.keys(conf).length);
     return [
-      { done: !!(state.company&&String(state.company.name||'').trim() && !/^合同会社Rakunally$/.test(String(state.company.name).trim())), label:'会社情報を入れる', sub:'設定▸会社情報 の「会社の情報を直す」から（会社の設定で1か所）', go:'company' },
-      { done: realEmp, label:'従業員を追加する', sub:'「1人目を足す」から 7問に 答えるだけ', go:'emp' },   /* ★居ない人（サンプルの山田太郎）を 指さない★＝0人から 始まる為 */
-      { done: inputDone, label:'当月を入力して確認', sub:'勤怠を入れて「今月を確定」', go:'input' },
-      { done: !!state.onboardOutput, label:'明細を出力する', sub:'PDF/Web明細/Excel/振込データ', go:'print' }
+      { done: !!(state.company&&String(state.company.name||'').trim() && !/^合同会社Rakunally$/.test(String(state.company.name).trim())), label:'会社情報を入れる', go:'company' },
+      { done: realEmp, label:'従業員を追加する', go:'emp' },   /* ★居ない人（サンプルの山田太郎）を 指さない★＝0人から 始まる為 */
+      { done: inputDone, label:'当月を入力して確認', go:'input' },
+      { done: !!state.onboardOutput, label:'明細を出力する', go:'print' }
     ];
   }
   function renderOnboard(){
@@ -693,10 +676,9 @@
     box.innerHTML='<div class="card ob-card">'
       +'<div class="ob-hd"><b>はじめかたガイド（'+doneN+'/'+steps.length+'）</b>'
       +'<button data-onboard-close="1" class="ob-x" title="あとで" aria-label="ガイドを閉じる">×</button></div>'
-      +'<div class="ob-lead">未完のステップをタップすると、その画面へ移動します。</div>'
       +steps.map(function(s,i){ return '<button class="ob-step'+(s.done?' done':'')+'" data-onboard-goto="'+s.go+'">'
           +'<span class="ob-ck">'+(s.done?'✓':(i+1))+'</span>'
-          +'<span class="ob-tx"><b>'+esc(s.label)+'</b><small>'+esc(s.sub)+'</small></span>'
+          +'<span class="ob-tx"><b>'+esc(s.label)+'</b></span>'
           +(s.done?'<span class="ob-done-lb">完了</span>':'<span class="ob-arrow">›</span>')+'</button>'; }).join('')
       +'</div>';
   }
@@ -766,7 +748,7 @@
          ★聞く形に 入っていなかった★＝素の欄で 埋めさせていた（2026-08-29 実測）。
          ★答えたら その場で「10月なら 9/21〜10/20」と 実際の日付で 返す★
          ＝期間の計算は ★借り物 lib/kikan.js（正本＝Timeally の period）★。ここで 書き直さない。 */
-      { key:'close', q:'給料の締め日は いつですか？', sub:'「◯日から◯日まで」の 終わりの日です',
+      { key:'close', q:'給料の締め日は いつですか？', sub:'期間の 終わりの日',
         now:closeLabel(),
         input:function(){
           var opts=[['31','末日'],['20','20日'],['25','25日'],['15','15日'],['10','10日'],['other','任意（日を入れる）']];
@@ -795,7 +777,7 @@
           return { text:(cd>=31?'末日':cd+'日')+' 締めです。'
             +'この月なら '+K.slash(p2.from)+' 〜 '+K.slash(p2.to)+' の分に なります。' };
         } },
-      { key:'pref', q:'どこの県ですか？', sub:'最低賃金は「事業場の所在地」で決まります',
+      { key:'pref', q:'どこの県ですか？', sub:'',
         now:c.pref?prefNameOf(c.pref):'',
         input:function(){ return '<select class="ask-in" data-ask="pref">'+prefOptions(c.pref)+'</select>'; },
         answer:function(){
@@ -816,12 +798,11 @@
           var p=(S.todofuken||{})[c.pref]||{}, shin=p.chingin;
           var mae=!!(hat && askToday()<hat && shin!=null && shin!==ima);   /* まだ 発効前で 額が 変わる */
           var yotei=S.HATSUKO_MITEI?'（予定）':'';
-          var shime='時給がこれを下回ると赤で止めます。';
           var honbun = mae
             ? ''+prefNameOf(c.pref)+'の最低賃金<br>'
               +'今（'+askJpDate(askZenjitsu(hat))+'まで）　… '+askYen(ima)+'円<br>'
-              +askJpDate(hat)+'から　… '+askYen(shin)+'円'+yotei+'<br>'+shime
-            : ''+prefNameOf(c.pref)+'の最低賃金は '+askYen(ima)+'円（'+askJpDate(hat)+'から）。'+shime;
+              +askJpDate(hat)+'から　… '+askYen(shin)+'円'+yotei
+            : ''+prefNameOf(c.pref)+'の最低賃金は '+askYen(ima)+'円（'+askJpDate(hat)+'から）。';
           return { text:honbun,
                    /* ★2026-09-12＝出典の年を 手で 書かない（今日9つ目の 同じ形）★
                       2025 固定だった為、libを 令和8に しても ★客に 出る 出典だけ 令和7のまま★ に なる所だった。
@@ -829,7 +810,7 @@
                    guessed:true, src:askSource('saitei_chingin', S.NENDO_YEAR) };
         } },
 
-      { key:'gyoshu', q:'何の仕事ですか？', sub:'雇用保険の率がこれで決まります',
+      { key:'gyoshu', q:'何の仕事ですか？', sub:'',
         now:(function(){ var g=EMPLOY_GYOSHU.filter(function(x){return x[0]===c.gyoshu;})[0]; return g?g[1]:''; })(),
         input:function(){ return '<select class="ask-in" data-ask="gyoshu">'+EMPLOY_GYOSHU.map(function(g){
           return '<option value="'+g[0]+'"'+(c.gyoshu===g[0]?' selected':'')+'>'+esc(g[1])+'</option>'; }).join('')+'</select>'; },
@@ -844,7 +825,7 @@
          ★聞く形で聞く★＝選ばせて、その場で ★次の支給日★を返す。
          ★計算方式は変えない★（今の注意書きのとおり＝明細の表示と税区分の目安）。
          ★締め方（ndays）と同じ作り★＝4択＋任意、任意の時だけ N の欄を出す。 */
-      { key:'payCycle', q:'何回 払いますか？', sub:'月1回／月2回／週払い／日払い／任意（N週ごと）',
+      { key:'payCycle', q:'何回 払いますか？', sub:'',
         now:payCycleLabel(),
         input:function(){
           var opts=[['monthly','月1回（月給・一般）'],['semimonthly','月2回'],['nmonth','任意（月に何回・どの日）'],
@@ -873,8 +854,7 @@
             : (cyc==='nweeks') ? (num(c.payCycleN)+'週ごと')
             : needPayDays() ? ('毎月 '+payDaysText())
             : (c.paydayDay ? ('次の支給日は <b>'+esc(payDateStr())+'</b>') : '（給料日は 次の問いで決めます）');
-          return { text:'<b>'+esc(lab)+'</b>で支払います。'+(/^次の/.test(when)?when:('支払う日は '+esc(when)))+'。'
-            +'<br><span style="color:#6E6E6E">※月の社会保険・所得税の計算方式は変わりません（明細の表示と税区分の目安）。</span>' };
+          return { text:'<b>'+esc(lab)+'</b>で支払います。'+(/^次の/.test(when)?when:('支払う日は '+esc(when)))+'。' };
         } },
 
       { key:'payday', q:'給料日はいつですか？', now:(c.paydayDay?((c.paydayRel==='next'?'翌月':'当月')+' '+c.paydayDay+'日'):''),
@@ -886,14 +866,14 @@
           return { text:(c.close==='末日'?'今月末で締めた分':'締めた分')+'は「'+(c.paydayRel==='next'?'翌月':'当月')+' '+esc(c.paydayDay)+'日」に支払います。' };
         } },
 
-      { key:'holidays', q:'休みの曜日は？', sub:'複数えらべます',
+      { key:'holidays', q:'休みの曜日は？', sub:'',
         now:(c.holidays||[]).map(function(i){return WDAYS[i];}).join('・'),
         input:function(){ return '<div class="wdays ask-wd">'+WDAYS.map(function(d,i){
           return '<span class="wday'+((c.holidays||[]).indexOf(i)>=0?' on':'')+'" data-ask-wd="'+i+'">'+d+'</span>'; }).join('')+'</div>'; },
         answer:function(){
           if(!(c.holidays||[]).length) return null;
           var w=askWeekCalc(c);
-          return { text:'年間の休みは およそ '+w.annual+'日／週に働くのは '+w.workDays+'日・'+w.weekH+'時間（国民の祝日は自動で入ります）',
+          return { text:'年間の休みは およそ '+w.annual+'日／週に働くのは '+w.workDays+'日・'+w.weekH+'時間',
                    guessed:true, calc:'休みの曜日 '+w.restDays+'日 × 52週 ＝ '+w.annual+'日 ／ (7−'+w.restDays+')日 × '+w.dailyH+'時間 ＝ '+w.weekH+'時間' };
         } },
 
@@ -1059,37 +1039,36 @@
     var skReq=(window.ShahoKanyu?ShahoKanyu.kakudaiReqText(state.month).replace(/ \/ /g,'・'):'');
     h+='<div class="cr-item" style="border:1px solid #E4EFE9;border-radius:12px;padding:10px 12px;margin-bottom:10px">'
       +'<label class="cr-chk" style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#333333;cursor:pointer"><input type="checkbox" data-cf="shakaTokutei"'+(c.shakaTokutei?' checked':'')+'>社会保険 '+skN+'人以上（特定適用事業所）</label>'
-      +'<div class="ri-note" style="margin-top:5px">厚生年金の被保険者が<b>常時'+skN+'人以上</b>の会社はチェック。パートでも<b>'+esc(skReq)+'</b>で社保加入の対象になります。<b>'+(skN-1)+'人以下ならチェック不要</b>（この判定は出しません）。</div></div>';
+      +'<div class="ri-note" style="margin-top:5px">厚生年金の被保険者 常時'+skN+'人以上</div></div>';
     if(on.companyHol){
       var coh=(c.companyHolidays||[]);
       var cohRows=coh.map(function(d,di){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input type="date" class="finput" data-coh="'+di+'" value="'+attr(d)+'" style="flex:1"><button class="b-del" data-coh-del="'+di+'" style="width:30px" aria-label="この休日を削除">×</button></div>'; }).join('');
-      h+=ruleItemHTML('companyHol','会社独自の休日','年末年始・夏季休暇など','','<div>'+cohRows+'</div><button class="mini add" data-coh-add="1" style="margin-top:4px">＋ 休日を追加</button><div class="ri-note">国民の祝日は<b>自動</b>です。ここは会社が独自に決めた休み（創立記念日・年末年始・夏季休暇など）だけ。当月の所定労働日数に反映します。</div>'); }
+      h+=ruleItemHTML('companyHol','会社独自の休日','年末年始・夏季休暇など','','<div>'+cohRows+'</div><button class="mini add" data-coh-add="1" style="margin-top:4px">＋ 休日を追加</button><div class="ri-note">国民の祝日は自動</div>'); }
     if(on.warimashiRate){
       var rr='<div class="rate-grid">'
         +'<div><div class="mini-l">残業</div><span class="dur"><input class="cr-f cr-rate" data-cf="rateOt" data-dec inputmode="decimal" value="'+attr(c.rateOt)+'" placeholder="125"><i>%</i></span></div>'
         +'<div><div class="mini-l">法定休日</div><span class="dur"><input class="cr-f cr-rate" data-cf="rateHoliday" data-dec inputmode="decimal" value="'+attr(c.rateHoliday)+'" placeholder="135"><i>%</i></span></div>'
         +'<div><div class="mini-l">深夜（上乗せ）</div><span class="dur"><input class="cr-f cr-rate" data-cf="rateNight" data-dec inputmode="decimal" value="'+attr(c.rateNight)+'" placeholder="25"><i>+%</i></span></div>'
         +'<div><div class="mini-l">月60時間超（上乗せ）</div><span class="dur"><input class="cr-f cr-rate" data-cf="rateOver60" data-dec inputmode="decimal" value="'+attr(c.rateOver60)+'" placeholder="25"><i>+%</i></span></div>'
-        +'</div><div class="ri-note">空欄＝法定どおり自動（残業125%・休日135%・深夜+25%）。会社は上げられます（詳しくは💡）。</div>'
+        +'</div><div class="ri-note">空欄＝法定どおり</div>'
         +rateFloorWarn(c)+rateCeilWarn(c);
       h+=ruleItemHTML('warimashiRate','割増の率','残業・休日・深夜','warimashi',rr); }
     if(on.paymentDays){
       var pm=c.paymentDaysMethod||'';
       var pmo=[['','自動（月給=暦日数 / 日給・時給=出勤日数）'],['calendar','暦日数（毎月その月の日数）'],['scheduled','所定労働日数（欠勤は差引）'],['worked','出勤日数']]
         .map(function(o){return '<option value="'+o[0]+'"'+(pm===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');
-      h+=ruleItemHTML('paymentDays','支払基礎日数の数え方','定時決定の'+'17日判定','paymentDays','<select class="cr-sel" data-cf="paymentDaysMethod">'+pmo+'</select><div class="ri-note">定時決定(4〜6月)の17日判定の数え方。既定＝月給は暦日数/日給時給は出勤日数（詳しくは💡）。</div>'); }
+      h+=ruleItemHTML('paymentDays','支払基礎日数の数え方','定時決定の'+'17日判定','paymentDays','<select class="cr-sel" data-cf="paymentDaysMethod">'+pmo+'</select>'); }
     if(on.shahoTiming){
       var sto=[['current','当月徴収（今までどおり）'],['next','翌月徴収（法律の原則）']].map(function(o){return '<option value="'+o[0]+'"'+((c.shahoTiming||'current')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');
-      h+=ruleItemHTML('shahoTiming','社保の当月／翌月徴収','健保・厚年・介護','shahoTiming','<select class="cr-sel" data-cf="shahoTiming">'+sto+'</select><div class="ri-note">翌月徴収＝前月分を当月給与から控除（法律の原則）。<b>入社月は天引きなし・月末退職は最終給与で2か月分</b>。既定は<b>当月</b>（今までの計算どおり・詳しくは💡）。</div>'); }
+      h+=ruleItemHTML('shahoTiming','社保の当月／翌月徴収','健保・厚年・介護','shahoTiming','<select class="cr-sel" data-cf="shahoTiming">'+sto+'</select><div class="ri-note">翌月＝前月分を当月から引く</div>'); }
     if(on.kekkin){
       var kmo=[['','月平均所定労働日数（既定）'],['calendar','当月の暦日数'],['scheduled','当月の所定労働日数']]
         .map(function(o){return '<option value="'+o[0]+'"'+((c.kekkinMethod||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('');
-      h+=ruleItemHTML('kekkin','欠勤控除の計算','月給の欠勤・不就労','kekkin','<label class="cr-chk" style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" data-cf="kanzenGekkyu"'+(c.kanzenGekkyu?' checked':'')+'>完全月給制（欠勤しても控除しない）</label><div style="margin-top:6px;font-size:12px">1日あたりの分母：<select class="cr-sel" data-cf="kekkinMethod">'+kmo+'</select></div><div class="ri-note">月給は欠勤分を控除（日給月給制）が標準。役員等のみ完全月給制に（詳しくは💡）。</div>'); }
+      h+=ruleItemHTML('kekkin','欠勤控除の計算','月給の欠勤・不就労','kekkin','<label class="cr-chk" style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" data-cf="kanzenGekkyu"'+(c.kanzenGekkyu?' checked':'')+'>完全月給制（欠勤しても控除しない）</label><div style="margin-top:6px;font-size:12px">1日あたりの分母：<select class="cr-sel" data-cf="kekkinMethod">'+kmo+'</select></div>'); }
     if(on.minashi){ h+=ruleItemHTML('minashi','固定残業（みなし）','時間','','<input class="cr-f cr-wide" data-cf="minashiH" data-dec inputmode="decimal" value="'+attr(c.minashiH)+'" placeholder="0">'); }
     if(on.daikyu){ h+=ruleItemHTML('daikyu','代休・振替休日','使い分け','daikyu',
-      '<div class="ri-note">振替休日＝割増なし（通常の労働時間へ）／代休＝割増あり＋休む日は入力の「代休取得」へ（詳しくは💡）。</div>'
+      '<div class="ri-note">振替＝割増なし／代休＝割増あり</div>'
       +'<label class="cr-chk" style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:8px"><input type="checkbox" data-cf="daikyuDeduct"'+(c.daikyuDeduct?' checked':'')+'>代休で休んだ日を出勤から差し引く（無給代休・日給制向け）</label>'); }
-    if(on.shoyo){ h+=ruleItemHTML('shoyo','賞与の有無','','','<div class="ri-note">賞与（ボーナス）は<b>入力タブの「賞与」</b>に切り替えて計算できます（社保＝標準賞与額・源泉＝算出率表で自動／明細・Excelも賞与用）。</div>'); }
     host.innerHTML=h;
   }
 
@@ -1105,11 +1084,11 @@
   function wsBadge(e){ return (e.workStatus&&e.workStatus!=='normal')?' <span class="ws-badge">'+esc(WS_LABEL(e.workStatus))+'</span>':''; }
   function wsNoteHTML(e){
     var s=e.workStatus||'normal'; if(s==='normal') return '';
-    var msg={ sankyu:'産休：健保・厚年・介護を自動で免除(0)。給与は無給が一般的→入力で調整。出産手当金は健保へ申請(給与に含めない)。',
-      ikukyu:'育休：社保を自動で免除(0)。育児休業給付金は雇用保険(給与でない)。給与は入力で調整。',
-      kaigokyu:'介護休：社保は継続(無給でも本人負担あり)。介護休業給付金は雇用保険(給与でない)。',
-      byoukyu:'病気休職：社保は継続(本人負担あり)。傷病手当金は健保(給与でない)。',
-      kyugyo:'会社都合の休業：休業手当=平均賃金の60%以上を支給に入れる(課税・社保対象)。' }[s];
+    var msg={ sankyu:'産休：社保は自動で免除。出産手当金は給与に入れない。',
+      ikukyu:'育休：社保は自動で免除。育児休業給付金は給与に入れない。',
+      kaigokyu:'介護休：社保は引く。介護休業給付金は給与に入れない。',
+      byoukyu:'病気休職：社保は引く。傷病手当金は給与に入れない。',
+      kyugyo:'会社都合の休業：休業手当は平均賃金の60%以上。' }[s];
     var warn=(s==='kyugyo'&&num(e.leavePay)<=0)?'<div class="cr-warn">⚠ 休業手当が未入力(0)です。会社都合の休業は<b>平均賃金の60%以上</b>の支払いが必要(労基法26条)。「休暇中の金額」に入れてください。</div>'
       :(s==='kyugyo'&&e.payType==='月給'&&num(e.leavePay)>0&&num(e.leavePay)<0.4*num(e.base))?'<div class="cr-warn">⚠ 休業手当が<b>平均賃金の約60%</b>を下回っている可能性があります（労基法26条＝<b>平均賃金×60%以上</b>が必要）。金額をご確認ください（このまま保存・計算はできます）。</div>':'';
     // 産休/育休: 休業開始日/終了日(月末在籍基準)＋育休14日ルール用の当月日数
@@ -1119,9 +1098,9 @@
         +'<div class="frow"><div class="flabel">休業開始日<span class="hint2">任意</span></div><input type="date" class="finput m-f" data-f="leaveStartYmd" value="'+attr(e.leaveStartYmd)+'"></div>'
         +'<div class="frow"><div class="flabel">休業終了日<span class="hint2">予定可</span></div><input type="date" class="finput m-f" data-f="leaveEndYmd" value="'+attr(e.leaveEndYmd)+'"></div></div>'
         +(s==='ikukyu'?'<div class="frow"><div class="flabel">当月の育休日数<span class="hint2">14日ルール用・任意</span></div><input class="finput num m-f" data-f="leaveDaysInMonth" inputmode="numeric" value="'+attr(e.leaveDaysInMonth)+'" placeholder="同一月内に14日以上で免除"></div>':'')
-        +'<div class="ri-note" style="margin-top:4px;color:#92500A">日付を入れると<b>その月の末日が休業中の月だけ</b>社保免除（年金機構・月末基準）。'+(s==='ikukyu'?'月末が育休でない短期月でも<b>同一月内14日以上</b>なら免除（令和4年10月改正）。賞与は連続1か月超で免除。':'賞与は産休中の支払月も免除。')+'<br>日付未入力なら<b>全月免除</b>（日付を入れない時は 全月 免除）のまま。</div>';
+        +'<div class="ri-note" style="margin-top:4px;color:#92500A">空欄＝全月 社保免除</div>';
     }
-    return warn+'<div class="ri-note" style="margin-top:6px">'+msg+'<br>※自動の社保オフは下の「法定控除」で個別に戻せます。</div>'+dates;
+    return warn+'<div class="ri-note" style="margin-top:6px">'+msg+'</div>'+dates;
   }
   function chips(e,pool,key){
     var have=e[key].map(function(x){return x.label;});
@@ -1140,7 +1119,7 @@
     var partsHtml=(v.parts||[]).map(function(p,idx){ var isCom=(p.type==='commission'), isTiered=(p.type==='tiered');
       var head='<div class="bx-row">'
         +'<select class="finput pr-type" data-prtype="'+i+':'+idx+'" style="flex:1.3;min-width:0">'+TYPES.map(function(t){return '<option value="'+t[0]+'"'+(p.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select>'
-        +(isTiered?'':(isCom?'<span style="font-size:10px;color:#6E6E6E;flex:1">歩合額は毎月「入力」で</span>':'<input class="finput num pr-amt" data-pramt="'+i+':'+idx+'" inputmode="decimal" value="'+attr(fmtN(p.amount))+'" placeholder="'+amtPh(p.type)+'" style="width:90px">'))
+        +(isTiered?'':(isCom?'<span style="flex:1"></span>':'<input class="finput num pr-amt" data-pramt="'+i+':'+idx+'" inputmode="decimal" value="'+attr(fmtN(p.amount))+'" placeholder="'+amtPh(p.type)+'" style="width:90px">'))
         +'<button class="btn-ghost bx-del" data-prdel="'+i+':'+idx+'" aria-label="この項目を削除">×</button></div>';
       if(!isTiered) return head;
       var tiers=(p.tiers&&p.tiers.length)?p.tiers:[{from:0,rate:''}];
@@ -1152,13 +1131,11 @@
         +'<button class="btn-ghost bx-del" data-prtierdel="'+i+':'+idx+':'+tidx+'" aria-label="この段を削除">×</button></div>'; }).join('');
       return head+'<div class="pr-tiers" style="margin:2px 0 6px">'+tiersHtml
         +'<div class="addcustom"><button class="btn-ghost" data-prtieradd="'+i+':'+idx+'" style="padding:6px 10px">＋段を追加</button></div>'
-        +'<div class="ri-note" style="margin:2px 2px 0">超過分だけその率（累進＝境目で急に増えない）。下限0円から順に。売上は毎月「入力」で。</div></div>';
+        +'<div class="ri-note" style="margin:2px 2px 0">超えた分だけその率</div></div>';
     }).join('');
     var isMax=(v.mode==='max'), isOne=(v.mode==='one'), hasFix=num(pr.fixed)>0;
     // 決め方=実務の型。none=固定給/月給のみ・one=固定給+歩合(上乗せ)・max=完全歩合+保障(高い方)
-    var modeNote = isMax ? '<b>完全歩合＋保障</b>の型。下の部品の"高い方"を採用します。時給×時間／日給×日数は労基27条の<b>保障給（下限）</b>になります（固定給は通常0）。'
-      : isOne ? '<b>固定給＋歩合</b>の型。固定給（月給）に、下の歩合などを<b>上乗せ</b>します。'
-      : '固定給（月給）だけ。変動なし。';
+    var modeNote = isMax ? '高い方を払う' : isOne ? '足して払う' : '';
     var maxFixWarn = (isMax && hasFix) ? '<div class="cr-warn" style="margin:4px 2px 0">※「高い方（完全歩合＋保障）」では固定給は通常<b>0</b>です。固定給があるなら決め方を<b>「固定給＋歩合（上乗せ）」</b>にするのが自然です。</div>' : '';
     return '<div class="pr-box">'
       +'<div class="frow"><div class="flabel">固定給<span class="hint2">月給・'+(isMax?'高い方なら0':'無ければ0')+'</span></div><input class="finput num" data-prfixed="'+i+'" inputmode="numeric" value="'+attr(fmtN(pr.fixed))+'" placeholder="0"></div>'
@@ -1166,9 +1143,8 @@
         +'<option value="none"'+(v.mode==='none'?' selected':'')+'>固定給（月給）だけ</option>'
         +'<option value="one"'+(v.mode==='one'?' selected':'')+'>固定給＋歩合（上乗せ）</option>'
         +'<option value="max"'+(v.mode==='max'?' selected':'')+'>高い方を採用（完全歩合＋保障）</option></select></div>'
-      +'<div class="ri-note" style="margin:2px 2px 6px">'+modeNote+'</div>'+maxFixWarn
+      +(modeNote?'<div class="ri-note" style="margin:2px 2px 6px">'+modeNote+'</div>':'')+maxFixWarn
       +(v.mode!=='none'?(isMax?'<div class="hint" style="margin:2px 2px 4px;color:#3D6B53">高い方を採用する候補（歩合系＋保障）</div>':'<div class="hint" style="margin:2px 2px 4px;color:#3D6B53">上乗せする歩合など</div>')+partsHtml+'<div class="addcustom"><button class="btn-ghost" data-pradd="'+i+'" style="padding:8px 12px">＋'+(isMax?'候補':'項目')+'を追加</button></div>':'')
-      +'<div class="ri-note" style="margin:4px 2px 0">例）完全歩合＋保障＝決め方「高い方」・候補〔売上×率:35〕〔時給×時間:1200（保障）〕・固定給0。／固定給＋歩合＝決め方「上乗せ」・固定給18万・項目〔歩合〕。歩合額・売上は毎月「入力」タブで。</div>'
       +'</div>';
   }
   // 給与パターンの適用select＋保存ボタン(従業員カード基本欄)
@@ -1177,8 +1153,7 @@
     return '<div class="frow"><div class="flabel">給与パターン<span class="hint2">任意</span></div>'
       +'<div style="display:flex;gap:6px;align-items:center">'
       +(pats.length?'<select class="finput pat-apply" data-i="'+i+'" style="flex:1"><option value="">— 選んで適用 —</option>'+pats.map(function(p){return '<option value="'+attr(p.id)+'">'+esc(p.name)+'</option>';}).join('')+'</select>':'<span style="flex:1;font-size:11px;color:#6E6E6E">まだパターンがありません</span>')
-      +'<button class="btn-ghost pat-save" data-i="'+i+'" style="padding:9px 10px;white-space:nowrap;font-size:12px">この設定を保存</button></div></div>'
-      +'<div class="hint" style="margin:2px 2px 8px">'+(pats.length?'選ぶと 給与形態・決め方・支給/控除項目 をこの人に反映（氏名・扶養・通勤などは変わりません）。':'「この設定を保存」で いまの給与形態・決め方・項目 を"パターン"化 → 他の人へ一括適用できます。')+'</div>';
+      +'<button class="btn-ghost pat-save" data-i="'+i+'" style="padding:9px 10px;white-space:nowrap;font-size:12px">この設定を保存</button></div></div>';
   }
   // 給与パターンを複数の従業員へ一括適用(1人ずつでなく、選んだ人に一度に反映)
   function openBulkPatternApply(){
@@ -1209,8 +1184,7 @@
   // 雑入力ウィザード(給料の決め方を言葉で→読み取る→数字例つき確認→設定)
   function parseRow(e,i){
     return '<div class="frow"><div class="flabel">雑に書いて作る<span class="hint2">任意</span></div>'
-      +'<div style="display:flex;gap:6px;align-items:center"><input class="finput parse-in" data-i="'+i+'" placeholder="例：売上の3.5割か時給1200の高い方"><button class="btn-ghost parse-go" data-i="'+i+'" style="white-space:nowrap;padding:9px 12px">読み取る</button></div></div>'
-      +'<div class="hint" style="margin:2px 2px 8px">給料の決め方を言葉で書いて「読み取る」→ 内容を"数字例つき"で確認して設定できます（時給/月給/日給/歩合/売上×率/件数×単価/固定＋歩合/高い方/段階制「◯万まで◯％超◯％」）。</div>';
+      +'<div style="display:flex;gap:6px;align-items:center"><input class="finput parse-in" data-i="'+i+'" placeholder="例：売上の3.5割か時給1200の高い方"><button class="btn-ghost parse-go" data-i="'+i+'" style="white-space:nowrap;padding:9px 12px">読み取る</button></div></div>';
   }
   // K3 源泉区分セレクタ(業務委託のみ)。該当区分=源泉プレビュー・非該当/その他=源泉なしの注記。
   function houshuKubunRow(e){
@@ -1220,13 +1194,13 @@
     var k=_SC.kubunOf(cur), note='';
     if(k.gensen){
       var r=compute(e); var g=(r&&r.kojo)?r.kojo.filter(function(x){return /源泉/.test(x.label);}).reduce(function(a,x){return a+num(x.value);},0):0;
-      note='<div class="hint" style="margin:2px 2px 8px;color:#3B7A5A">この区分は<b>源泉徴収の対象</b>＝明細に「源泉徴収税」が出ます（当月概算 '+yen(g)+'）。支払調書は年間'+(k.threshold?yen(k.threshold)+'超':'')+'で提出対象。対象額は<b>税込</b>で計算します。</div>';
+      note='<div class="hint" style="margin:2px 2px 8px;color:#3B7A5A">源泉あり・当月概算 '+yen(g)+'</div>';
     } else if(cur==='sonota'){
-      note='<div class="hint" style="margin:2px 2px 8px;color:#8A5A00">区分が曖昧な時は「その他（非該当扱い）」＝源泉なし。掲載報酬に当たる場合のみ具体区分を選択（掛け過ぎ厳禁・最終判断は会社）。</div>';
+      note='<div class="hint" style="margin:2px 2px 8px;color:#8A5A00">「その他」＝源泉なし（掛け過ぎ厳禁・最終判断は会社）</div>';
     } else {
-      note='<div class="hint" style="margin:2px 2px 8px;color:#6E6E6E">非該当（運転代行・運送等）＝源泉なし・支払調書の対象外（支給＝支払額）。</div>';
+      note='<div class="hint" style="margin:2px 2px 8px;color:#6E6E6E">源泉なし</div>';
     }
-    return '<div class="frow" style="margin:2px 2px 2px"><div class="flabel">源泉区分<span class="hint2">204条・該当時のみ源泉</span><span class="help-i" data-help="houshu">💡</span></div>'
+    return '<div class="frow" style="margin:2px 2px 2px"><div class="flabel">源泉区分<span class="help-i" data-help="houshu">💡</span></div>'
       +'<select class="finput m-f" data-f="houshuKubun">'+opts+'</select></div>'+note;
   }
   function empCardBody(e,i){
@@ -1241,11 +1215,11 @@
          ★2026-09-05 実測＝この欄が 1つも 無く、e.kana は ★誰も 入れられなかった★★
            ⇒ 画面は「出せます」と 言うのに、押すと 門で 止まる（＝画面が 嘘を つく）
          ★空なら 全銀の 受取人名（半角カナ）を 使う★＝★同じ事を 2回 聞かない★ */
-      +'<div class="frow"><div class="flabel">氏名（カナ）<span class="hint2">半角カナ・姓と名の間は半角スペース1つ（届出に使います）</span></div>'
+      +'<div class="frow"><div class="flabel">氏名（カナ）<span class="hint2">半角カナ・姓と名の間は半角スペース1つ</span></div>'
         +'<input class="finput m-f" data-f="kana" value="'+attr(e.kana||e.furiKana||'')+'" placeholder="ﾔﾏﾀﾞ ﾀﾛｳ"></div>'
       +'<div class="chip-row" style="margin:2px 0 8px;align-items:center"><span style="font-size:11px;color:#3D6B53;font-weight:700;margin-right:2px">雇用形態</span>'
         +[['employee','従業員（正社員/パート）'],['contractor','業務委託（個人事業主）']].map(function(o){ var on=(e.employmentType||'employee')===o[0]; return '<span class="chip'+(on?' on':'')+'" data-emptype="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')
-        +'<span class="help-i" data-help="emptype">💡</span></div>'
+        +'</div>'
       +(isContractor
         ? '<div class="cr-warn" style="margin:0 2px 10px">⚠ 控除なしの<b>報酬明細</b>（源泉・社保・住民税・年末調整なし＝支給＝支払額）。<b>実態が従業員なら</b>社会保険・労働法の対象になる可能性があります（偽装請負）。'
           +'<details style="margin-top:5px"><summary style="cursor:pointer;color:#8A5A00;font-weight:700">次のどれかに当てはまると「従業員の可能性」▾</summary>'
@@ -1262,7 +1236,7 @@
         ? '<div class="frow"><div class="flabel">給与形態</div><select class="finput m-f" data-f="payType">'+PAYTYPES.map(function(p){return '<option'+(p===e.payType?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'+payRuleEditor(e,i)
         : '<div class="frow2"><div class="frow"><div class="flabel">給与形態</div><select class="finput m-f" data-f="payType">'+PAYTYPES.map(function(p){return '<option'+(p===e.payType?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'
           +'<div class="frow"><div class="flabel">'+amtLabel+'<span class="hint2">円'+(e.payType==='歩合'?'/時':'')+'</span></div><input class="finput num m-f" data-f="'+payField+'" inputmode="numeric" value="'+attr(fmtN(e[payField]))+'"></div></div>'
-          +(e.payType==='歩合'?'<div class="ri-note" style="margin:-4px 2px 8px">歩合給額は毎月「入力」タブで。基本給＝歩合実績と保障給（保障時給×総労働時間）の高い方（労基27条）。割増は歩合給÷総労働時間に上乗せ。</div>':''))
+          +'')
       +parseRow(e,i)
       +payPatternRow(e,i)
       +(function(){ var mw=minWageInfo(e); if(!mw) return '';
@@ -1298,21 +1272,20 @@
         +'<input class="finput m-f" data-f="taishokuJiyu" value="'+attr(e.taishokuJiyu)+'" placeholder="自己都合／契約期間満了／解雇（理由）"></div>'
       +'<div class="frow"><div class="flabel">履歴<span class="hint2">社内の異動・昇進</span></div>'
         +'<input class="finput m-f" data-f="rireki" value="'+attr(e.rireki)+'" placeholder="2024-04 営業部／2025-10 主任"></div>'
-      +'<div class="frow"><div class="flabel">従事する業務の種類<span class="hint2">常時30人未満の事業場は記入不要（労基則53条2項）</span></div>'
+      +'<div class="frow"><div class="flabel">従事する業務の種類<span class="hint2">常時30人未満は記入不要</span></div>'
         +'<input class="finput m-f" data-f="gyomuShurui" value="'+attr(e.gyomuShurui)+'" placeholder="経理事務"></div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">死亡の年月日<span class="hint2">任意</span></div>'
         +'<input class="finput m-f" data-f="shiboYmd" type="date" value="'+attr(e.shiboYmd)+'"></div>'
         +'<div class="frow"><div class="flabel">死亡の原因<span class="hint2">任意</span></div>'
         +'<input class="finput m-f" data-f="shiboGenin" value="'+attr(e.shiboGenin)+'"></div></div>'
-      +'<div class="ri-note" style="margin:-4px 2px 8px">入社日・退職日を入れると、その月は<b>在籍日数で日割</b>・退職月の社保は<b>退職日が月末か否か</b>で自動判定。退職月の翌月以降は給与計算の対象から自動で外れます（日割は就業規則の定めに合わせて確認）。</div>'
+      +'<div class="ri-note" style="margin:-4px 2px 8px">日割は就業規則を確認</div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">部署</div>'+deptSelect(e)+'</div>'
         +'<div class="frow"><div class="flabel">役職</div>'+roleSelect(e)+'</div></div>'
-      +'<div class="frow"><div class="flabel">就業状況<span class="hint2">産休/育休/休職等</span><span class="help-i" data-help="workstatus">💡</span></div><select class="finput m-f" data-f="workStatus">'+WORK_STATUS.map(function(w){return '<option value="'+w[0]+'"'+((e.workStatus||'normal')===w[0]?' selected':'')+'>'+w[1]+'</option>';}).join('')+'</select>'+wsNoteHTML(e)+'</div>'
+      +'<div class="frow"><div class="flabel">就業状況<span class="hint2">産休/育休/休職等</span></div><select class="finput m-f" data-f="workStatus">'+WORK_STATUS.map(function(w){return '<option value="'+w[0]+'"'+((e.workStatus||'normal')===w[0]?' selected':'')+'>'+w[1]+'</option>';}).join('')+'</select>'+wsNoteHTML(e)+'</div>'
       +(empOnLeave(e)?'<div class="frow"><div class="flabel">休暇中の支給額<span class="hint2">円/月</span></div><input class="finput num m-f" data-f="leavePay" inputmode="numeric" value="'+attr(fmtN(e.leavePay))+'" placeholder="0（無給）"></div>':'')
       +'<div class="frow2"><div class="frow"><div class="flabel">年間所定休日<span class="hint2">日/年</span><span class="help-i" data-help="shoteibase">💡</span></div><input class="finput num m-f" data-f="annualHolidays" value="'+attr(e.annualHolidays)+'"></div>'
         +'<div class="frow"><div class="flabel">1日の所定労働</div><span class="dur"><input class="finput m-f dur-in" data-f="dailyWorkH" inputmode="numeric" value="'+attr(e.dailyWorkH)+'"><i>時</i><input class="finput m-f dur-in" data-f="dailyWorkM" inputmode="numeric" value="'+attr(e.dailyWorkM)+'"><i>分</i></span></div></div>'
-      +'<div class="frow"><div class="flabel">週の所定労働時間<span class="hint2">時間/週・パートの社保判定に使用</span></div><input class="finput num m-f" data-f="weeklyScheduledH" inputmode="decimal" value="'+attr(e.weeklyScheduledH)+'" placeholder="例：20"></div>'
-      +'<div class="ri-note" style="margin:-4px 2px 8px">パート・アルバイトの<b>社会保険の加入対象か</b>の目安に使います（正社員の3/4以上、または週20時間以上など）。空欄なら判定しません。</div>';
+      +'<div class="frow"><div class="flabel">週の所定労働時間<span class="hint2">時間/週</span></div><input class="finput num m-f" data-f="weeklyScheduledH" inputmode="decimal" value="'+attr(e.weeklyScheduledH)+'" placeholder="例：20"></div>';
     var gZei=''
       +'<div class="frow2"><div class="frow"><div class="flabel">扶養人数<span class="hint2">配偶者含・16歳以上</span><span class="help-i" data-help="fuyou">💡</span></div><input class="finput num m-f" data-f="fuyou" value="'+attr(e.fuyou)+'"></div>'
         +'<div class="frow"><div class="flabel">16歳未満の扶養<span class="hint2">人・住民税用</span></div><input class="finput num m-f" data-f="nenshoFuyo" inputmode="numeric" value="'+attr(e.nenshoFuyo)+'" placeholder="0"></div></div>'
@@ -1322,7 +1295,6 @@
           +'<span class="chip'+(e.honninKafuHitorioya==='kafu'?' on':'')+'" data-honnin="kafu">'+(e.honninKafuHitorioya==='kafu'?'✓ ':'')+'寡婦</span>'
           +'<span class="chip'+(e.honninKafuHitorioya==='hitorioya'?' on':'')+'" data-honnin="hitorioya">'+(e.honninKafuHitorioya==='hitorioya'?'✓ ':'')+'ひとり親</span>'
           +'<span class="chip'+(e.honninKinrou?' on':'')+'" data-honnin="kinrou">'+(e.honninKinrou?'✓ ':'')+'勤労学生</span></div>'
-          +'<div class="hint" style="margin:0 2px 10px;font-size:10px;color:#555555">該当すると甲欄の源泉税で「扶養親族等の数」に＋1（該当ごと）。扶養親族が障害者の場合は年末調整で精算します。</div>'
         : '')
       +'<div class="chip-row" style="margin:-2px 0 10px;align-items:center"><span style="font-size:11px;color:#3D6B53;font-weight:700;margin-right:2px">所得税区分</span>'
         +[['ko','甲（通常）'],['otsu','乙（副業）'],['hei','丙（日雇い）']].map(function(o){ var on=(e.taxClass||'ko')===o[0]; return '<span class="chip'+(on?' on':'')+'" data-taxc="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')
@@ -1336,11 +1308,10 @@
       +(e.residentTaxMode==='annual'
         ? '<div class="hint" style="margin:-4px 2px 10px">当月（'+esc(state.month)+'）の天引き額 <b>'+yen(residentTaxOf(e))+'</b>'
           +((e.taishokuYmd&&/^\d{4}-(0[6-9]|1[0-2])/.test(e.taishokuYmd))?' <span class="chip'+(e.residentTaxIkkatsu?' on':'')+'" data-rtik="1" style="cursor:pointer">'+(e.residentTaxIkkatsu?'✓ ':'')+'退職時に残額を一括</span>':'')
-          +'<div style="color:#92500A;margin-top:3px">特別徴収は6月〜翌5月。<b>通知書の額が正</b>（自動は端数を6月に合算した概算）。1〜4月退職は残額一括（法定）、6〜12月退職は普通徴収へ（申出で一括）。</div></div>'
+          +'<div style="color:#92500A;margin-top:3px">通知書の額が正。1〜4月退職は残額一括（法定）</div></div>'
         : '')
       +'<div class="chip-row" style="margin:-2px 0 10px;align-items:center"><span style="font-size:11px;color:#3D6B53;font-weight:700;margin-right:2px">住民税の納め方</span>'
-        +[['special','特別徴収（給与天引き）'],['ordinary','普通徴収（本人納付）']].map(function(o){ var on=(e.juminCollect||'special')===o[0]; return '<span class="chip'+(on?' on':'')+'" data-jumincol="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')
-        +'<span class="hint" style="font-size:10px;color:#555555;margin-left:4px">給与支払報告書の総括表で人員を内訳します。</span></div>';
+        +[['special','特別徴収（給与天引き）'],['ordinary','普通徴収（本人納付）']].map(function(o){ var on=(e.juminCollect||'special')===o[0]; return '<span class="chip'+(on?' on':'')+'" data-jumincol="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')+'</div>';
     var gShaho=''
       +shahoSection(e)
       +'<div class="sec-lb" style="border-top:1px dashed #d4eae0">法定控除（使わないものは外せる）<span class="help-i" data-help="legalkojo">💡</span></div>'
@@ -1396,9 +1367,7 @@
     var kzMei = function (k, na) { return (k[na === 'kana' ? 'meiKana' : 'meiKanji'] != null) ? k[na === 'kana' ? 'meiKana' : 'meiKanji'] : kzWari(k[na])[1]; };
     var gKazoku = (function () {
       var list = e.kazoku || [];
-      var h = '<div class="ri-note" style="margin:0 2px 8px">健康保険の <b>被扶養者(異動)届</b>（様式2202700）に使います。'
-        + '<b>入れた人だけ</b>が届出に出ます。<b>マイナンバーは預かりません</b>（届出は住所で出します）。<br>'
-        + '<b>郵便番号と住所は 同居でも要ります</b>（年金機構の決まり：個人番号の有無・同居別居に関わらず省略不可）。</div>';
+      var h = '';
       h += list.map(function (k, ki) {
         var pre = 'data-kz="' + i + ':' + ki + ':';
         var isHai = (String(k.zokugara || '') === 'haigusha');
@@ -1435,7 +1404,7 @@
             return '<option value="' + v + '"' + (String(k.seibetsu || '') === v ? ' selected' : '') + '>'
               + (v === 'male' ? '男' : v === 'female' ? '女' : '（選んでください）') + '</option>'; }).join('')
           + '</select></div></div>'
-          + '<div class="frow2"><div class="frow"><div class="flabel">続柄<span class="hint2">届出の区分</span></div>'
+          + '<div class="frow2"><div class="frow"><div class="flabel">続柄</div>'
           + '<select class="finput" ' + pre + 'zokugara">' + erabi(ZOKU, k.zokugara) + '</select></div>'
           + '<div class="frow"><div class="flabel">郵便番号<span class="hint2">同居でも要る</span></div>'
           + '<input class="finput" ' + pre + 'zip" value="' + attr(k.zip) + '" placeholder="100-8580"></div></div>'
@@ -1449,7 +1418,7 @@
                変わった … 続柄 / 郵便番号 / 住所 / ★何を 変えたか★ / 性別
              ＝職業・年間収入・同居別居・入った日/理由は ★2と3では 紙に 出ない★ので 聞かない。 */
           + '<div class="ri-note" style="margin:10px 2px 6px;font-weight:700">この人の 届出</div>'
-          + '<div class="frow"><div class="flabel">今回は どれですか<span class="hint2">選ぶと 下の 欄が 変わります</span></div>'
+          + '<div class="frow"><div class="flabel">今回は どれですか</div>'
           + '<select class="finput" ' + pre + 'idou">' + erabi(IDOU_T, String(k.idou || '1')) + '</select></div>'
           + (String(k.idou || '1') === '1'
             ? '<div class="frow2"><div class="frow"><div class="flabel">同居／別居</div><select class="finput" ' + pre + 'doukyo">'
@@ -1476,7 +1445,7 @@
               + '<select class="finput" ' + pre + 'yametaRiyu">' + erabi(isHai ? YAME_HAI : YAME_SONO, k.yametaRiyu) + '</select></div></div>'
             : '')
           + (String(k.idou || '1') === '3'
-            ? '<div class="frow"><div class="flabel">何を 変えたか<span class="hint2">変更前の 中身も 書く（届出に そのまま 出ます）</span></div>'
+            ? '<div class="frow"><div class="flabel">何を 変えたか<span class="hint2">変更前の 中身も 書く</span></div>'
               + '<input class="finput" ' + pre + 'bikou" value="' + attr(k.bikou) + '" placeholder="氏名変更（旧：年金　一朗）"></div>'
             : '')
           + '</div>'; }).join('');
@@ -1485,20 +1454,20 @@
     })();
     var gTeate=''
       +'<div class="frow"><div class="flabel">通勤方法</div><select class="finput m-f" data-f="commuteType"><option value="public"'+(e.commuteType!=='car'?' selected':'')+'>公共交通</option><option value="car"'+(e.commuteType==='car'?' selected':'')+'>マイカー等</option></select></div>'
-      +(e.commuteType==='car'?'<div class="frow2"><div class="frow"><div class="flabel">片道距離<span class="hint2">km</span></div><input class="finput num m-f" data-f="commuteKm" value="'+attr(e.commuteKm)+'"></div><div class="frow"><div class="flabel">非課税限度<span class="hint2">自動</span></div><input class="finput num" value="'+yen(commuteLimit(e))+'" readonly style="background:#f7fcf9;color:#3D6B53"></div></div>':'<div class="hint" style="margin:-4px 0 10px">公共交通＝月15万まで非課税。マイカーは距離別（自動）。</div>')
+      +(e.commuteType==='car'?'<div class="frow2"><div class="frow"><div class="flabel">片道距離<span class="hint2">km</span></div><input class="finput num m-f" data-f="commuteKm" value="'+attr(e.commuteKm)+'"></div><div class="frow"><div class="flabel">非課税限度<span class="hint2">自動</span></div><input class="finput num" value="'+yen(commuteLimit(e))+'" readonly style="background:#f7fcf9;color:#3D6B53"></div></div>':'')
       +'<div class="frow2"><div class="frow"><div class="flabel">郵便番号<span class="hint2">ハイフンあり</span></div><input class="finput m-f" data-f="zip" value="'+attr(e.zip)+'" placeholder="150-0001"></div>'
-        +'<div class="frow"><div class="flabel">住所<span class="hint2">源泉徴収票用</span></div><input class="finput m-f" data-f="address" value="'+attr(e.address)+'" placeholder="東京都渋谷区〇〇1-2-3 〇〇マンション101"></div></div>'
+        +'<div class="frow"><div class="flabel">住所</div><input class="finput m-f" data-f="address" value="'+attr(e.address)+'" placeholder="東京都渋谷区〇〇1-2-3 〇〇マンション101"></div></div>'
       /* ★資格取得届（電子申請）に 要る 2つ★（2026-09-05）
          ★このアプリは マイナンバーを お預かりしない★ので、年金機構の 相関チェックで
          「個人番号が 省略されている場合 → 郵便番号・住所（カナ）は 入力されていること」に なる。
          （出どころ zidoucheck.files/csv200_202412.pdf 項番29・30・31）
          種別（性別）も 取得区分'1'なら 必須（項番11）。 */
-      +'<div class="frow2"><div class="frow"><div class="flabel">性別<span class="hint2">資格取得届の「種別」に使います</span></div>'
+      +'<div class="frow2"><div class="frow"><div class="flabel">性別</div>'
         +'<select class="finput m-f" data-f="seibetsu"><option value=""'+(!e.seibetsu?' selected':'')+'>選んでください</option>'
         +'<option value="male"'+(e.seibetsu==='male'?' selected':'')+'>男性</option>'
         +'<option value="female"'+(e.seibetsu==='female'?' selected':'')+'>女性</option>'
         +'<option value="kounai"'+(e.seibetsu==='kounai'?' selected':'')+'>坑内員</option></select></div>'
-        +'<div class="frow"><div class="flabel">住所（カナ）<span class="hint2">半角カナ・資格取得届に使います</span></div><input class="finput m-f" data-f="jushoKana" value="'+attr(e.jushoKana)+'" placeholder="ﾄｳｷｮｳﾄｼﾌﾞﾔｸ 1-2-3"></div></div>'
+        +'<div class="frow"><div class="flabel">住所（カナ）<span class="hint2">半角カナ</span></div><input class="finput m-f" data-f="jushoKana" value="'+attr(e.jushoKana)+'" placeholder="ﾄｳｷｮｳﾄｼﾌﾞﾔｸ 1-2-3"></div></div>'
       /* ★基礎年金番号★（司さん 2026-09-05「競合がやりよることはやれ」）
          ★なぜ 要るか★＝退社の 届出（資格喪失届 2201700）は 原文 項番12 で
            「★個人番号に 入力がない場合 入力されていること★」＝
@@ -1507,7 +1476,7 @@
          ★競合も 同じ形★＝マネーフォワードは 従業員ごとに どちらかを 選ばせている
            （基礎年金番号を 選ぶ時は ★住所のフリガナが 要る★＝うちは もう 聞いている）
          ★1つの 欄で 聞いて 中で 割る★（4桁-6桁）＝2回 聞かない */
-      +'<div class="frow"><div class="flabel">基礎年金番号<span class="hint2">4桁-6桁（年金手帳・ねんきん定期便）・退社の届出に使います</span></div>'
+      +'<div class="frow"><div class="flabel">基礎年金番号<span class="hint2">4桁-6桁</span></div>'
         +'<input class="finput m-f" data-f="kisoNenkin" value="'+attr(e.kisoNenkin)+'" placeholder="1234-567890"></div>'
       /* ★★被保険者整理番号（2026-09-14 司さん「作ってええ」）★★
          ★入れる 欄が 1つも 無かった★（この 印を 持つ input … app.js 0個 / index.html 0個）。
@@ -1520,7 +1489,7 @@
            「減った（非該当）」「変わった（変更）」は ★項番8 が 必須★（年金機構の チェック仕様）。
            ⇒ ★欄が 無い＝画面から 一生 出せない★（増えた だけは 空でも 通るので 気づかなかった）。
          ⇒ ここで お預かりする。★他の 3つの 届出にも そのまま 効く★。 */
-      +'<div class="frow"><div class="flabel">被保険者整理番号<span class="hint2">健康保険証・資格確認書に載っている番号・届出に使います</span></div>'
+      +'<div class="frow"><div class="flabel">被保険者整理番号<span class="hint2">健康保険証・資格確認書の番号</span></div>'
         +'<input class="finput m-f" data-f="hokenshaNo" inputmode="numeric" value="'+attr(e.hokenshaNo)+'" placeholder="1"></div>'
       /* ★★従前の 改定月（2026-09-14）★★
          ★入れる 欄が 1つも 無かった★（この 印を 持つ input … app.js 0個 / index.html 0個）。
@@ -1532,14 +1501,14 @@
          ⇒ ★欄が 無い＝算定も 月額変更も 1枚も 出せない★（実測＝倉庫に 持つ人 本番0人・試験0人）。
          ★しかも 断る 字が 違った★＝押すと「支払基礎日数が 足りず」と 出る（本当は この 欄）。
            ⇒ ★欄と 同じ 1件で 訳の 字も 直す★（欄だけ 作ると 嘘が 残る）。 */
-      +'<div class="frow"><div class="flabel">従前の 改定月<span class="hint2">前に 標準報酬月額が 決まった 月・算定基礎届と 月額変更届に 要ります</span></div>'
+      +'<div class="frow"><div class="flabel">従前の 改定月<span class="hint2">前に 標準報酬月額が 決まった 月</span></div>'
         /* ★type="month" は 使わない★（2026-09-14 見張りが 捕まえた）
            ＝★iPhone の Safari は 持っていない★＝ただの 文字入力に なって 選べない。
            ⇒ ★他の 月の 欄と 同じ 仕掛け★＝data-ym を 付けて ym-picker.js に 選ぶ箱を 作らせる
              （今日 読んだ 仕掛け＝input[data-ym] の 隣に select を 差し込む）。 */
         +'<input class="finput m-f" data-f="zenzenKaiteiYmd" type="hidden" data-ym value="'+attr(String(e.zenzenKaiteiYmd||'').slice(0,7))+'"></div>'
-      +'<div class="frow"><div class="flabel">振込先<span class="hint2">明細に表示・任意</span></div><input class="finput m-f" data-f="bank" value="'+attr(e.bank)+'" placeholder="○○銀行 普通 1234567"></div>'
-      +'<div class="sec-lb" style="border-top:1px dashed #d4eae0">総合振込データ用<span class="hint2">銀行に送る全銀ファイル用・任意</span></div>'
+      +'<div class="frow"><div class="flabel">振込先<span class="hint2">任意</span></div><input class="finput m-f" data-f="bank" value="'+attr(e.bank)+'" placeholder="○○銀行 普通 1234567"></div>'
+      +'<div class="sec-lb" style="border-top:1px dashed #d4eae0">総合振込データ用<span class="hint2">任意</span></div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">銀行名</div><input class="finput m-f" data-f="furiBankName" value="'+attr(e.furiBankName)+'" placeholder="ﾐｽﾞﾎ"></div>'
         +'<div class="frow"><div class="flabel">銀行コード<span class="hint2">4桁</span></div><input class="finput m-f" data-f="furiBankNo" inputmode="numeric" maxlength="4" value="'+attr(e.furiBankNo)+'" placeholder="0001"></div></div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">支店名</div><input class="finput m-f" data-f="furiBranchName" value="'+attr(e.furiBranchName)+'" placeholder="ﾎﾝﾃﾝ"></div>'
@@ -1553,7 +1522,7 @@
       +'<div class="sec-lb">控除項目（法定は自動・任意分のみ）</div><div class="chip-row">'+chips(e,KOJO_POOL,'extraKojo')+'</div>'
       +'<div class="addcustom"><input class="finput ac-inp" data-g="extraKojo" list="dl-item-kojo" placeholder="自由な項目名（例：寮費）"><button class="btn-ghost ac-btn" data-g="extraKojo" style="padding:10px 12px">＋追加</button></div>';
     // 業務委託=税・社保は無関係なので節ごと差し替え(個別トグルを触らせない=固まらない・複雑化しない)。従業員は従来どおり。
-    var contractorPanel='<div class="emp-sub"><div class="emp-sub-b"><div class="ri-note" style="margin:8px 2px">業務委託（個人事業主）＝<b>控除なしの報酬明細</b>。源泉徴収・社会保険・住民税・年末調整はありません（支給＝支払額）。<br>※源泉が要るのは原稿料・士業など<b>限定8区分だけ</b>。運転代行・運送の外注は対象外＝源泉しません（国税庁No.2792）。従業員に切り替えると 控除は すべて付きます。</div></div></div>';
+    var contractorPanel='<div class="emp-sub"><div class="emp-sub-b"><div class="ri-note" style="margin:8px 2px">控除なし（社保・住民税）。源泉は区分を選んだ時だけ</div></div></div>';
     var detail=(isContractor
         ? subsec('zaiseki','在籍・勤務',gZaiseki)+contractorPanel+subsec('teate','手当・振込・控除',gTeate)
         : subsec('zaiseki','在籍・勤務',gZaiseki)+subsec('zei','税・住民税',gZei)+subsec('shaho','社会保険',gShaho)+subsec('kazoku','家族（被扶養者）',gKazoku)+subsec('teate','通勤・手当・振込・控除',gTeate))
@@ -1593,13 +1562,12 @@
     if(z.eligible){
       return '<div class="zk-hit"><div class="zk-t">✓ 随時改定に該当します（'+esc(z.which||'')+'）</div>'
         +insLine('厚生年金', z.pension)+insLine('健康保険', z.health)
-        +(z.applyYm?'<div class="zk-d">適用：<b>'+z.applyYm+'</b>から（変動月の4か月目）'+((z.pension.eligible!==z.health.eligible)?'　※該当した保険だけ届け出ます':'')+'</div>':'')
-        +'<div class="zk-note">※ 届出（月額変更届）は事業主が年金事務所へ。このアプリは要件の目安です。</div></div>';
+        +(z.applyYm?'<div class="zk-d">適用：<b>'+z.applyYm+'</b>から（変動月の4か月目）'+((z.pension.eligible!==z.health.eligible)?'　※該当した保険だけ届け出ます':'')+'</div>':'')+'<div class="zk-note">要件の目安です</div></div>';
     }
     return '<div class="zk-miss"><div class="zk-t">今のところ随時改定には該当しません</div>'
       +insLine('厚生年金', z.pension)+insLine('健康保険', z.health)
       +(z.reasons&&z.reasons.length?'<ul class="zk-rs">'+z.reasons.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>':'')
-      +(z.avg>0?'<div class="zk-note">3か月平均 '+yen(z.avg)+'。2等級以上の差＋固定給変動＋全月17日以上で届出対象になります。</div>':'')+'</div>';
+      +(z.avg>0?'<div class="zk-note">3か月平均 '+yen(z.avg)+'</div>':'')+'</div>';
   }
   function refreshZuiji(i){ var e=state.employees[i]; var card=$('#emp-list .mco[data-i="'+i+'"]'); if(!card)return; var box=card.querySelector('.zk-box'); if(box) box.innerHTML=zuijiJudgeHTML(e); }
   function shahoSection(e){
@@ -1612,33 +1580,31 @@
       seg='<div class="sh-seg">'+SH_MODES.map(function(m){return '<b class="sh-mode'+(mode===m[0]?' on':'')+'" data-mode="'+m[0]+'">'+m[1]+'<span class="j">'+m[2]+'</span></b>';}).join('')+'</div>';
       // 支払基礎日数の区分(算定基礎届・月額変更届の日数基準が変わる)。通常17日/パート=17日(なければ15日)/短時間労働者(社保)=11日
       seg+='<div class="chip-row" style="margin:-2px 0 4px"><span style="font-size:11px;color:#3D6B53;font-weight:700;margin-right:2px">勤務区分</span>'
-        +[['','通常（17日）'],['part','短時間就労者・パート（15日特例）'],['tanjikan','短時間労働者・社保（11日）']].map(function(o){ var on=(stType(e)===o[0]); return '<span class="chip'+(on?' on':'')+'" data-sttype="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')+'</div>'
-        +'<div class="hint" style="margin:0 2px 8px;font-size:10px;color:#555555">算定基礎届・月額変更届の支払基礎日数の基準が変わります（通常17日／パートは17日、無ければ15日／社保の短時間被保険者は11日）。</div>';
+        +[['','通常（17日）'],['part','短時間就労者・パート（15日特例）'],['tanjikan','短時間労働者・社保（11日）']].map(function(o){ var on=(stType(e)===o[0]); return '<span class="chip'+(on?' on':'')+'" data-sttype="'+o[0]+'">'+(on?'✓ ':'')+o[1]+'</span>'; }).join('')+'</div>';
     } else {
-      seg='<div class="sh-auto-lead">✓ 標準報酬は<b>基本給から自動</b>で計算（見込み・4〜6月の入力は不要）</div>'
+      seg='<div class="sh-auto-lead">✓ 標準報酬は<b>基本給から自動</b></div>'
         +'<div class="sh-dtgl" data-shd="'+e.id+'">詳しく（定時決定・入社時・随時改定・直接入力）<span class="mco-cv" style="margin-left:6px">▾</span></div>';
     }
     var body='';
     if(shdOpen){
     if(mode==='auto'){
-      body+='<div class="sh-tip">入力した<b>基本給＋手当（通勤含む）</b>から標準報酬を自動で当て、社会保険を計算します。<b>見込みや4〜6月の入力は不要</b>。正式な決定額があれば右の他タブで上書きできます。</div>';
     } else if(mode==='teiji'||mode==='zuiji'){
       var ms=s.months||[]; var labels=mode==='teiji'?['4月','5月','6月']:['1か月目','2か月目','3か月目'];
       var th=(stType(e)==='tanjikan'?11:stType(e)==='part'?15:17); // shahoBasisOfと同じ支払基礎日数のしきい値(除外表示用)
-      body+='<div class="sh-tip">'+(mode==='teiji'?'4・5・6月の<b>総支給額</b>(手当含む・賞与除く)と<b>支払基礎日数</b>。月給は原則その月の暦日数。':'昇給/降給後の<b>連続3か月</b>を入力。')+'<b>'+th+'日未満の月は自動で除外</b>。</div>';
+      body+='<div class="sh-tip">'+(mode==='teiji'?'':'変動後の連続3か月・')+'総支給額（手当込み・賞与除く）</div>';
       body+='<div class="f3">'+labels.map(function(lab,k){var mm=ms[k]||{};var ex=(num(mm.days)>0&&num(mm.days)<th);return '<div class="mcol'+(ex?' ex':'')+'"><div class="mlb">'+lab+'</div><input class="finput num sh-pay" data-k="'+k+'" value="'+attr(mm.pay)+'" placeholder="総支給"><div class="drow"><span>支払基礎日数</span><input class="dinp sh-days" data-k="'+k+'" value="'+attr(mm.days)+'"></div></div>';}).join('')+'</div>';
       if(sb.excluded&&sb.excluded.length) body+='<div class="exinfo">✓ '+sb.excluded.map(function(x){return labels[x];}).join('・')+'は支払基礎日数が'+th+'日未満のため<b>ルール上この月を計算から外しました</b>（あなたのミスではありません）。残りの月の平均で算定します。</div>';
       if(mode==='teiji') body+='<div style="text-align:right;margin-top:2px"><span class="sh-refetch" data-refetch="1" style="font-size:12px;color:#3D9E72;text-decoration:underline;cursor:pointer">過去の4〜6月から自動入力</span></div>';
       if(mode==='zuiji'){
         body+='<div class="zk-inp"><div class="frow"><div class="flabel">変動があった月<span class="hint2">昇給・降給した月</span></div><input type="hidden" data-ym class="finput sh-henko" value="'+attr(s.henkoYm)+'"></div>'
           +'<div class="frow"><div class="flabel">従前の標準報酬月額<span class="hint2">円・変動前</span><span class="help-i" data-help="toukyu">💡</span></div><input class="finput num sh-prevhyojun" value="'+attr(s.prevHyojun)+'" placeholder="200000"></div>'
-          +'<div class="nw-row" style="margin:2px 0 6px"><div class="nw-q">固定的賃金（基本給・手当など）が変わりましたか？<div class="nw-help">昇給・降給・手当の新設/廃止など。残業だけの増減は含みません。</div></div><div class="nw-in">'+ynPill('shfixed','1',!!s.fixedChanged)+'</div></div></div>';
+          +'<div class="nw-row" style="margin:2px 0 6px"><div class="nw-q">固定的賃金（基本給・手当など）が変わりましたか？<div class="nw-help">残業の増減は除く</div></div><div class="nw-in">'+ynPill('shfixed','1',!!s.fixedChanged)+'</div></div></div>';
         body+='<div class="zk-box">'+zuijiJudgeHTML(e)+'</div>';
       }
     } else if(mode==='shutoku'){
-      body+='<div class="sh-tip">入社時は実績が無いので<b>入社月の見込み月額</b>（基本給＋手当の見込み・通勤含む）で決定します。</div><div class="frow"><div class="flabel">見込み月額<span class="hint2">円</span></div><input class="finput num sh-mikomi" value="'+attr(s.mikomi)+'" placeholder="280000"></div>';
+      body+='<div class="sh-tip">手当・通勤込み</div><div class="frow"><div class="flabel">見込み月額<span class="hint2">円</span></div><input class="finput num sh-mikomi" value="'+attr(s.mikomi)+'" placeholder="280000"></div>';
     } else {
-      body+='<div class="sh-tip">決定通知書・保険料額表の<b>標準報酬月額</b>をそのまま入力します。</div><div class="frow"><div class="flabel">標準報酬月額<span class="hint2">円</span></div><input class="finput num sh-manual" value="'+attr(s.manual)+'" placeholder="340000"></div>';
+      body+='<div class="sh-tip">決定通知書の額</div><div class="frow"><div class="flabel">標準報酬月額<span class="hint2">円</span></div><input class="finput num sh-manual" value="'+attr(s.manual)+'" placeholder="340000"></div>';
     }
     } // shdOpen
     var period=mode==='auto'?'基本給ベース（自動・あとで上書き可）':mode==='teiji'?'その年9月〜翌8月（毎年見直し）':mode==='shutoku'?'入社月〜（次の見直しまで）':mode==='zuiji'?'変動の4か月目〜（次の見直しまで）':'通知書のとおり';
@@ -1648,8 +1614,7 @@
   function shahoHeroHTML(r,period,undet,isAuto,exempt){
     if(exempt){
       return '<div class="sh-hero"><div class="lb">毎月この人から天引きする社会保険（本人負担）</div><div class="big">'+yen(0)+'<span style="font-size:12px;color:#3D9E72;font-family:\'Noto Sans JP\'"> 免除中</span></div>'
-        +'<div class="bd">産休・育休中は健保・厚年・介護が<b>免除</b>（本人・会社とも0）</div></div>'
-        +'<div class="sh-sub">※復帰したら就業状況を「通常」に戻すと自動で再開します。</div>';
+        +'<div class="bd">産休・育休中は健保・厚年・介護が<b>免除</b>（本人・会社とも0）</div></div>';
     }
     var soho=r.si.health+r.si.pension+(r.si.kaigo||0);
     var tag=isAuto?' 自動':undet?' 暫定':'';
@@ -1659,7 +1624,7 @@
     if(r.si.kaigo>0) sohoParts.push('介護保険 <b>'+yen(r.si.kaigo)+'</b>');
     return '<div class="sh-hero"><div class="lb">毎月この人から天引きする社会保険（本人負担）</div><div class="big">'+yen(soho)+(tag?'<span style="font-size:12px;color:#555555;font-family:\'Noto Sans JP\'">'+tag+'</span>':'')+'</div>'
       +'<div class="bd">'+(sohoParts.length?sohoParts.join('　＋　'):'年齢により社会保険の対象外です')+'</div></div>'
-      +'<div class="sh-sub">もとになる「標準報酬月額」＝<b>'+yen(r.hyojun)+'</b>'+(isAuto?'（基本給＋手当から自動）':undet?'（暫定：当月支給ベース）':'（保険料計算の“ものさし”・自動で決まる）')+'／適用：'+period+'</div>';
+      +'<div class="sh-sub">もとになる「標準報酬月額」＝<b>'+yen(r.hyojun)+'</b>'+(isAuto?'（基本給＋手当から自動）':undet?'（暫定：当月支給ベース）':'')+'／適用：'+period+'</div>';
   }
   function refreshShaho(i){
     var e=state.employees[i]; var card=$('#emp-list .mco[data-i="'+i+'"]'); if(!card)return;
@@ -1741,9 +1706,9 @@
     return [
       { key:'name', q:'お名前は？', now:e.name||'',
         input:function(){ return '<input class="ask-in" data-eask="name" value="'+attr(e.name)+'" placeholder="山田 太郎">'; },
-        answer:function(){ return e.name?{ text:'「'+esc(e.name)+'」さんですね。明細にこの名前で出ます。' }:null; } },
+        answer:function(){ return e.name?{ text:'「'+esc(e.name)+'」さんですね。' }:null; } },
 
-      { key:'birthYmd', q:'生年月日は？', sub:'年齢で決まる物を こちらで当てます',
+      { key:'birthYmd', q:'生年月日は？', sub:'',
         /* ★既定値のままは「まだ答えていない」扱い★＝他人の日付を「これでいいですか？」と出さない */
         now:(e.birthYmd && e.birthYmd!=='1980-05-15')?e.birthYmd:'',
         input:function(){ return '<input class="ask-in" data-eask="birthYmd" type="date" value="'+attr(e.birthYmd)+'">'; },
@@ -1757,12 +1722,11 @@
         now:empPayNow(e),
         input:function(){
           var t=(state._empAskText&&state._empAskText[e.id])||'';
-          return '<input class="ask-in" data-eask="payText" value="'+attr(t)+'" placeholder="月給 250,000円　通勤 10,000円">'
-            +'<div class="ask-note">そのまま書いてください。読んだ結果を出すので、合っていたら「これで」を押してください。</div>';
+          return '<input class="ask-in" data-eask="payText" value="'+attr(t)+'" placeholder="月給 250,000円　通勤 10,000円">';
         },
         answer:function(){ return empPayAnswer(e); } },
 
-      { key:'commute', q:'通勤は？', sub:'マイカーは片道の距離だけ聞きます',
+      { key:'commute', q:'通勤は？', sub:'',
         now:empCommuteNow(e),
         input:function(){
           var h='<span class="ask-row">'+EMP_COMMUTE.map(function(c){
@@ -1773,7 +1737,7 @@
         },
         answer:function(){ return empCommuteAnswer(e); } },
 
-      { key:'taxClass', q:'うちに「扶養控除等申告書」を出していますか？', sub:'これで甲・乙が決まります（人数では決まりません）',
+      { key:'taxClass', q:'うちに「扶養控除等申告書」を出していますか？', sub:'出している＝甲欄／出していない＝乙欄',
         now:(e.taxClass==='ko'?'出している（甲）':(e.taxClass==='otsu'?'出していない（乙）':'')),
         input:function(){ return '<span class="ask-row">'
           +'<span class="ask-yn'+(e.taxClass==='ko'?' on':'')+'" data-eask-tc="ko">出している</span>'
@@ -1785,10 +1749,10 @@
             : { text:'所得税は 乙欄 で計算します（掛け持ちの方など。扶養の人数は使いません）。', guessed:true, src:askSource('shotokuzei_densan', densanYearNow()) };
         } },
 
-      { key:'fuyou', q:'扶養は何人ですか？', sub:'税額表の「列」が決まります（16歳未満は数えません）',
+      { key:'fuyou', q:'扶養は何人ですか？', sub:'16歳未満は数えません',
         now:(e.taxClass==='otsu')?'（乙なので使いません）':((e.fuyou===''||e.fuyou==null)?'':e.fuyou+'人'),
         input:function(){
-          if(e.taxClass==='otsu') return '<div class="ask-note">乙欄なので この数は使いません。「これで進む」を押してください。</div>';
+          if(e.taxClass==='otsu') return '<div class="ask-note">乙欄なので この数は使いません。</div>';
           return '<span class="ask-row"><input class="ask-in ask-sm num" data-eask="fuyou" inputmode="numeric" value="'+attr(e.fuyou)+'" placeholder="0"><i>人</i></span>';
         },
         answer:function(){
@@ -1797,12 +1761,10 @@
           return { text:'税額表の '+num(e.fuyou)+'人の列 で引きます。' };
         } },
 
-      { key:'bank', q:'振込先は？', sub:'あとで本人に入れてもらえます',
+      { key:'bank', q:'振込先は？', sub:'',
         now:(e.bank?'登録あり':''),
-        input:function(){ return '<div class="ask-note">あとで大丈夫です。ご本人が「Web明細」から自分で登録できます。'
-          +'<br>今 入れるなら「一覧」で開いて入力してください。</div>'
-          +'<span class="ask-row" style="margin-top:8px"><span class="ask-yn" data-eask-bank="later">あとで（本人に入れてもらう）</span></span>'; },
-        answer:function(){ return { text:'振込先は あとで本人が登録できます（Web明細から）。空欄のままでも先に進めます。' }; } }
+        input:function(){ return '<span class="ask-row" style="margin-top:8px"><span class="ask-yn" data-eask-bank="later">あとで（本人に入れてもらう）</span></span>'; },
+        answer:function(){ return null; } }
     ];
   }
 
@@ -1829,8 +1791,7 @@
       var money=(c&&isFinite(c.shikyuTotal)&&isFinite(c.net))
         ?('その月の実数で計算すると 総支給 '+yen(c.shikyuTotal)+'／控除 '+yen(num(c.kojoTotal))+'／手取り '+yen(c.net)+'')
         :'';
-      return { text:'こう読みました → '+esc(r.summary||r.payType)+''+(money?'<br>'+money:'')
-        + '<br><span class="ask-note">合っていたら「これで」を押してください（押すまで入れません）。</span>', pending:tmp };
+      return { text:'こう読みました → '+esc(r.summary||r.payType)+(money?'<br>'+money:'')+'<br><span class="ask-note">押すまで入れません</span>', pending:tmp };
     }
     if(!e.base && !e.hourly) return null;
     var c2=null; try{ c2=compute(e); }catch(_e){ c2=null; }
@@ -1873,14 +1834,12 @@
     var list=state.employees||[];
     if(!list.length){
       host.innerHTML='<div class="ask-wrap"><div class="ask-q">まだ 人がいません</div>'
-        +'<div class="ask-note">1人ずつ聞いていきます（7問）。名前から始めます。</div>'
         +'<div class="ask-acts"><button class="ask-ok" data-eask-add="1">1人目を足す</button></div></div>';
       return;
     }
     var e=empAskTarget();
     if(!e){
       host.innerHTML='<div class="ask-done"><div class="ask-done-t">✓ '+list.length+'名 ぶん そろいました</div>'
-        +'<div class="ask-done-s">下の一覧から いつでも直せます。</div>'
         +'<div class="ask-acts"><button class="ask-ok" data-eask-add="1">もう1人 足す</button>'
         +'<span class="ask-again" data-eask-again="1">もう一度 確かめる</span></div></div>';
       return;
@@ -1963,7 +1922,6 @@
     html+=empProfileStripHTML();
     var pats=state.payPatterns||[];
     if(pats.length) html+='<div class="pat-strip"><span class="pat-strip-l">給与パターン</span>'+pats.map(function(p){ return '<span class="pat-chip">'+esc(p.name)+'<b class="pat-del" data-patdel="'+attr(p.id)+'">×</b></span>'; }).join('')+(cActive>=1?'<button class="btn-ghost pat-bulk" style="padding:5px 12px;font-size:12px;white-space:nowrap">選んで一括適用</button>':'')+'</div>';
-    html+='<div class="hint" style="margin:0 2px 8px">カードを左にスワイプ＝削除（または開いて下の「削除」）。休暇・退職もここで（カードを開いて設定）。'+(pats.length?'給与パターンは各カードの「給与パターン」で1人ずつ、または上の「選んで一括適用」で複数人へまとめて適用。':'')+'</div>';
     if(!order.length) html+='<p class="hint" style="margin:8px 2px">この絞り込みに該当する人はいません。</p>';
     order.forEach(function(g){
       if(anyDept) html+='<div class="grp-hd">'+esc(g)+'（'+groups[g].length+'名）</div>';
@@ -1984,7 +1942,7 @@
       var kOp=!!state.open['__kesita'];
       html+='<div class="grp-hd" data-kesita-tgl="1" style="cursor:pointer">削除した人（法定の保存中）'+kesitaIdx.length+'名 <span class="mco-cv" style="transform:'+(kOp?'rotate(180deg)':'none')+'">▾</span></div>';
       if(kOp){
-        html+='<p class="hint" style="margin:4px 2px 8px">確定した給与明細と賃金台帳は法律で保存するため残しています（台帳・源泉徴収票には出ます）。「戻す」で退職者の一覧へ戻ります。</p>';
+        html+='<p class="hint" style="margin:4px 2px 8px">確定した給与明細と賃金台帳は法律で保存するため残しています。</p>';
         kesitaIdx.forEach(function(i){ var e=state.employees[i];
           html+='<div class="mco mco-retired" data-kesita-i="'+i+'"><div class="mco-hd" style="cursor:default"><span class="mco-nm">'+esc(e.name||'（無名）')+'</span>'
             +'<span class="mco-sub">退職日 '+esc(e.taishokuYmd||'')+'</span>'
@@ -2084,10 +2042,10 @@
   function fmtH(min){ var h=min/60; return (Math.round(h*100)/100)+'h'; }
   function wiResHTML(e){
     var w=e._wari||{total:0,unit:0,lines:[]};
-    if(!(w.total>0)) return '<div class="wi-res wi-zero">時間を入れると割増賃金を自動計算します（率は法令から自動）</div>';
+    if(!(w.total>0)) return '<div class="wi-res wi-zero">割増賃金 —</div>';
     var u=Math.round(w.unit).toLocaleString('ja-JP');
     var bk=(w.lines||[]).map(function(l){ var lu=(l.unit!=null)?Math.round(l.unit).toLocaleString('ja-JP'):u; return '<div class="wi-bk">'+esc(l.label)+'：¥'+lu+' × '+l.rate+' × '+fmtH(l.minutes)+' ＝ <b>'+yen(l.amount)+'</b></div>'; }).join('');
-    var sub=w.split?'固定側と歩合側は単価が異なるため分けて計算・基発150号で端数処理':'1時間単価 ¥'+u+'・率は法令から自動・基発150号で端数処理';
+    var sub=w.split?'固定側と歩合側は単価が異なるため分けて計算':'1時間単価 ¥'+u;
     return '<div class="wi-res">割増賃金 <b>'+yen(w.total)+'</b><span class="wi-sub">'+sub+'</span><div class="wi-bkw">'+bk+'</div></div>';
   }
   function warimashiInputHTML(e){
@@ -2096,9 +2054,7 @@
       var durc=function(key,lab,sub){ return '<div class="wi-row"><span class="wi-l">'+lab+'<small>'+sub+'</small></span><span class="dur">'
         +'<input class="wi-f" data-wk="'+key+'H" inputmode="numeric" placeholder="0" value="'+attr(w[key+'H'])+'"><i>時間</i>'
         +'<input class="wi-f" data-wk="'+key+'M" inputmode="numeric" placeholder="0" value="'+attr(w[key+'M'])+'"><i>分</i></span></div>'; };
-      var wnote=(e.payType==='カスタム')?'残業・深夜・法定休日の時間を入れると割増を自動計算。固定給部分は通常の割増、歩合部分は上乗せのみ、で自動的に分けて計算します。':'歩合の1時間単価＝歩合給÷総労働時間。残業・深夜は＋25%、法定休日は＋35%の上乗せのみ（1.0は歩合給に含むため）。';
       return '<div class="grp"><div class="grp-h">割増<span class="help-i" data-help="warimashi">💡</span></div>'
-        +'<div class="wi-note2">'+wnote+'</div>'
         +durc('ot','残業した時間','＋25%')+durc('night','深夜の時間','夜22時〜朝5時＋25%')+durc('holiday','休日に出た時間','法定休日＋35%')
         +ceilWarn(e)+'<div class="wi-limitw">'+laborLimitWarn(e)+'</div><div class="wi-resw">'+wiResHTML(e)+'</div></div>'; }
     var seg='<div class="wi-seg"><b class="wi-mode'+(mode==='easy'?' on':'')+'" data-wm="easy">かんたん</b><b class="wi-mode'+(mode==='detail'?' on':'')+'" data-wm="detail">詳細（区分・検算）</b></div>';
@@ -2116,7 +2072,7 @@
         +'<div class="wi-note2">残業のうち深夜は「時間外×深夜」、休日の深夜は「法定休日×深夜」に入れてください（重複は区分で表現）。</div>';
     }
     var co=state.company||{}; var mh=(e.minashiH!=null&&e.minashiH!=='')?e.minashiH:co.minashiH; var minashiH=num(mh);
-    var minashiNote=minashiH>0?'<div class="wi-note2">⚠ 固定残業（みなし）<b>'+minashiH+'時間</b>を控除して計算中（超過分のみ）。固定残業代の金額は基本給/手当に含めて。</div>':'';
+    var minashiNote=minashiH>0?'<div class="wi-note2">⚠ みなし <b>'+minashiH+'時間</b>を除いて計算中。固定残業代の金額は基本給/手当に含めて</div>':'';
     return '<div class="grp"><div class="grp-h">割増（残業・深夜・休日）<span class="help-i" data-help="warimashi">💡</span></div>'
       +seg+body+minashiNote+ceilWarn(e)+'<div class="wi-limitw">'+laborLimitWarn(e)+'</div><div class="wi-resw">'+wiResHTML(e)+'</div></div>';
   }
@@ -2142,7 +2098,7 @@
     if(e.payType==='時給'){ var hrs=workedMin(e)/60;
       return '<div class="hint" style="margin:-4px 2px 8px;color:#3D6B53">基本給（自動）＝ 時給 '+fmtN(e.hourly)+'円 × 労働時間 '+(Math.round(hrs*100)/100)+'h ＝ <b>'+yen(PM().jikyuBase(e))+'</b></div>'; }
     if(e.payType==='日給'){ var d=effShukkin(e); var dd=((state.company.ruleOn||{}).daikyu&&state.company.daikyuDeduct&&kintaiVal(e,/代休取得/)>0);
-      return '<div class="hint" style="margin:-4px 2px 8px;color:#3D6B53">基本給（自動）＝ 日給 '+fmtN(e.base)+'円 × 出勤日数 '+d+'日'+(dd?'（代休控除後）':'')+' ＝ <b>'+yen(PM().nikkyuBase(e,ctxOf()))+'</b>（出勤日数は上の勤怠で）</div>'; }
+      return '<div class="hint" style="margin:-4px 2px 8px;color:#3D6B53">基本給（自動）＝ 日給 '+fmtN(e.base)+'円 × 出勤日数 '+d+'日'+(dd?'（代休控除後）':'')+' ＝ <b>'+yen(PM().nikkyuBase(e,ctxOf()))+'</b></div>'; }
     if(e.payType==='歩合'){ var wm=workedMin(e); var gp=window.Warimashi?Warimashi.guaranteePay(e.hourlyGuarantee,wm):Math.round(Math.round(num(e.hourlyGuarantee)*wm/60*1e6)/1e6); var ca=num(e.commissionAmt); var useG=gp>ca; var gh=Math.round(wm/60*100)/100;
       return '<div class="hint" style="margin:4px 2px 8px;color:'+(useG?'#92500A':'#3D6B53')+'">基本給（自動）＝ '+(useG?'保障給 <b>'+yen(gp)+'</b>（時給'+fmtN(e.hourlyGuarantee)+'円×'+gh+'h）を適用':'歩合実績 <b>'+yen(ca)+'</b>を適用')+(useG?'（歩合がこれを下回るため労基27条の保障給）':'（保障給'+yen(gp)+'円より高い）')+'</div>'; }
     if(e.payType==='カスタム'){ var prc=payRuleResult(e); var spc=ensurePayRule(e); var ch=prc&&prc.chosen, isMax=(spc.variable&&spc.variable.mode==='max'), hasVar=(spc.variable&&spc.variable.mode!=='none');
@@ -2155,7 +2111,7 @@
       return '<div class="grp"><div class="grp-h">歩合給（出来高）</div>'
         +'<label class="ic-f ic-f2"><span>歩合給額<small>円</small></span><input class="finput num cm-f ic-in" data-cmf="commissionAmt" inputmode="numeric" placeholder="0" value="'+attr(fmtN(e.commissionAmt))+'"></label>'
         +'<div class="basepay-note">'+basePayNoteOnly(e)+'</div>'
-        +'<div style="font-size:10px;color:#555555;margin:-4px 2px 8px">保障給の時給は「設定▸従業員マスタ」で。割増は下の「歩合の上乗せ」で。</div></div>'; }
+        +'</div>'; }
     if(e.payType==='カスタム'){ var spc=ensurePayRule(e); var prts=(spc.variable&&spc.variable.parts)||[];
       var hasCom=prts.some(function(p){return p.type==='commission';}), hasRate=prts.some(function(p){return p.type==='rate'||p.type==='tiered';}), hasPiece=prts.some(function(p){return p.type==='piece';});
       var hh='<div class="grp"><div class="grp-h">給与（カスタム）</div>';
@@ -2163,7 +2119,7 @@
       if(hasPiece) hh+='<label class="ic-f ic-f2"><span>当月の件数<small>件</small></span><input class="finput num cm-f ic-in" data-cmf="pieceCount" inputmode="numeric" placeholder="0" value="'+attr(fmtN(e.pieceCount))+'"></label>';
       if(hasRate) hh+='<label class="ic-f ic-f2"><span>当月の売上<small>円</small></span><input class="finput num cm-f ic-in" data-cmf="salesAmt" inputmode="numeric" placeholder="0" value="'+attr(fmtN(e.salesAmt))+'"></label>';
       hh+='<div class="basepay-note">'+basePayNoteOnly(e)+'</div>';
-      hh+='<div style="font-size:10px;color:#555555;margin:-4px 2px 8px">決め方（固定・時給・率など）は「設定▸従業員マスタ」で。割増は下で。</div></div>';
+      hh+='</div>';
       return hh; }
     return '<div class="basepay-note"></div>';
   }
@@ -2177,7 +2133,7 @@
     var dd=state.company.daikyuDeduct;
     return '<div class="grp"><div class="grp-h">代休・振替休日</div>'
       +'<div class="ic-kin">'+cell('代休取得',/代休取得/)+cell('振替休日',/振替休日/)+'</div>'
-      +'<div class="wi-note2">振替休日は<b>通常労働（割増なし）</b>＝割増の法定休日でなく労働時間へ。代休は<b>休日労働に割増あり</b>＋休む日をここへ。'+(dd?'代休取得は出勤から差し引きます（無給代休）。':'記録のみ・賃金は変えません（有給代休／月給相殺）。')+'</div></div>'; }
+      +'<div class="wi-note2">'+(dd?'代休取得は出勤から引く':'代休取得は記録のみ')+'</div></div>'; }
   function kinIdx(e,re){ var a=e.kintai||[]; for(var i=0;i<a.length;i++){ if(re.test(a[i].label||'')) return i; } return -1; }
   // 常時表示のコンパクト勤怠(出勤/欠勤/有給+労働時間)。✕なし・数値右揃え。1人ずつ展開せず全員ぶん一画面で入れられる
   function compactKinHTML(e){
@@ -2395,14 +2351,14 @@
     if(!TS){ uiAlert('退職所得モジュールが読み込まれていません'); return; }
     var nm=(emp&&emp.name)||'', jymd=(emp&&emp.joinYmd)||'', tymd=(emp&&emp.taishokuYmd)||'';
     var html=''
-      +'<div class="ri-note" style="margin:0 0 10px">退職金は毎月の給与とは<b>別の税金（退職所得・分離課税）</b>です。ここで源泉徴収額を計算します。金額は毎月の入力欄に入れないでください。</div>'
+      +'<div class="ri-note" style="margin:0 0 10px">毎月の給与には入れない</div>'
       +'<div class="frow"><div class="flabel">氏名<span class="hint2">任意</span></div><input class="finput" id="ts-nm" value="'+attr(nm)+'"></div>'
       +'<div class="frow"><div class="flabel">退職金の額<span class="hint2">円</span></div><input class="finput num" id="ts-gross" inputmode="numeric" placeholder="例 20000000" value=""></div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">入社日</div><input class="finput" id="ts-join" type="date" value="'+attr(jymd)+'"></div>'
       +'<div class="frow"><div class="flabel">退職日</div><input class="finput" id="ts-ret" type="date" value="'+attr(tymd)+'"></div></div>'
-      +'<div class="nw-row"><div class="nw-q">「退職所得の受給に関する申告書」を提出していますか？<div class="nw-help">未提出だと一律20.42%で計算します。</div></div><div class="nw-in">'+ynPill('tsyn','report',true)+'</div></div>'
-      +'<div class="nw-row"><div class="nw-q">役員等で勤続5年以下ですか？<div class="nw-help">はいの場合、1/2課税はありません。</div></div><div class="nw-in">'+ynPill('tsyn','officer',false)+'</div></div>'
-      +'<div class="nw-row"><div class="nw-q">勤続5年以下の一般従業員ですか？（短期退職手当等）<div class="nw-help">はいの場合、300万円超の部分は1/2になりません。</div></div><div class="nw-in">'+ynPill('tsyn','short',false)+'</div></div>'
+      +'<div class="nw-row"><div class="nw-q">「退職所得の受給に関する申告書」を提出していますか？<div class="nw-help">申告書なし＝20.42%</div></div><div class="nw-in">'+ynPill('tsyn','report',true)+'</div></div>'
+      +'<div class="nw-row"><div class="nw-q">役員等で勤続5年以下ですか？<div class="nw-help">はい＝1/2課税なし</div></div><div class="nw-in">'+ynPill('tsyn','officer',false)+'</div></div>'
+      +'<div class="nw-row"><div class="nw-q">勤続5年以下の一般従業員ですか？（短期退職手当等）<div class="nw-help">はい＝300万円超は1/2なし</div></div><div class="nw-in">'+ynPill('tsyn','short',false)+'</div></div>'
       +'<div id="ts-result" style="margin-top:10px"></div>';
     uiModal({ title:'退職金の税金（退職所得の源泉徴収）', html:html, buttons:[{label:'閉じる',val:true,primary:true}],
       onRender:function(host){
@@ -2421,7 +2377,7 @@
             +'<div class="calc-line"><span>所得税（復興特別所得税込）</span><span class="v">'+yen(r.incomeTax)+'</span></div>'
             +'<div class="calc-line"><span>住民税（分離・10%）</span><span class="v">'+yen(r.residentTax)+'</span></div>'
             +'<div class="calc-line net tot"><span>差引 手取り</span><span class="v">'+yen(r.net)+'</span></div>'
-            +'</div><div class="hint" style="margin-top:6px">'+(opts.noReport?'※申告書未提出＝退職金×20.42%（住民税は別途分離）。':'※'+(opts.officer||opts.short?'1/2課税の制限を適用。':'(退職金−控除)×1/2に速算表。'))+'社会保険料は退職金にかかりません。</div></div>';
+            +'</div>'+(opts.noReport?'<div class="hint" style="margin-top:6px">※申告書未提出＝退職金×20.42%（住民税は別途分離）。</div>':(opts.officer||opts.short)?'<div class="hint" style="margin-top:6px">※1/2課税の制限を適用。</div>':'')+'</div>';
         }
         Array.prototype.forEach.call(host.querySelectorAll('input'), function(i){ i.addEventListener('input',upd); i.addEventListener('change',upd); });
         // はい/いいえピルのクリック: 同じkeyの2つのpillのon切替→再計算
@@ -2493,7 +2449,7 @@
     uiConfirm(msg).then(function(ok){ if(!ok) return;
       var ap=applyKintaiRows(r.rows);
       renderInput(); persistSaveDebounced();
-      toast(ap.applied.length+'名の勤怠を反映しました'+(ap.unmatched.length?'（未一致 '+ap.unmatched.length+'名）':''));
+      if(ap.unmatched.length) toast('未一致 '+ap.unmatched.length+'名');
     });
   }
 
@@ -2624,7 +2580,6 @@
         +(imported?'<span style="font-size:11px;color:#3D9E72;font-weight:700">✓ 今月ぶんを取り込み済み</span>':'')
         +'<button data-ledger-import="1" style="margin-left:auto;padding:7px 12px;border:1px solid #3D9E72;background:#fff;color:#2E7D54;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer">'+(imported?'台帳を再取り込み':'台帳から取り込む')+'（売上・件数）</button>'
       +'</div>'
-      +'<div style="font-size:10.5px;color:#3D6B53;margin-top:5px">毎日つけた記録（売上・時間・件数）を読み込んで、<b>売上や歩合で決まる基本給を自動計算</b>します。二度打ちは不要です。</div>'
       +'</div>';
   }
   /* ★出勤が 空の 人を 所定日数で 埋めるのは 描く 前に 全員へ 1回★（2026-10-23 150人で 重い 件の 前準備・taiketsu）
@@ -2684,7 +2639,6 @@
         +'<button class="btn-ghost" data-csvimport="1" title="他社勤怠システム/Excelの勤怠CSVを取り込む">📄 勤怠CSVを取り込む<span class="kugiri">（出勤・労働時間）</span></button>'
       +'</div>'
       +'<div style="font-size:10.5px;color:#555555;margin-top:5px">祝日: '+esc(holStr)+'</div>'
-      +'<div style="font-size:10px;color:#555555;margin-top:3px">出勤日数は所定を初期表示。各自で手修正できます（赤で止めません）。会社独自の休みは「設定▸会社の決まり」で追加できます。</div>'
       +'</div>';
     var cnt=reviewCounts(), reviewOnly=!!state._reviewOnly;
     /* ★★人が 多くても 重くならない 様に 1ページ 50名・名前／番号で 探す★★（2026-10-23 司さん「150人で重くなるのが問題」）
@@ -2779,7 +2733,7 @@
            （★新しい 見た目を 作って いません＝台帳を 増やさない★） */
       +'<div class="cr-warn" style="flex:1 0 100%;margin-top:0">⚠ 「確定」を押すと、<b>その月の全員が確認済み</b>になり、'
       +'<b>賃金台帳・年末調整の集計対象</b>として記録され、<b>従業員のWeb明細に自動公開</b>されます'
-      +'（従業員はいつでも閲覧可・あとで直せます）。<b>保存は自動</b>なので、確定しなくても入力は消えません。</div></div>';
+      +'（従業員はいつでも閲覧可・あとで直せます）。</div></div>';
     /* ★倉庫の 答えが 来るまで 人の 一覧を 描かない★（案D）＝★二度 描かないので 1pxも 動かない★
        ★空の 一覧を 出さない＝「0人」に 見せない★（読み込み中／つながらない と はっきり 出す） */
     if(soukoMachi()||soukoNG()){
@@ -2872,8 +2826,7 @@
     if(!rows) return '<p class="hint" style="text-align:center;padding:18px 0">'+(tq?'「'+esc(tq)+'」に当たる'+(reviewOnly?'要確認の':'')+'人はいません。':(reviewOnly?'要確認の人はいません（全員確認済み）。':''))+'</p>';
     return '<div class="in-table-wrap"><table class="in-table"><thead><tr>'
       +'<th class="tnm">氏名</th><th>出勤</th><th>欠勤</th><th>有給</th><th>労働<small>時:分</small></th><th>残業</th><th>深夜</th><th>休日</th><th>歩合/売上</th><th class="tnet">手取り</th><th>前月比</th><th>確認</th>'
-      +'</tr></thead><tbody>'+rows+'</tbody></table></div>'
-      +'<p class="hint" style="margin:6px 2px">横スクロールできます。詳しい項目（支給の追加・法定外控除・日別など）は「カードで1人ずつ」で。時給/日給/歩合の金額は 設定▸従業員マスタ。</p>';
+      +'</tr></thead><tbody>'+rows+'</tbody></table></div>';
   }
   function refreshCard(i){ var e=state.employees[i];
     var trow=$('#input-list .trow[data-i="'+i+'"]'); if(trow){ var rt=compute(e); var nv=trow.querySelector('.tnet-v'); if(nv) nv.textContent=yen(rt.net); var td=trow.querySelector('.tdiff'); if(td) td.innerHTML=diffBadge(e,rt);
@@ -2984,9 +2937,8 @@
          ★入っている 自由文は 消さない★（読めた時だけ 振込に 使う・紙は 今までどおり）。 */
       +'<label style="font-size:12px;color:#2E7D54;font-weight:700">支給日 <input class="finput finput-sm" data-bn="payDay" value="'+attr(b.payDay)+'" placeholder="例 2026-12-10" style="width:140px"></label>'
       +'</div>'
-      +'<div class="hint" style="margin:8px 0 0">賞与の所得税は<b>前月（'+esc(pm)+'）の給与から社会保険料を引いた額</b>と扶養人数で税率が決まります（国税庁 算出率表）。<span class="help-i" data-help="bonusPrev">💡</span> 前月を計算・保存していれば自動、無ければ各行で手入力してください。</div>'
-      +'<div class="hint" style="margin:4px 0 0;color:#92500A">⚠ 健康保険は<b>年度累計573万円</b>まで（厚年は1回150万円まで）。年内2回目以降の賞与は、各行の<b>「本年度の既往賞与（標準賞与額）累計」</b>を入れると累計573万で自動調整します。</div>'
-      +'<div class="hint" style="margin:4px 0 0">産休中の支払賞与は社保免除。育休は<b>賞与支払月末を含む連続1か月超の育休</b>のみ社保免除（厚年81条の2・令和4年改正）。従業員マスタの休業開始/終了日で自動判定（雇用保険は実額のため残ります）。</div></div>';
+      +'<div style="margin:8px 0 0"><span class="help-i" data-help="bonusPrev">💡</span></div>'
+      +'</div>';
     var cards=state.employees.filter(function(e){return isActiveInMonth(e,ym);}).map(function(e){
       var c=computeBonus(e), en=bonusEntry(e);
       var prevBox = c.noPrev
@@ -2998,7 +2950,7 @@
       var taxLine, warn='';
       if(c.szMissing){ taxLine='<div class="calc-line"><span>源泉所得税</span><span class="v">計算部品の読み込み待ち</span></div>'; warn='<div class="cr-warn" style="margin:6px 0">⚠ 賞与の<b>税・社会保険を計算する部品</b>が読み込めていません。通信が戻ってから<b>開き直して</b>ください（このままでは確定できません）。</div>'; }
       else if(c.noPrev){ taxLine='<div class="calc-line"><span>源泉所得税</span><span class="v">前月給与の入力待ち</span></div>'; }
-      else if(c.tax.special && c.tax.specialComputed){ taxLine='<div class="calc-line"><span>源泉所得税（特例・月額表）</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; warn='<div class="hint" style="margin:6px 0;color:#3D6B53">この賞与は<b>特例</b>（前月に給与がない、または賞与が前月給与（社保後）の<b>10倍超</b>）のため、算出率表でなく<b>月額表で自動計算</b>しました（'+(c.tax.months||6)+'か月で按分）。<span class="help-i" data-help="bonusPrev">💡</span></div>'; }
+      else if(c.tax.special && c.tax.specialComputed){ taxLine='<div class="calc-line"><span>源泉所得税（特例・月額表）</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; warn='<div class="hint" style="margin:6px 0;color:#3D6B53"><b>月額表</b>で計算（前月の給与なし、または10倍超・'+(c.tax.months||6)+'か月で按分）。<span class="help-i" data-help="bonusPrev">💡</span></div>'; }
       else if(c.tax.special){ taxLine='<div class="calc-line"><span>源泉所得税</span><span class="v">月額表で要計算</span></div>'; warn='<div class="cr-warn" style="margin:6px 0">⚠ この賞与は<b>特例</b>です（前月に給与がない、または賞与が前月給与（社保後）の<b>10倍超</b>）。税額表が読み込めなかったため、源泉所得税は月額表で確認してください。<span class="help-i" data-help="bonusPrev">💡</span></div>'; }
       else { taxLine='<div class="calc-line"><span>源泉所得税（率 '+c.tax.rate+'%'+(c.tax.otsu?'・乙欄':'')+'）</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; }
       // 追加支給/任意控除の編集UI(月次と同じ自由度)。data-bs*/bk*=賞与の追加項目
@@ -3011,9 +2963,9 @@
         +'<input class="finput bx-lbl" data-bkl="'+e.id+':'+idx+'" list="dl-bonus-kojo" value="'+attr(it.label)+'" placeholder="項目名">'
         +'<input class="finput num bx-val" data-bkv="'+e.id+':'+idx+'" inputmode="numeric" value="'+attr(fmtN(it.value))+'" placeholder="円">'
         +'<button class="btn-ghost bx-del" data-bkx="'+e.id+':'+idx+'" aria-label="この控除項目を削除">×</button></div>'; }).join('');
-      var editor='<div class="sec-lb" style="font-size:11px;margin-top:10px">追加の支給項目<span class="hint2">賞与に上乗せ・任意</span></div>'+sItems
+      var editor='<div class="sec-lb" style="font-size:11px;margin-top:10px">追加の支給項目<span class="hint2">任意</span></div>'+sItems
         +'<div class="addcustom"><input class="finput ac-inp" data-bsaddl="'+e.id+'" list="dl-bonus-shikyu" placeholder="例：特別賞与・寸志"><button class="btn-ghost" data-bsadd="'+e.id+'" style="padding:9px 12px">＋支給</button></div>'
-        +'<div class="sec-lb" style="font-size:11px">任意の控除項目<span class="hint2">法定は自動・これは任意分</span></div>'+kItems
+        +'<div class="sec-lb" style="font-size:11px">任意の控除項目<span class="hint2">法定以外</span></div>'+kItems
         +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費・貸付金返済"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
       var addSLines=(c.addShikyu||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'追加支給')+(it.hikazei?'（非課税）':'')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       var addKLines=(c.addKojo||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'控除')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
@@ -3084,7 +3036,7 @@
         +'<div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="btn-ghost" data-bonus-harau="1" style="padding:8px 12px;font-size:12px">賞与支払届をExcel出力</button></div>'
         /* ★電子申請の CSV★（2026-09-05）＝Excel の 下に 出す */
         +shoyoCsvBox(bonusHarauRows())
-        +'<p class="hint" style="margin:8px 0 0">確定すると、この賞与（'+esc(ym)+'）を年末調整の自動集計と賃金台帳に反映します。あとで直せます。<b>定時決定（4〜6月の標準報酬）や前月比には賞与は含めません</b>（法令どおり）。<br>「賞与支払届」＝年金機構提出用（標準賞与額＝1,000円未満切捨・健保 年度573万／厚年1回150万上限）。被保険者整理番号は 従業員マスタ ▸ 詳細設定 ▸ 社会保険 に入れた番号が出ます（未入力なら空欄）。</p></div>'
+        +'</div>'
       : '';
     host.innerHTML=bonusStaleWarn()+bonusPayDayEmptyWarn()+bonusItemSuggestHTML()+head+(cards||'<p class="hint">対象の従業員がいません。</p>')+footer;
   }
@@ -3167,11 +3119,8 @@
     var maru=[]; rows.forEach(function(x){ maru=maru.concat(TodokedeCsv.shoyoWarn(shoyoCsvInput(x))); });
     var deru=rows.filter(function(x){ return TodokedeCsv.dasuKaShoyo(shoyoCsvInput(x)); });
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（年金事務所へ）</div>'
-      +'<p class="hint" style="margin:0 0 8px">賞与支払届は <b>賞与を払った日から5日以内</b>に出します。'
-      +'標準賞与額は <b>1,000円未満を切り捨て</b>ます（日本年金機構の決まり）。</p>'
       +(maru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>この方は 入れていません</b><br>'
         +maru.map(esc).join('<br>')+'</div>'):'')
-      +'<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。</p>'
       +'<div style="margin-top:10px"><button class="btn-primary" id="b-shoyo-csv"'+(deru.length?'':' disabled')+'>'
       +(deru.length?('CSVを作る（'+deru.length+'人・SHFD0006.CSV）'):'出せる人が いません')+'</button></div></div>';
   }
@@ -3179,9 +3128,9 @@
   function downloadBonusHarau(){ if(!window.PayslipXlsx) return; var rows=bonusHarauRows(); if(!rows.length){ uiAlert('賞与額が入力された従業員がいません。'); return; }
     PayslipXlsx.downloadSheets([{name:'賞与支払届', aoa:bonusHarauAoa(rows)}], { filename:'賞与支払届_'+bonusYmOf()+'.xlsx' }); }
   function renderInputArea(){
-    var ml=$('#input-list'), bv=$('#bonus-view'), hint=$('#in-hint'), bonus=(state.inputMode==='bonus');
+    var ml=$('#input-list'), bv=$('#bonus-view'), bonus=(state.inputMode==='bonus');
     $$('.imode').forEach(function(x){ x.classList.toggle('on', x.dataset.imode===state.inputMode); });
-    if(ml) ml.style.display=bonus?'none':''; if(bv) bv.style.display=bonus?'':'none'; if(hint) hint.style.display=bonus?'none':'';
+    if(ml) ml.style.display=bonus?'none':''; if(bv) bv.style.display=bonus?'':'none';
     if(bonus) renderBonus(); else renderInput();
   }
 
@@ -3216,7 +3165,7 @@
     var kh=function(l,v){ return '<div class="pay-row"><span>'+l+'</span><span class="num">'+yen(v)+'</span></div>'; };
     var warnCard = warnList.length ? ('<div class="card" style="border-color:#F4D8A8;background:#fffdf7"><div class="card-h" style="color:#92500A">⚠ 要確認（'+warnList.length+'名）</div>'
       + warnList.map(function(x){ return '<div class="pay-row"><span><b>'+esc(x.name)+'</b></span><span style="font-size:11.5px;color:#92500A;text-align:right">'+x.w.map(esc).join('<br>')+'</span></div>'; }).join('')
-      + '<p class="hint" style="margin-top:6px">この一覧・Excel（給与集計）にのみ表示。従業員へ渡す明細には出しません。</p></div>') : '';
+      + '</div>') : '';
     $('#view-sum').innerHTML=kariWarn()+warnCard+'<div class="card"><div class="card-h">月次集計（'+mlabel+'）</div>'
       +'<table class="sumtab"><thead><tr><th>従業員</th><th>支給合計</th><th>控除合計</th><th>差引支給</th></tr></thead>'
       +'<tbody>'+body+'<tr class="total"><td>全員合計（'+rows.length+'名）</td><td class="num">'+yen(t.s)+'</td><td class="num">'+yen(t.k)+'</td><td class="num">'+yen(t.n)+'</td></tr></tbody></table>'
@@ -3232,12 +3181,12 @@
         +'<tr class="total"><td>控除合計</td><td class="num">'+yen(t.k)+'</td></tr>'
         +'</tbody></table></div>'
       +'<div class="card"><div class="card-h">納付の目安（'+mlabel+'）</div>'
-        +kh('源泉所得税 <span class="pay-sub">税務署へ・原則翌月10日</span>', t.tax)
-        +kh('住民税（特別徴収）<span class="pay-sub">市区町村へ・翌月10日</span>', t.jumin)
-        +kh('社会保険 健保＋厚年＋介護 <span class="pay-sub">労使折半・本人＋会社</span>', shakaiHonnin*2)
+        +kh('源泉所得税', t.tax)
+        +kh('住民税（特別徴収）', t.jumin)
+        +kh('社会保険 健保＋厚年＋介護 <span class="pay-sub">本人＋会社</span>', shakaiHonnin*2)
         +kh('　└ うち本人負担（給与天引き）', shakaiHonnin)
-        +kh('雇用保険 本人負担 <span class="pay-sub">会社負担は労働保険で年度精算</span>', t.employ)
-        +'<p class="hint" style="color:#92500A;margin-top:8px">⚠ 目安です。社会保険は<b>労使折半で本人負担の約2倍</b>（＋子ども・子育て拠出金は会社のみ別途）。正確な納付額は<b>納入告知書・決定通知書</b>でご確認ください。雇用保険は労働保険として年度で申告・精算します。</p>'
+        +kh('雇用保険 本人負担', t.employ)
+        +'<p class="hint" style="color:#92500A;margin-top:8px">目安（納入告知書が正）。子ども・子育て拠出金は会社のみ別途</p>'
       +'</div>';
   }
 
@@ -3252,10 +3201,10 @@
   function shakaiListHTML(){ var rows=shakaiRows(); var mlabel=monthLabel().replace(/ /g,'');
     var t=rows.reduce(function(a,x){return {health:a.health+x.health,kaigo:a.kaigo+x.kaigo,pension:a.pension+x.pension,employ:a.employ+x.employ,sum:a.sum+x.sum};},{health:0,kaigo:0,pension:0,employ:0,sum:0});
     var body=rows.map(function(x){ return '<tr><td>'+esc(x.name)+'</td><td class="num">'+yen(x.hyojun)+'</td><td class="num">'+yen(x.health)+'</td><td class="num">'+yen(x.kaigo)+'</td><td class="num">'+yen(x.pension)+'</td><td class="num">'+yen(x.employ)+'</td><td class="num">'+yen(x.sum)+'</td></tr>'; }).join('');
-    return '<div class="card"><div class="card-h">社会保険一覧（本人負担・'+mlabel+'）<span class="help-i" data-help="santeikiso">💡</span><button class="btn-ghost" data-choxlsx="shakai" style="margin-left:auto;padding:5px 12px;font-size:12px">Excel</button></div>'
+    return '<div class="card"><div class="card-h">社会保険一覧（本人負担・'+mlabel+'）<button class="btn-ghost" data-choxlsx="shakai" style="margin-left:auto;padding:5px 12px;font-size:12px">Excel</button></div>'
       +'<div style="overflow-x:auto"><table class="sumtab" style="min-width:520px"><thead><tr><th>従業員</th><th>標準報酬</th><th>健保</th><th>介護</th><th>厚年</th><th>雇用</th><th>本人計</th></tr></thead>'
       +'<tbody>'+body+'<tr class="total"><td>合計</td><td class="num">—</td><td class="num">'+yen(t.health)+'</td><td class="num">'+yen(t.kaigo)+'</td><td class="num">'+yen(t.pension)+'</td><td class="num">'+yen(t.employ)+'</td><td class="num">'+yen(t.sum)+'</td></tr></tbody></table></div>'
-      +'<p class="hint" style="margin-top:6px">当月の計算値。会社負担は健保・厚年・介護がほぼ同額（折半）、雇用は会社率で別途。算定基礎届・納付確認の素にどうぞ。</p></div>'; }
+      +'</div>'; }
   // 部署別集計(月次・現計算)
   function deptRows(){ return activeMonthEmps().map(function(e){ var r=compute(e); return { dept:e.dept||'未分類', name:e.name, s:r.shikyuTotal, k:r.kojoTotal, n:r.net }; }); }
   function deptSummaryHTML(){ var g=CD()?CD().deptGroups(deptRows()):{groups:[],total:{s:0,k:0,n:0}}; var mlabel=monthLabel().replace(/ /g,'');
@@ -3265,7 +3214,7 @@
     return '<div class="card"><div class="card-h">部署別集計（'+mlabel+'）<button class="btn-ghost" data-choxlsx="dept" style="margin-left:auto;padding:5px 12px;font-size:12px">Excel</button></div>'
       +'<table class="sumtab"><thead><tr><th>部署 / 従業員</th><th>支給合計</th><th>控除合計</th><th>差引支給</th></tr></thead>'
       +'<tbody>'+body+'<tr class="total" style="background:#E7F5EC"><td>総合計</td><td class="num">'+yen(g.total.s)+'</td><td class="num">'+yen(g.total.k)+'</td><td class="num">'+yen(g.total.n)+'</td></tr></tbody></table>'
-      +'<p class="hint" style="margin-top:6px">部署は従業員マスタの「部署」で設定。未設定は「未分類」。</p></div>'; }
+      +'</div>'; }
   /* ---------- 算定基礎届(定時決定・4〜6月→標準報酬) ---------- */
   // 算定の核: 4〜6月の{days,pay}から、支払基礎日数がthreshold(17・短時間11)以上の月だけ平均→報酬月額→標準報酬(健保/厚年)。
   //  出典=日本年金機構「被保険者報酬月額算定基礎届」(17日以上の月の報酬合計÷該当月数=平均額→標準報酬月額表)。
@@ -3288,7 +3237,7 @@
     /* ★字も 直した（2026-09-25）★ … 前は「★『今月を確定』で保存した月だけ反映★」
    ＝★1人ずつの「確認」は 出ない★という 意味だったが、司さんの 決めで ★1人ずつでも 出る★ように した。
    ⇒ ★画面の 字と 実物を 食い違わせない★（[[feedback_kaeta_tsumori_wa_dashi_no_ji_de_tashikameru]]） */
-    var CDm=CD(); var note='<p class="hint" style="margin:0 0 10px">「確認済」にした人・月が反映されます（労基法108条の賃金台帳）。<span class="help-i" data-help="chingindaicho">💡</span>横スクロール可。<button class="btn-ghost" data-choxlsx="daicho" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></p>';
+    var CDm=CD(); var note='<p class="hint" style="margin:0 0 10px"><button class="btn-ghost" data-choxlsx="daicho" style="padding:4px 10px;font-size:11px">Excel</button></p>';
     if(!L.length) return note+'<div class="card"><p class="hint">従業員がいません。</p></div>';
     var months=[]; for(var mm=1;mm<=12;mm++)months.push(mm);
     var cards=L.map(function(row){ var t=CDm.ledgerTotals(row), lab=CDm.ledgerLabels(row);
@@ -3381,12 +3330,9 @@
        消し方の 決まりが 丸ごと 付いてくる＝★今日 決める 話では ない★・将来の 電子申請の 時に 司さんの決め）。
        ⇒★何も 言わずに 空だと「アプリの 抜け」に 見える★ので ★紙に そう 書く★。
        ★様式に「⑰個人番号［基礎年金番号］」と 在る★＝基礎年金番号でも よい事も 添える。 */
-    var note='<p class="hint" style="margin:0 0 10px">確定済みの<b>'+year+'年4〜6月</b>の明細（総支給・支払基礎日数）から標準報酬を決定（'+year+'年9月〜適用）。'
-      +'<br><b>⑰個人番号［基礎年金番号］は このアプリでは お預かりしません</b>（大切な番号なので 持たない作りです）。'
-      +'<b>提出前に 手で お書きください</b>（基礎年金番号でも かまいません）。'
-      +'<br>⑥従前改定月・⑧遡及支払額は 分かる方だけ 入れてください（空のままでも 出せます）。</p>';
+    var note='<p class="hint" style="margin:0 0 10px">⑰個人番号［基礎年金番号］は 提出前に 手で お書きください。</p>';
     var withData=rows.filter(function(x){return x.hasData;});
-    if(!withData.length) return note+'<div class="card"><p class="hint">4〜6月の確定済み明細がありません。各月を「今月を確定」で保存してください。</p></div>';
+    if(!withData.length) return note+'<div class="card"><p class="hint">4〜6月の確定済み明細がありません。</p></div>';
     var head='<tr>'+SANTEI_COLS.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>';
     var body=withData.map(function(x){
       var cells=santeiCells(x, { yen:true });   /* ★列名と 中身は 同じ 1本から★（2026-09-03） */
@@ -3456,12 +3402,12 @@
     var fi=function(k,ph,hint){ return '<div class="frow"><div class="flabel">'+hint+'</div>'
       +'<input class="finput" data-fc="'+k+'" value="'+attr(c[k]||'')+'" placeholder="'+esc(ph)+'"></div>'; };
     var TOI_NOUNYU = [
-      ['seiriKigou','01-ｹｲﾄ','事業所整理記号<span class="hint2">納入告知書の「事業所整理記号」（例 01-ｹｲﾄ）</span>'],
-      ['jigyoshoNo','123','事業所番号<span class="hint2">同じ紙の「事業所番号」</span>']
+      ['seiriKigou','01-ｹｲﾄ','事業所整理記号'],
+      ['jigyoshoNo','123','事業所番号']
     ];
     var TOI_KAISHA = [
-      ['zip','100-0000','郵便番号<span class="hint2">会社の 郵便番号</span>'],
-      ['tel','03-1234-5678','電話番号<span class="hint2">市外局番から</span>'],
+      ['zip','100-0000','郵便番号'],
+      ['tel','03-1234-5678','電話番号'],
       ['nushi','健保　良一','事業主氏名<span class="hint2">姓と名の 間は 全角スペース1つ</span>']
     ];
     /* ★数は 文字で 書かない＝部品を 数えて 差し込む★（2026-09-04 指示役の 差し戻し）
@@ -3489,8 +3435,7 @@
       });
     }
     return { tarinai:tarinai,
-      toi:'<p class="hint" style="margin:0 0 8px">一度 入れると 次から 聞きません。'
-        +'<b>所在地・会社名・都道府県は もう 分かっている</b>ので 聞きません。</p>'
+      toi:''
         +'<div class="sec-lb" style="margin-top:0">'+kazu(TOI_NOUNYU.length)+'つ … <b>「納入告知書（納付書・領収証書）」</b>に 書いてあります</div>'
         +haku(TOI_NOUNYU)
         +'<div class="sec-lb">'+kazu(TOI_KAISHA.length)+'つ … 会社の 物を 入れてください</div>'
@@ -3504,17 +3449,12 @@
     var tomeru=toi.tarinai.slice();
     rows.forEach(function(x){ tomeru=tomeru.concat(TodokedeCsv.santeiWarn(santeiCsvInput(x, year)).filter(function(w){ return /使えません/.test(w); })); });
     var nigemichi = tomeru.some(function(t){ return /使えません/.test(t); })
-      ? '<p class="hint" style="margin:6px 0 0">日本年金機構の 決まりでは <b>2つの 逃げ道</b>が 認められています（例：髙田 六郎）。'
-        + '<br>・<b>代替え文字</b>で 出す … 「高田　六郎」（似た 字に する）'
-        + '<br>・<b>カナ</b>で 出す … 「ﾀｶﾀﾞ ﾛｸﾛｳ」（姓と名の 間は 半角スペース1つ）'
-        + '<br><b>どちらにするかは お客さまが 決めてください</b>（アプリが 勝手に 置き換えません）。'
-        + '設定 ▸ 従業員マスタ の 氏名を 直してから もう一度 押してください。</p>' : '';
+      ? '<p class="hint" style="margin:6px 0 0">従業員マスタの 氏名を <b>似た字</b>（例 高田　六郎）か <b>カナ</b>（例 ﾀｶﾀﾞ ﾛｸﾛｳ）に 直してください。</p>' : '';
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（年金事務所へ）</div>'
       +toi.toi
       +(tomeru.length
         ? ('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>まだ 出せません</b><br>'+tomeru.map(esc).join('<br>')+nigemichi+'</div>')
-        : '<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。'
-          +'この ファイルを e-Gov で 出します（送るのは お客さまです）。</p>')
+        : '')
       /* ★★ボタンの 数は「門が 通す 数」に する（2026-09-14）★★
          ★前は rows.length＝★見た 人の 数★を 出していた★。
          実測 … ボタンは「2人」と 言うのに 押したら ★0人★（従前の 改定月が 空で 弾かれる）。
@@ -3584,17 +3524,14 @@
     var maru=[]; rows.forEach(function(x){ maru=maru.concat(TodokedeCsv.gekkakuWarn(gekkakuCsvInput(x))); });
     var deru=rows.filter(function(x){ return TodokedeCsv.dasuKaGekkaku(gekkakuCsvInput(x)); });
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（年金事務所へ）</div>'
-      +'<p class="hint" style="margin:0 0 8px">月額変更届は <b>3か月とも 支払基礎日数が 17日以上</b>'
-      +'（短時間労働者は 11日以上）でないと 出せません（日本年金機構の 決まり）。</p>'
       +(maru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>この方は 入れていません</b><br>'
         +maru.map(esc).join('<br>')+'</div>'):'')
-      +'<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。</p>'
       +'<div style="margin-top:10px"><button class="btn-primary" id="b-gekkaku-csv"'+(deru.length?'':' disabled')+'>'
       +(deru.length?('CSVを作る（'+deru.length+'人・SHFD0006.CSV）'):'出せる人が いません')+'</button></div></div>';
   }
   function gekkakuHTML(rows){
-    var note='<p class="hint" style="margin:0 0 10px">従業員設定で<b>随時改定（変動月・従前の標準報酬・固定給変動）</b>を入れた人を、<b>変動月からの確定明細3か月</b>で判定。2等級以上差＋3か月17日（短時間11日）以上＋固定給変動で「該当」＝届出対象（変動月の4か月目〜適用）。<span class="help-i" data-help="toukyu">💡</span>被保険者整理番号は 従業員マスタ ▸ 詳細設定 ▸ 社会保険 に入れた番号が出ます（未入力なら空欄）。横スクロール可。<button class="btn-ghost" data-choxlsx="gekkaku" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel（該当者）</button></p>';
-    if(!rows.length) return note+'<div class="card"><p class="hint">随時改定の候補がいません。従業員マスタで対象者の社会保険を「給料が変わった（随時改定）」にし、変動月・従前の標準報酬を入力してください。</p></div>';
+    var note='<p class="hint" style="margin:0 0 10px"><span class="help-i" data-help="toukyu">💡</span><button class="btn-ghost" data-choxlsx="gekkaku" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel（該当者）</button></p>';
+    if(!rows.length) return note+'<div class="card"><p class="hint">随時改定の候補がいません。</p></div>';
     var head='<tr>'+GEKKAKU_COLS.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>';
     var body=rows.map(function(x){ var m=x.months, z=x.z||{}, hp=z.health||{}, pp=z.pension||{}; var soukei=(m[0].pay||0)+(m[1].pay||0)+(m[2].pay||0);
       var cells=[seiriNoOf(x), x.name, x.birthYmd, x.henko, hp.prevHyojun?yen(hp.prevHyojun):'', pp.prevHyojun?yen(pp.prevHyojun):'', (m[0].days||''), (m[0].pay?yen(m[0].pay):''), (m[1].days||''), (m[1].pay?yen(m[1].pay):''), (m[2].days||''), (m[2].pay?yen(m[2].pay):''), yen(soukei), z.avg?yen(z.avg):'', hp.newHyojun?yen(hp.newHyojun):'', (hp.newGrade||''), pp.newHyojun?yen(pp.newHyojun):'', (pp.newGrade||''), (z.applyYm||''), (z.eligible?'該当':'非該当'), x.note];
@@ -3800,9 +3737,9 @@
   }
   function roudouHTML(sum, fy){
     var gLabel={ippan:'一般の事業',kensetsu:'建設の事業',norin:'農林水産・清酒製造'}[sum.gyoshu]||sum.gyoshu;
-    var note='<p class="hint" style="margin:0 0 10px">確定済み明細から<b>'+fy+'年度（'+fy+'-04〜'+(fy+1)+'-03）</b>の賃金総額を集計。労災＝全労働者（役員除く）、雇用保険＝被保険者。<span class="help-i" data-help="koyoGyoshu">💡</span>横スクロール可。<button class="btn-ghost" data-choxlsx="roudou" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></p>';
+    var note='<p class="hint" style="margin:0 0 10px"><span class="help-i" data-help="koyoGyoshu">💡</span><button class="btn-ghost" data-choxlsx="roudou" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></p>';
     var anyData=sum.rows.some(function(x){return x.rousaiWage>0||x.koyoWage>0;});
-    if(!anyData) return note+'<div class="card"><p class="hint">'+fy+'年度の確定済み明細がありません。各月を「今月を確定」で保存してください。</p></div>';
+    if(!anyData) return note+'<div class="card"><p class="hint">'+fy+'年度の確定済み明細がありません。</p></div>';
     var head='<tr>'+ROUDOU_COLS.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>';
     var body=sum.rows.map(function(x){ return '<tr><td>'+esc(x.ym)+'</td><td class="num">'+(x.rousaiCount||'')+'</td><td class="num">'+(x.rousaiWage?yen(x.rousaiWage):'')+'</td><td class="num">'+(x.koyoCount||'')+'</td><td class="num">'+(x.koyoWage?yen(x.koyoWage):'')+'</td></tr>'; }).join('');
     body+='<tr class="dc-net"><td>年度計</td><td class="num"></td><td class="num">'+yen(sum.rousaiWageTotal)+'</td><td class="num"></td><td class="num">'+yen(sum.koyoWageTotal)+'</td></tr>';
@@ -3825,15 +3762,12 @@
         +'<div style="margin-top:4px"><b id="roudou-rousai-ryo" style="font-size:16px">'+(sum.rousaiRyo!=null?yen(sum.rousaiRyo):'—')+'</b></div></div>'
       +'<div><div class="hint">一般拠出金（石綿）</div><b style="font-size:16px">'
         +(sum.ippan?yen(sum.ippan.gaku):'—')+'</b>'
-        +'<div class="hint2" style="margin-top:2px">賃金総額×0.02/1000（確定のみ・概算払いは ありません）</div>'
         /* ★未測定を 画面にも 出す★（2026-09-04 指示役＝Excelを 開かない 人には 伝わらない） */
-        +'<div class="hint2" style="margin-top:2px">※ 賃金総額は <b>労災と 同じ額</b>で 計算しています。'
-        +'ここは まだ 原文で 確かめられていません（申告書の 該当ページが 画像のため）。</div></div>'
+        +'<div class="hint2" style="margin-top:2px">※ 賃金総額は 労災と 同じ額で 計算（まだ 原文で 確かめられていません）</div></div>'
       +'<div><div class="hint">前年度に 納めた 概算保険料</div>'
         +'<input class="finput num" data-zennendo-gaisan="1" inputmode="numeric" style="width:130px" value="'+esc(String((state.company||{}).zennendoGaisan||''))+'">'
-        +'<div class="hint2" style="margin-top:2px">申告書の 控え・領収済通知書に 書いてあります</div>'
         +'<div style="margin-top:4px"><b id="roudou-seisan" style="font-size:16px">'+roudouSeisanJi(sum.seisan)+'</b></div></div>'
-            +'</div><p class="hint" style="margin:8px 0 0">雇用保険 全体率は年度で自動（厚労省照合）。労災率は<b>法令の 労災保険率表（別表第１・53業種）</b>から 出しています。<b>細目</b>で 決まる 場合が ありますので、申告書の 率と 違う 時は 労働局へ ご確認ください。</p></div>';
+            +'</div><p class="hint" style="margin:8px 0 0">労災率が 申告書の 率と 違う 時は 労働局へ ご確認ください。</p></div>';
     return note+'<div class="card"><div class="card-h">労働保険 算定基礎賃金集計表（'+fy+'年度）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+ryoBox;
   }
   function renderRoudou(sub){ var host=$('#view-cho'); var fy=roudouFYof();
@@ -3910,15 +3844,11 @@
     var toi=jimushoToi();
     var tomeru=toi.tarinai.slice();
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（資格取得届・年金事務所へ）</div>'
-      +'<p class="hint" style="margin:0 0 8px">資格取得届は <b>入社から5日以内</b>に出します。'
-      +'このアプリは <b>マイナンバーをお預かりしません</b>ので、代わりに'
-      +' <b>郵便番号と住所（カナ）</b>が要ります（日本年金機構の決まり）。</p>'
       +toi.toi
       +(maru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>この方は 入れていません</b><br>'
         +maru.map(esc).join('<br>')+'</div>'):'')
       +(tomeru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>まだ 出せません</b><br>'+tomeru.map(esc).join('<br>')+'</div>')
-        :'<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。'
-          +'この ファイルを e-Gov で 出します（送るのは お客さまです）。</p>')
+        :'')
       +'<div style="margin-top:10px"><button class="btn-primary" id="b-shutoku-csv"'+((deru.length&&!tomeru.length)?'':' disabled')+'>'
       +(tomeru.length?('CSVを作る（'+tomeru.length+'件 直してから）')
         :(deru.length?('CSVを作る（'+deru.length+'人・SHFD0006.CSV）'):'出せる人が いません'))+'</button></div></div>';
@@ -3955,18 +3885,12 @@
     var toi=jimushoToi();
     var tomeru=toi.tarinai.slice();
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（資格喪失届・年金事務所へ）</div>'
-      +'<p class="hint" style="margin:0 0 8px">資格喪失届は <b>退社から5日以内</b>に出します。'
-      +'<b>資格喪失日は 退職日の翌日</b>です（日本年金機構の決まり）。'
-      +'このアプリは <b>マイナンバーをお預かりしません</b>ので、代わりに'
-      +' <b>基礎年金番号</b>（4桁-6桁）が要ります。</p>'
-      +'<p class="hint" style="margin:0 0 8px">※ <b>健康保険組合</b>に出す会社は、基礎年金番号での電子申請が'
-      +'できません（マイナンバーが要ります）。<b>協会けんぽ</b>なら このまま出せます。</p>'
+      +'<p class="hint" style="margin:0 0 8px">※ <b>健康保険組合</b>に出す会社は、この電子申請では出せません。</p>'
       +toi.toi
       +(maru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>この方は 入れていません</b><br>'
         +maru.map(esc).join('<br>')+'</div>'):'')
       +(tomeru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>まだ 出せません</b><br>'+tomeru.map(esc).join('<br>')+'</div>')
-        :'<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。'
-          +'この ファイルを e-Gov で 出します（送るのは お客さまです）。</p>')
+        :'')
       +'<div style="margin-top:10px"><button class="btn-primary" id="b-soshitsu-csv"'+((deru.length&&!tomeru.length)?'':' disabled')+'>'
       +(tomeru.length?('CSVを作る（'+tomeru.length+'件 直してから）')
         :(deru.length?('CSVを作る（'+deru.length+'人・SHFD0006.CSV）'):'出せる人が いません'))+'</button></div></div>';
@@ -4052,26 +3976,20 @@
     var tomeru=toi.tarinai.slice();
     var ninzu=all.reduce(function(a,x){ return a+(x.inp.hai?1:0)+x.inp.sonota.length; },0);
     return '<div class="card" style="margin-top:10px"><div class="card-h">電子申請用の CSV（被扶養者(異動)届・年金事務所へ）</div>'
-      +'<p class="hint" style="margin:0 0 8px">家族が増えた時は <b>5日以内</b>に出します。'
-      +'従業員マスタの <b>詳細設定 ▸ 家族（被扶養者）</b>に入れた方が出ます'
-      +'（今 <b>'+ninzu+'人</b>・届書 <b>'+all.length+'枚</b>）。<br>'
-      +'1枚に入るのは <b>配偶者1人＋その他2人まで</b>なので、多い時は自動で分けます（日本年金機構の決まり）。<br>'
-      +'このアプリは <b>マイナンバーをお預かりしません</b>ので、代わりに'
-      +' <b>基礎年金番号と 郵便番号・住所</b>が要ります。</p>'
+      +'<p class="hint" style="margin:0 0 8px">今 <b>'+ninzu+'人</b>・届書 <b>'+all.length+'枚</b></p>'
       +toi.toi
       +(maru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>この方は 入れていません</b><br>'
         +maru.slice(0,12).map(esc).join('<br>')
         +(maru.length>12?('<br>…ほか '+(maru.length-12)+'件'):'')+'</div>'):'')
       +(tomeru.length?('<div class="cr-warn" style="margin:8px 0 0">⚠ <b>まだ 出せません</b><br>'+tomeru.map(esc).join('<br>')+'</div>')
-        :'<p class="hint" style="margin:8px 0 0">ファイル名は <b>SHFD0006.CSV</b>（電子申請の 決まり）。'
-          +'この ファイルを e-Gov で 出します（送るのは お客さまです）。</p>')
+        :'')
       +'<div style="margin-top:10px"><button class="btn-primary" id="b-fuyo-csv"'+((deru.length&&!tomeru.length)?'':' disabled')+'>'
       +(tomeru.length?('CSVを作る（'+tomeru.length+'件 直してから）')
         :(deru.length?('CSVを作る（'+deru.length+'枚・SHFD0006.CSV）'):'出せる人が いません'))+'</button></div></div>';
   }
   function shikakuHTML(rows){
-    var note='<p class="hint" style="margin:0 0 10px">従業員マスタの<b>入社日＝資格取得日</b>、<b>退職日の翌日＝資格喪失日</b>から一覧化。標準報酬は取得時の見込み。<span class="help-i" data-help="shaho">💡</span>被保険者整理番号は 従業員マスタ ▸ 詳細設定 ▸ 社会保険 に入れた番号が出ます（未入力なら空欄）。横スクロール可。<button class="btn-ghost" data-choxlsx="shikaku" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></p>';
-    if(!rows.length) return note+'<div class="card"><p class="hint">入社日・退職日が入力された従業員がいません。従業員マスタの「在籍・勤務」で入社日／退職日を入れてください。</p></div>';
+    var note='<p class="hint" style="margin:0 0 10px"><span class="help-i" data-help="shaho">💡</span><button class="btn-ghost" data-choxlsx="shikaku" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></p>';
+    if(!rows.length) return note+'<div class="card"><p class="hint">入社日・退職日が入力された従業員がいません。</p></div>';
     var head='<tr>'+SHIKAKU_COLS.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr>';
     var body=rows.map(function(x){ var isLoss=(x.kind==='喪失');
       var cells=[x.kind, seiriNoOf(x), x.name, x.birthYmd, x.date, (x.decH?yen(x.decH):''), (x.decHGrade||''), (x.decP?yen(x.decP):''), (x.decPGrade||''), x.reason, x.note];
@@ -4164,7 +4082,7 @@
       +'}</style>';
     return css+'<div class="card" style="margin-bottom:10px"><div class="card-h">年金事務所へ出す届出（電子申請）</div>'
       +'<p class="hint" style="margin:0 0 8px">今 このアプリで 出せるのは <b>'+deru+'件</b>です。'
-      +'ファイルは <b>SHFD0006.CSV</b>（e-Gov で 出します）。</p>'
+      +'</p>'
       +'<table class="tdk-t"><thead><tr>'
       +'<th style="text-align:left;padding:6px 8px">いつ</th>'
       +'<th style="text-align:left;padding:6px 8px">届出</th>'
@@ -4172,7 +4090,7 @@
       +'</tr></thead><tbody>'+gyo+'</tbody></table></div>';
   }
   function renderChoView(){ var host=$('#view-cho'); if(!host)return; var v=state.choView||'shakai'; var sub=choSub(v)
-    +'<div class="card" style="padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px">退職金の税金</b><span class="hint" style="flex:1;min-width:150px">退職金は毎月の給与と別（退職所得・分離課税）。ここで源泉を計算。</span><button class="btn-ghost" data-taishoku-calc="1" style="white-space:nowrap">退職金を計算</button></div>';
+    +'<div class="card" style="padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px;flex:1">退職金の税金</b><button class="btn-ghost" data-taishoku-calc="1" style="white-space:nowrap">退職金を計算</button></div>';
     if(v==='dept') host.innerHTML=sub+deptSummaryHTML();
     else if(v==='daicho'){ host.innerHTML=sub+'<div class="card"><div class="card-h">賃金台帳</div><p class="hint">読込中…</p></div>'; renderChinginDaicho(sub); }
     else if(v==='santei'){ host.innerHTML=sub+todokedeIchiranHTML()+'<div class="card"><div class="card-h">算定基礎届</div><p class="hint">読込中…</p></div>'; renderSantei(sub); }
@@ -4217,11 +4135,8 @@
         +'<td>'+mi(e.shiboYmd)+'</td><td>'+mi(e.shiboGenin)+'</td></tr>'; }).join('');
     return '<div class="card"><div class="card-h">労働者名簿'
       +'<span class="hint2" style="margin-left:8px">労基法107条・様式第十九号</span></div>'
-      +'<p class="hint" style="margin:0 0 10px">この会社の登録人数 <b>'+nin+'人</b>'
-      +(miman?'＝<b>常時30人未満</b>なので「従事する業務の種類」は<b>記入不要</b>（労基則53条2項）。'
-             :'＝<b>30人以上</b>なので「従事する業務の種類」の記入が<b>要ります</b>（労基則53条2項）。')
-      +'<br>保存は<b>5年間</b>（労基法109条）。数えはじめる日は<b>死亡・退職・解雇の日</b>（労基則56条1号）。'
-      +'<br><b>日々雇い入れられる方</b>は名簿の対象外です（労基法107条）。この表はアプリに登録した方を全員出しています。</p>'
+      +'<p class="hint" style="margin:0 0 10px">登録 <b>'+nin+'人</b>'
+      +(miman?'':'・「従事する業務の種類」の記入が<b>要ります</b>')+'</p>'
       +(nin?'<div style="overflow-x:auto"><table class="dc-tab">'+atama+'<tbody>'+gyo+'</tbody></table></div>'
            :'<p class="hint">従業員がまだ登録されていません。</p>')
       +'</div>'; }
@@ -4243,7 +4158,7 @@
   function choshoHTML(rows, year){
     var targets=rows.filter(function(r){ return r.target; }), others=rows.filter(function(r){ return !r.target; });
     var h='<div class="card"><div class="card-h">支払調書（報酬・料金等） '+year+'年<span class="help-i" data-help="houshu">💡</span></div>'
-      +'<p class="hint" style="margin:0 2px 8px">業務委託のうち所得税法204条の掲載報酬で年間の提出基準を超えた人が対象（翌年1/31提出）。<b>運転代行・運送等の非該当はデフォルトで対象外</b>。金額は確定済みの月次明細から集計（税込）。個人番号は各自記入・マイナンバーは扱いません。</p>';
+      ;
     if(!rows.length){ return h+'<div class="empty">業務委託の従業員がいません（雇用形態＝業務委託で登録）。</div></div>'; }
     h+='<div class="sec-lb">提出対象 '+targets.length+'名</div>';
     if(targets.length){
@@ -4259,7 +4174,7 @@
       ['氏名','区分','年間支払額(税込)','源泉徴収税額','摘要']];
     (rows||[]).filter(function(r){ return r.target; }).forEach(function(r){ aoa.push([r.name, r.kubunLabel, r.annualPay, r.annualGensen, '']); });
     aoa.push([]); aoa.push(['※個人番号(マイナンバー)は各自記入。本表はマイナンバーを扱いません。']);
-    aoa.push(['※提出基準未満・204条非該当（運転代行・運送等）は本表の対象外です。']); return aoa; }
+    return aoa; }
   function downloadChoXlsx(kind){ if(!window.PayslipXlsx) return; var co=(state.company||{}).name, mlabel=monthLabel().replace(/ /g,'');
     /* ★{aoa,cols} を ほどいて 渡す★（2026-09-07 実測＝そのまま 渡していて ★アプリが 固まっていた★）
        shakaiListAOA / deptSummaryAOA は ★表と 列幅を 一緒に 返す★。 */
@@ -4396,7 +4311,7 @@
   function nenDeclBannerHTML(eid){
     var d=(state._nenDecls||{})[eid];
     if(!d||!d.decl){ // 未提出: Web明細を配布済み(=本人が申告できる)なら「依頼中」を表示して催促の目印に
-      if(state._nenPubIds && state._nenPubIds[eid]) return '<div class="hint" style="margin:6px 0 0;color:#92500A">🕒 本人のWeb申告：<b>未提出</b>（Web明細から申告してもらえます）</div>';
+      if(state._nenPubIds && state._nenPubIds[eid]) return '<div class="hint" style="margin:6px 0 0;color:#92500A">🕒 本人のWeb申告：<b>未提出</b></div>';
       return '';
     }
     var nd=NDcl(), sum=(nd&&nd.summarize)?nd.summarize(d.decl):[];
@@ -4433,7 +4348,7 @@
     var head='<div class="card"><div class="card-h">年末調整 '+year+'年</div>'
       +yearGuard+statutoryStaleWarn()
       +declStatus
-      +'<p class="hint">当年1〜12月の<b>保存済みの給与・賞与明細から自動集計</b>し、保険料・扶養などの<b>申告分を入力</b>すると過不足（還付／追加徴収）を計算します。月次は「今月を確定」、賞与は「賞与を確定」で保存すると収入・源泉・社保が自動で埋まります（賞与も含めて集計）。令和8年度改正（基礎控除・給与所得控除・特定親族特別控除）に対応。<br><b style="color:#92500A">※このアプリで扱っていない他の給与所得（前職分など）がある場合のみ「年調の申告入力 ▾」で 給与収入(年)／源泉徴収済(年)／社保 を上書き入力してください。</b></p>'
+      +'<p class="hint"><b style="color:#92500A">※前職分など他の給与がある人だけ、「年調の申告入力 ▾」で 給与収入(年)／源泉徴収済(年)／社保 を上書き。</b></p>'
       +'<div class="pay-row" style="margin-top:6px"><span>全体の過不足</span><span id="nen-total" class="v">—</span></div>'
       +(function(){ // 過不足を対象月の給与明細に反映(還付=支給/追徴=控除の行を当月明細に追加)
           var refM=state.month, reflectedN=emps.filter(function(e){ return e.nenchoAdj && e.nenchoAdj.ym===refM; }).length;
@@ -4447,7 +4362,7 @@
             +'</div></div>';
         })()
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
-      +'<button class="btn-ghost" data-nxlsx="1" style="padding:8px 12px;font-size:12px">年末調整一覧<span class="kugiri">（源泉徴収簿）をExcel出力</span></button><span class="help-i" data-help="genzenbo">💡</span>'
+      +'<button class="btn-ghost" data-nxlsx="1" style="padding:8px 12px;font-size:12px">年末調整一覧<span class="kugiri">（源泉徴収簿）をExcel出力</span></button>'
       +'<button class="btn-ghost" data-ngensen="1" style="padding:8px 12px;font-size:12px">源泉徴収票を印刷 / PDF保存</button>'
       +'<button class="btn-ghost" data-ngensenweb="1" style="padding:8px 12px;font-size:12px">源泉徴収票を従業員へWeb交付</button>'
       +'<button class="btn-ghost" data-ngyoyo="1" style="padding:8px 12px;font-size:12px">給与支払報告書<span class="kugiri">（市区町村提出）をExcel出力</span></button></div></div>';
@@ -4790,10 +4705,10 @@
     var taxHow=(d.taxClass==='hei')?'「丙欄」（日雇い）':(d.taxClass==='otsu')?'「乙欄」（申告書なし）':'「甲欄」（扶養人数を反映）';
     var note=d.periodMode
       ? (d.contractor
-        ? ('業務委託の報酬明細（'+esc(d.cycleLabel)+'）。控除なし＝源泉・社会保険なしで、支給がそのまま支払額です。色・書体は月給明細と統一。')
+        ? ('業務委託の報酬明細（'+esc(d.cycleLabel)+'）。控除なし＝源泉・社会保険なしで、支給がそのまま支払額です。')
         : ('この期間（'+esc(d.cycleLabel)+'）の支給の概算です。⚠ 社会保険・所得税は月額でまとめて計算するため、正式な控除は月次の給与明細で行います。月次の正式明細は月次の「支給項目」入力から別途作成され、日別入力は月次に自動集計されません。'))
       : (d.tax!=null)
-      ? (d.cycleLabel+'＝所得税は日額表'+taxHow+'を日ごとに計算し合算。社会保険は月まとめ。色・書体は月給明細と統一。')
+      ? (d.cycleLabel+'＝所得税は日額表'+taxHow+'を日ごとに計算し合算。社会保険は月まとめ。')
       : (d.cycleLabel+'＝所得税の税額表が読み込めませんでした。所得税はこの明細に含めず別途精算してください。社会保険は月まとめ。');
     return '<div class="sheet">'+top+body+'<div class="note">'+note+'</div></div>';
   }
@@ -4816,7 +4731,7 @@
       +'<input class="finput dl-f dl-hm" data-dl="'+i+':'+idx+':hm" value="'+attr(d.hm||'')+'" placeholder="時:分">'
       +'<input class="finput num dl-f dl-amt" data-dl="'+i+':'+idx+':amount" inputmode="numeric" value="'+attr(fmtN(d.amount))+'" placeholder="金額">'
       +'<button class="btn-ghost dl-del" data-dldel="'+i+':'+idx+'" aria-label="この日を削除">×</button></div>'; }).join('');
-    var totHtml, header, note, help;
+    var totHtml, header, note;
     if(isPeriod){ // K2 締め方=期間ごとに集計して見せる
       var periods=shimePeriods(), contractor=(e.employmentType==='contractor');
       var mLabel={half:'半月',ten:'10日締め',ndays:shimeNOf()+'日締め'}[shimeMethodOf()]||'';
@@ -4824,16 +4739,16 @@
         return '<div class="dl-tot" style="display:flex;justify-content:space-between"><span>'+esc(p.label)+'（'+n+'日）</span><span>'+yen(amt)+'</span></div>'; }).join('');
       var warn=contractor?'':'<div class="cr-warn" style="margin:6px 2px 2px">⚠ 従業員の期間明細は<b>支給の概算</b>です。社会保険・所得税は月額でまとめて計算します（正式な控除は月次の給与明細で）。<br><b>月次の正式明細は月次の「支給項目」入力から別途</b>作成されます。日別入力は概算専用で、月次に自動集計されません。</div>';
       totHtml='<div class="dl-tot" style="font-weight:700">締め方＝'+esc(mLabel)+'（'+periods.length+'期間・期間ごとに報酬明細）</div>'+perRows+warn;
-      header='日別（締め方＝期間ごとに集計）'; help='shime';
-      note='その日の 日付・（労働時数）・支給額 を入れると、締め方に合わせて<b>期間ごとの報酬明細</b>に自動で振り分きます。'+(contractor?'業務委託＝控除なし。':'');
+      header='日別（締め方＝期間ごとに集計）';
+      note=contractor?'業務委託＝控除なし':'';
     } else {
       var dv=buildDailyData(e);
       totHtml=dv?('<div class="dl-tot">合計 '+(dv.count)+'日 ・ '+esc(dv.totalMinLabel)+' ・ '+yen(dv.totalAmount)+(dv.tax!=null?'（所得税 '+esc(dv.taxLabel||'日額表')+' '+yen(dv.tax)+'）':'')+'</div>'):'';
-      header='日別（'+(cyc==='weekly'?'週払い':'日払い')+'）'; help='daily';
-      note='その日の 日付・労働時数（時:分）・支給額 を入れると、日払い/週払いの明細に日別で出ます。所得税は税区分（甲=扶養反映／乙／丙=日雇い）ごとに<b>日額表</b>で日ごとに計算します。';
+      header='日別（'+(cyc==='weekly'?'週払い':'日払い')+'）';
+      note='';
     }
-    return '<div class="grp"><div class="grp-h">'+header+'<span class="help-i" data-help="'+help+'">💡</span></div>'
-      +'<div class="wi-note2">'+note+'</div>'
+    return '<div class="grp"><div class="grp-h">'+header+'</div>'
+      +(note?'<div class="wi-note2">'+note+'</div>':'')
       +'<div class="dl-head"><span>日付</span><span>労働時数</span><span>支給額</span><span></span></div>'
       +rows+totHtml
       +'<div class="addcustom"><button class="btn-ghost" data-dladd="'+i+'" style="padding:8px 12px">＋日を追加</button></div></div>';
@@ -4869,12 +4784,12 @@
   // 明細デザイン(レイアウト+色)＝設定タブに表示。自動は廃止(全員ページ分割で対応)
   // テンプレの種類(縦並び/2カラム/横ストリップ)。複数人は自動でページ分割
   var TPL_OPTS=[
-    ['col2_1','2カラム（1人）','tpl_cols','支給と控除を横に・大きく（A4たて）',0],
-    ['col2_2','2カラム（2人）','tpl_cols2','支給と控除を横に・1枚に2人（A4たて）',0],
-    ['col2_3','2カラム（3人）','tpl_cols3','横向きに3人・支給と控除を横に（A4よこ）',1],
-    ['col1_1','1カラム（1人）','tpl_vstack','支給の下に控除・大きく（A4たて）',0],
-    ['col1_2','1カラム（2人）','tpl_vstack2','支給の下に控除・1枚に2人（A4たて）',0],
-    ['col1_3','1カラム（3人）','tpl_strips','横向きに3人・支給の下に控除（A4よこ）',1]
+    ['col2_1','2カラム（1人）','tpl_cols','A4たて',0],
+    ['col2_2','2カラム（2人）','tpl_cols2','A4たて',0],
+    ['col2_3','2カラム（3人）','tpl_cols3','A4よこ',1],
+    ['col1_1','1カラム（1人）','tpl_vstack','A4たて',0],
+    ['col1_2','1カラム（2人）','tpl_vstack2','A4たて',0],
+    ['col1_3','1カラム（3人）','tpl_strips','A4よこ',1]
   ];
   function renderDesign(){
     // 色(上)
@@ -5313,9 +5228,7 @@
       +'<div class="frow"><div class="rad-col" role="radiogroup" aria-label="銀行とは どちらの 契約ですか？">'
       +'<label class="rad"><input type="radio" name="furiKeiyaku" data-fc="furiKeiyaku" value="sogo"'+(keiyakuNow!=='kyuyo'?' checked':'')+'><span>総合振込（ふつうはこちら）</span></label>'
       +'<label class="rad"><input type="radio" name="furiKeiyaku" data-fc="furiKeiyaku" value="kyuyo"'+(keiyakuNow==='kyuyo'?' checked':'')+'><span>給与振込・賞与振込の契約をしている</span></label>'
-      +'</div>'
-      +'<p class="hint" style="margin:4px 0 0">分からなければ そのままで大丈夫です。'
-      +'銀行に「給与振込」の契約をしている会社だけ 下を選んでください（ファイルの中の 種別が 変わります）。</p></div>';
+      +'</div>'+'</div>';
     var committer=keiyaku+'<div class="sec-lb" style="margin-top:0">委託者情報（自社・銀行から通知される値）</div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">委託者コード<span class="hint2">10桁</span></div>'+fi('furiCode','0000000000','inputmode="numeric" maxlength="10"')+'</div>'
         +'<div class="frow"><div class="flabel">委託者名（半角ｶﾅ）</div>'+fi('furiName','ｶ)ｾﾞﾛｱｸﾄ','maxlength="40"')+'</div></div>'
@@ -5392,12 +5305,11 @@
     var fold='<div class="emp-dtgl" id="furi-fold" tabindex="0" role="button" aria-expanded="'+(furiFoldOpen?'true':'false')+'">'
       +'銀行に取り込めなかった時<span class="mco-cv" style="margin-left:auto'+(furiFoldOpen?';transform:rotate(180deg)':'')+'">▾</span></div>'
       +'<div id="furi-foldbody"'+(furiFoldOpen?'':' style="display:none"')+'>'
-        +'<p class="hint" style="margin:0 0 8px">銀行によって、行の終わりの形が違います。取り込めなかった時だけ変えてください。</p>'
+        +'<p class="hint" style="margin:0 0 8px">取り込めなかった時だけ変えてください。</p>'
         +'<div class="frow"><div class="flabel">銀行</div><div class="sel-wrap"><span class="finput sel-show" aria-hidden="true"></span><select class="finput" data-fc="furiBank" aria-label="銀行">'+furiBankOptions(c.furiBank)+'</select></div></div>'
         +'<p class="hint" id="furi-banknote" style="margin:4px 0 0">'+furiBankNote(c.furiBank)+'</p>'
         +'<div class="frow" style="margin-top:8px"><div class="flabel">行の終わり</div>'
           +'<select class="finput" data-fc="furiNewline">'+furiNewlineOptions(c.furiNewline)+'</select></div>'
-        +'<p class="hint" style="margin:8px 0 0">全銀ファイル=銀行の「総合振込」に取り込む固定長データ（Shift-JIS）。銀行/支店コードは通帳や銀行サイトで確認してください。</p>'
       +'</div>';
     box.innerHTML=lead+committer+listHTML+btns+fold;
     selShowSync(box);
@@ -6122,8 +6034,7 @@
       emp.retired=true; emp.kesita=_jimotoHi();
       renderEmpMaster();
       _kesitaHozon(function(){ delete emp.kesita; emp.retired=maeRet; }, na,
-        '「'+na+'」を削除できませんでした（クラウドに保存できませんでした）。元に戻しました。通信を確かめて、もう一度「削除」を押してください。')
-        .then(function(ok2){ if(ok2) toast('「'+na+'」を一覧から削除しました（給与明細と賃金台帳は保存しています）'); });
+        '「'+na+'」を削除できませんでした（クラウドに保存できませんでした）。元に戻しました。通信を確かめて、もう一度「削除」を押してください。');
     });
   }
   function kesitaWoModosu(i){
@@ -6131,8 +6042,7 @@
     var na=emp.name||'この従業員', mae=emp.kesita;
     delete emp.kesita; renderEmpMaster();
     _kesitaHozon(function(){ emp.kesita=mae; }, na,
-      '「'+na+'」を戻せませんでした（クラウドに保存できませんでした）。通信を確かめて、もう一度「戻す」を押してください。')
-      .then(function(ok2){ if(ok2) toast('「'+na+'」を退職者の一覧へ戻しました'); });
+      '「'+na+'」を戻せませんでした（クラウドに保存できませんでした）。通信を確かめて、もう一度「戻す」を押してください。');
   }
   /* ★確定した 記録が 在る・読めない 時の 字★（DAICHO-KIE 12-25）
      ★退職日を 先に★＝退職日 無しの「退職にする」は 未払いの 賞与が 振込から 名指し 無しで 外れる（taishokuKubun） */
@@ -6284,7 +6194,7 @@
           console.log('★人を 消した … 人の行 ok／明細 ' + ((r&&r.ok)?'ok':'ng') + '（' + ((r&&r.n)||0) + '件・クラウド '
             + ((r&&r.souko)?'あり':'なし') + '）／鍵 ' + ((p&&p.ok)?'ok':'ng') + '（' + ((p&&p.n)||0) + '件）');
           if(subete){
-            toast('「'+na+'」を削除しました（給与明細 '+((r&&r.n)||0)+'件も消しました'+((r&&r.souko)?'':'・この端末のみ')+'）');
+            toast('「'+na+'」を削除しました'+((r&&r.souko)?'':'（この端末のみ）'));   /* 残す＝画面からは 先に 消えるので、倉庫から 消え終わった 事は この字でしか 分からない */
           } else {
             var nokori=[];
             if(!(r&&r.ok)) nokori.push('給与明細（'+((r&&r.naze)||'理由不明')+'）');
@@ -6314,8 +6224,8 @@
       if(ev.target.dataset.goretire!=null){ var gr=+ev.target.dataset.goretire; if(activeEmps().length<=1){ uiAlert('稼働中は最低1名必要です'); return; } uiConfirm((state.employees[gr].name||'この従業員')+' を退職にします。給与計算・印刷の対象から外れます（データは残ります）。').then(function(ok){ if(!ok)return; state.employees[gr].retired=true; state.employees[gr].retiredYmd=state.month; renderEmpMaster(); }); return; }
       var pdl=ev.target.closest('[data-patdel]'); if(pdl){ var pdid=pdl.dataset.patdel; uiConfirm('この給与パターンを削除しますか？（適用済みの従業員の設定は変わりません）').then(function(ok){ if(!ok)return; state.payPatterns=(state.payPatterns||[]).filter(function(x){return x.id!==pdid;}); renderEmpMaster(); }); return; } // パターン削除
       if(ev.target.closest('.pat-bulk')){ openBulkPatternApply(); return; } // 給与パターンを複数人へ一括適用
-      var pim=ev.target.closest('[data-profimport]'); if(pim){ if(importEmpProfile(pim.dataset.profimport)){ renderEmpMaster(); toast('振込先を取り込みました'); } return; } // 本人の振込先を取り込む
-      if(ev.target.closest('[data-profimportall]')){ var did=false; pendingProfileEmps().slice().forEach(function(e){ if(importEmpProfile(e.id)) did=true; }); if(did){ renderEmpMaster(); toast('全員の振込先を取り込みました'); } return; } // 全員の振込先を取り込む
+      var pim=ev.target.closest('[data-profimport]'); if(pim){ if(importEmpProfile(pim.dataset.profimport)){ renderEmpMaster(); } return; } // 本人の振込先を取り込む
+      if(ev.target.closest('[data-profimportall]')){ var did=false; pendingProfileEmps().slice().forEach(function(e){ if(importEmpProfile(e.id)) did=true; }); if(did){ renderEmpMaster(); } return; } // 全員の振込先を取り込む
       var card=ev.target.closest('.mco');
       var tg=ev.target.closest('[data-toggle]');
       if(tg){ var ti=+tg.dataset.toggle; var e=state.employees[ti]; state.open[e.id]=!state.open[e.id]; renderEmpMaster(); return; }
@@ -6357,9 +6267,9 @@
         var r=pp?pp.parse(ptxt):{ok:false};
         if(!r.ok){ uiAlert('「'+ptxt+'」から給料の決め方を読み取れませんでした。\n例：時給1200 ／ 月給25万 ／ 売上の3.5割か時給1200の高い方 ／ 1件1500円'); return; }
         var body='読み取り：'+r.summary+'\n\n'+parseExampleText(r)+(r.unrecognized?'\n\n※「'+r.unrecognized+'」は読み取れませんでした（あとで手で足せます）':'');
-        uiModal({ title:'この内容でいいですか？', msg:body, buttons:[{label:'キャンセル',val:false},{label:'この内容で設定',val:true,primary:true}] }).then(function(ok){ if(!ok)return; applyParse(emp,r); renderEmpMaster(); toast('給与形態を設定しました'); });
+        uiModal({ title:'この内容でいいですか？', msg:body, buttons:[{label:'キャンセル',val:false},{label:'この内容で設定',val:true,primary:true}] }).then(function(ok){ if(!ok)return; applyParse(emp,r); renderEmpMaster(); });
         return; }
-      if(ev.target.classList.contains('pat-save')){ uiPrompt('パターン名を入力','','例：ドライバー・事務・バイト').then(function(nm){ nm=(nm||'').trim(); if(!nm)return; if(!state.payPatterns)state.payPatterns=[]; state.payPatterns.push(makePayPattern(emp,nm)); renderEmpMaster(); toast('パターン「'+nm+'」を保存しました'); }); return; } // 給与パターン保存
+      if(ev.target.classList.contains('pat-save')){ uiPrompt('パターン名を入力','','例：ドライバー・事務・バイト').then(function(nm){ nm=(nm||'').trim(); if(!nm)return; if(!state.payPatterns)state.payPatterns=[]; state.payPatterns.push(makePayPattern(emp,nm)); renderEmpMaster(); }); return; } // 給与パターン保存
       if(ev.target.closest('[data-pradd]')){ ensurePayRule(emp).variable.parts.push({type:'hourly',amount:''}); renderEmpMaster(); return; } // カスタム給: 部品追加
       var prd=ev.target.closest('[data-prdel]'); if(prd){ ensurePayRule(emp).variable.parts.splice(+String(prd.dataset.prdel).split(':')[1],1); renderEmpMaster(); return; } // 部品削除
       var prta=ev.target.closest('[data-prtieradd]'); if(prta){ var _tp=ensurePayRule(emp).variable.parts[+String(prta.dataset.prtieradd).split(':')[1]]; if(_tp){ if(!_tp.tiers||!_tp.tiers.length)_tp.tiers=[{from:0,rate:''}]; _tp.tiers.push({from:'',rate:''}); } renderEmpMaster(); return; } // 段追加
@@ -6401,7 +6311,7 @@
  }
         return; }
       if(ev.target.classList.contains('sh-days')){ renderEmpMaster(); return; }
-      if(ev.target.classList.contains('pat-apply')){ var pid=ev.target.value; if(!pid){ renderEmpMaster(); return; } var pat=(state.payPatterns||[]).find(function(x){return x.id===pid;}); if(pat){ uiConfirm('「'+pat.name+'」を '+(emp.name||'この従業員')+' に適用します。給与形態・決め方・支給/控除項目が置き換わります（氏名・扶養・通勤などは変わりません）。よろしいですか？').then(function(ok){ if(!ok){ renderEmpMaster(); return; } applyPayPattern(emp,pat); renderEmpMaster(); toast('「'+pat.name+'」を適用しました'); }); } return; } // 給与パターン適用
+      if(ev.target.classList.contains('pat-apply')){ var pid=ev.target.value; if(!pid){ renderEmpMaster(); return; } var pat=(state.payPatterns||[]).find(function(x){return x.id===pid;}); if(pat){ uiConfirm('「'+pat.name+'」を '+(emp.name||'この従業員')+' に適用します。給与形態・決め方・支給/控除項目が置き換わります（氏名・扶養・通勤などは変わりません）。よろしいですか？').then(function(ok){ if(!ok){ renderEmpMaster(); return; } applyPayPattern(emp,pat); renderEmpMaster(); }); } return; } // 給与パターン適用
       // カスタム給の決め方(mode/部品type/固定給/部品金額)。data-f無しなので先に処理
       if(ev.target.dataset.prmode!=null){ ensurePayRule(emp).variable.mode=ev.target.value; renderEmpMaster(); return; }
       var prt=ev.target.closest('[data-prtype]'); if(prt){ var _pt=ensurePayRule(emp).variable.parts[+String(prt.dataset.prtype).split(':')[1]]; if(_pt){ _pt.type=prt.value; if(prt.value==='tiered'&&(!_pt.tiers||!_pt.tiers.length))_pt.tiers=[{from:0,rate:''},{from:'',rate:''}]; } renderEmpMaster(); return; }
@@ -6630,13 +6540,13 @@
     if(vnen) vnen.addEventListener('click',function(e){ var t=e.target.closest('[data-ntoggle]'); if(t){ var b=$('#nen-detail-'+t.dataset.ntoggle); if(b){ var op=b.style.display==='none'; b.style.display=op?'':'none'; t.textContent=op?'閉じる ▲':'年調の申告入力 ▾'; } return; }
       if(e.target.closest('[data-nenreflectall]')){ // 過不足を対象月の給与明細に反映(各人の過不足を凍結してe.nenchoAdjに保存)
         var rM=state.month, did=0; (state._nenEmps||[]).forEach(function(em){ var c=nenCompute(nenAggregate(state._nenRecs,em.id), nenStore(em.id)); if(c && c.res.kabusoku!==0){ em.nenchoAdj={ ym:rM, amount:c.res.kabusoku }; did++; } });
-        if(did){ renderNenView(); toast(did+'名の過不足を'+rM+'の給与明細に反映しました'); } return; }
+        if(did){ renderNenView(); } return; }
       if(e.target.closest('[data-nenreflectclear]')){ var cM=state.month, cn=0; (state._nenEmps||[]).forEach(function(em){ if(em.nenchoAdj && em.nenchoAdj.ym===cM){ em.nenchoAdj=null; cn++; } });
-        if(cn){ renderNenView(); toast(cM+'の反映を解除しました'); } return; }
+        if(cn){ renderNenView(); } return; }
       if(e.target.closest('[data-nendecl-import-all]')){ var ndAll=NDcl(); if(!ndAll) return;
         uiConfirm('提出された本人のWeb申告を、対象の従業員にまとめて取り込みます。\n各人の申告入力欄は本人の申告内容で置き換わります（手入力していた分は上書きされます）。よろしいですか？').then(function(ok){ if(!ok) return;
           var did=0; (state._nenEmps||[]).forEach(function(em){ var dc=(state._nenDecls||{})[em.id]; if(dc&&dc.decl){ ndAll.applyToNencho(nenStore(em.id), dc.decl); did++; } });
-          if(did){ renderNenView(); toast(did+'名の申告を取り込みました'); } });
+          if(did){ renderNenView(); } });
         return; } // 提出分を全員まとめて取り込む(一括=上書きになるため確認)
       var imp=e.target.closest('[data-nendecl-import]'); if(imp){ var ieid=imp.dataset.nendeclImport, dd=(state._nenDecls||{})[ieid], nd2=NDcl();
         if(dd&&dd.decl&&nd2){ nd2.applyToNencho(nenStore(ieid), dd.decl); // 従業員の申告をn.*へ反映(従業員の申告を正とする)
@@ -6916,7 +6826,7 @@
   function showMeisaiQR(name, url){
     var svg=qrSvg(url, 220); if(!svg){ uiAlert('QRコードを生成できませんでした。'); return; }
     uiModal({ title:(name?name+' さんの ':'')+'Web明細 QRコード',
-      html:'<div style="text-align:center">'+svg+'<div style="font-size:11px;color:#555555;margin-top:8px;word-break:break-all">'+esc(url)+'</div><div class="hint" style="margin-top:8px">スマホのカメラで読み取ると明細ページが開きます。初回だけ「初回コード」でパスワードを設定してください。</div></div>',
+      html:'<div style="text-align:center">'+svg+'<div style="font-size:11px;color:#555555;margin-top:8px;word-break:break-all">'+esc(url)+'</div></div>',
       buttons:[{label:'閉じる',val:false},{label:'このQRを印刷',val:true,primary:true}]
     }).then(function(v){ if(v) printQRCards([{ name:name, url:url }]); });
   }
@@ -6986,7 +6896,7 @@
       card.style.display=list.length?'':'none'; if(!list.length){ host.innerHTML=''; return; }
       var unread=0; list.forEach(function(p){ (p.docs||[]).forEach(function(d){ if(!d.openedAt)unread++; }); });
       var origin=(location.origin&&location.origin.indexOf('http')===0)?location.origin+location.pathname.replace(/[^\/]*$/,''):'';
-      host.innerHTML='<p class="hint" style="margin:-4px 0 10px">従業員に<b>リンク（QR）</b>を最初に一度だけ渡してください（LINE/メール/手渡し）。<b>リンクが鍵</b>なので本人にだけ。従業員は開いて<b>自分のパスワードを決めるだけ</b>→以後はパスワードだけ。<b>「今月を確定」すると、その月は自動でここに公開</b>され、従業員はいつでもどの月でも見られます（毎回「Web明細で公開」を押す必要はありません）。'+(unread?'<b style="color:#92500A"> 未読 '+unread+'件</b>':' <b style="color:#2E7D54">全員が閲覧済み</b>')+'</p>'
+      host.innerHTML='<p class="hint" style="margin:-4px 0 10px">リンク（QR）は<b>本人にだけ</b>渡してください。'+(unread?'<b style="color:#92500A"> 未読 '+unread+'件</b>':' <b style="color:#2E7D54">全員が閲覧済み</b>')+'</p>'
         +'<div style="margin:0 0 10px"><button class="btn-ghost wm-qrall" style="padding:8px 12px;font-size:12px">全員のQRコードを印刷</button></div>'
         +list.map(function(p){
           var ds=(p.docs||[]).slice().sort(function(a,b){return (b.ym||'').localeCompare(a.ym||'');});
@@ -6995,8 +6905,7 @@
           var consentState=p.consentAt?'<span style="font-size:10.5px;color:#333333">・同意済</span>':'<span style="font-size:10.5px;color:#92500A">・未同意</span>';
           // 初回コードはリンク(?c=)に内包=従業員は入力不要。会社は「リンク(QR)を本人に渡す」だけ。漏れたら「リンク再発行」で旧リンクを無効化。
           var codeRow = '<div style="font-size:10.5px;color:#555555;margin-top:5px">'
-            +(p.hasPassword ? 'パスワード設定済み。' : 'このリンク（QR）を開くと本人がパスワードを設定します。')
-            +'<b>リンクは本人にだけ渡してください</b>（リンクが鍵）。<button class="btn-ghost wm-reissue" data-token="'+attr(p.token)+'" style="padding:4px 8px;font-size:10.5px;margin-left:6px">リンク再発行（前のを無効化）</button></div>';
+            +'<button class="btn-ghost wm-reissue" data-token="'+attr(p.token)+'" style="padding:4px 8px;font-size:10.5px">リンク再発行（前のを無効化）</button></div>';
           // 配布用URL: パスワード未設定の間は初回コードを ?c= で埋め込む→従業員はスキャン/リンクを開くだけでコード自動入力→パスワードを決めるだけ(手間最小)。設定後はコード不要なので付けない。
           var handoutUrl = origin+p.link + ((!p.hasPassword && p.initCode) ? ('&c='+encodeURIComponent(p.initCode)) : '');
           return '<div style="border:1px solid #d4eae0;border-radius:10px;padding:9px 11px;margin-bottom:7px">'
@@ -7882,5 +7791,5 @@
   if(location.hash==='#input'){ if(state.employees[0]){var e0=state.employees[0]; e0.warimashi.mode='easy'; e0.warimashi.otH='45';e0.warimashi.otM='0';e0.warimashi.nightH='2';e0.warimashi.nightM='0'; state.open['I'+e0.id]=true;} showScreen('scr-input'); }
   if(location.hash==='#inputd'){ if(state.employees[0]){var ed=state.employees[0]; ed.warimashi.mode='detail'; ed.warimashi.detail={ot:{h:'43',m:''},otNight:{h:'2',m:''},over60:{h:'',m:''},over60Night:{h:'',m:''},night:{h:'',m:''},holiday:{h:'',m:''},holidayNight:{h:'1',m:''}}; state.open['I'+ed.id]=true;} showScreen('scr-input'); }
   warmLedger();   /* ★立ち上がった その時に 数え始める★（入力画面を 開く 前に 答えを 用意する） */
-  var sm=$('#store-mode'); if(sm) sm.textContent='保存先: '+(((window.Store?Store.mode:'local')==='supabase')?'クラウド（どの端末でも 同じ内容）':'この端末だけ（他の端末では 見えません）');
+  var sm=$('#store-mode'); if(sm) sm.textContent='保存先: '+(((window.Store?Store.mode:'local')==='supabase')?'クラウド':'この端末だけ（他の端末では 見えません）');
 })();

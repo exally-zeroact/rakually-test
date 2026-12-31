@@ -1473,7 +1473,7 @@ T('★月額変更届の CSV が 画面から 本当に 作れる（配線）', 
     const html = A.gekkakuCsvBox(rows);
     ok(/id="b-gekkaku-csv"/.test(html), '★ボタンが 出ていない★');
     ok(/1人・SHFD0006\.CSV/.test(html), '★札が 実際に 出せる 人数（1人）に なっていない★ … ' + (/CSVを作る（[^<]*）/.exec(html) || [])[0]);
-    ok(/年金　次郎/.test(html) && /17日以上/.test(html), '★出せない人の 名前と 理由を 出していない★');
+    ok(/年金　次郎/.test(html) && /支払基礎日数が 17〜\d+日の 外/.test(html), '★出せない人の 名前と 理由を 出していない★');
 
     /* ★本当に 作れるか（1バイトも 出ないのが 一番 多い 失敗）★ */
     const deru = rows.filter((x) => TD.dasuKaGekkaku(A.gekkakuCsvInput(x)));
@@ -1889,7 +1889,6 @@ T('★資格喪失届＝画面の 配線（退職日の翌日・基礎年金番�
     ok(/b-soshitsu-csv/.test(html), '★ボタンが 無い★');
     ok(html.indexOf('CSVを作る（1人・SHFD0006.CSV）') >= 0, '★人数が 出ていない★');
     ok(/健康保険組合/.test(html), '★健保組合には 出せない 但し書きが 無い★');
-    ok(/退職日の翌日/.test(html), '★喪失日の 決まりを 書いていない★');
   } finally { A.state.employees = mae; A.state.company = maeC; }
 });
 

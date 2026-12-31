@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>給与明細 — Web交付</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="css/fonts-google.css?v=34919371">
+<link rel="stylesheet" href="css/fonts-google.css?v=8bb1a321">
 <!-- PWA: 「ホーム画面に追加」でアプリ風(全画面・アイコン)。App Storeインストールではない。アイコンは緑地に白「給」のinline SVG。 -->
 <meta name="theme-color" content="#3D9E72">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -93,22 +93,22 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
 .nw-yn .ynb.on{background:#3D9E72;color:#fff;}
 .nen-done{background:#EAF7F0;border:1.5px solid #C8ECD8;border-radius:10px;padding:10px 12px;font-size:12px;color:#333333;margin-bottom:10px;line-height:1.6;}
 </style>
-<link rel="stylesheet" href="../css/botan-takasa.css?v=34919371">
+<link rel="stylesheet" href="../css/botan-takasa.css?v=8bb1a321">
 </head>
 <body>
-<header class="mhead"><span class="logo">給与明細</span><span class="sub">スマホで見る</span></header>
+<header class="mhead"><span class="logo">給与明細</span></header>
 <div class="wrap">
 
   <!-- ① トークン不正 -->
   <div class="card hidden" id="sc-bad">
     <h2>リンクが正しくありません</h2>
-    <p class="lead">お手元の「給与明細の閲覧リンク」から開いてください。ご不明な場合は勤務先のご担当者へお問い合わせください。</p>
+    <p class="lead">「給与明細の閲覧リンク」から開いてください。分からない時は勤務先へ。</p>
   </div>
 
   <!-- ②a 初回パスワード設定(会社発行の初回コード＋自分のパスワード) -->
   <div class="card hidden" id="sc-setup">
     <h2>はじめての設定</h2>
-    <p class="lead">初回だけ、<b>自分のパスワード</b>を決めてください。<br>次回からはこのパスワードだけ（この端末では省略）で開けます。</p>
+    <p class="lead"><b>自分のパスワード</b>を決めてください。</p>
     <div style="margin-top:14px">
       <label class="lbl">パスワード（8文字以上・自分で決める）</label>
       <input class="finput" id="setup-pw" type="password" placeholder="パスワード" autocomplete="new-password">
@@ -122,13 +122,13 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
   <!-- ②b ログイン(パスワード) -->
   <div class="card hidden" id="sc-login">
     <h2>ログイン</h2>
-    <p class="lead">ご自分の給与明細を表示します。<b>パスワード</b>を入力してください。</p>
+    
     <div style="margin-top:14px">
       <label class="lbl">パスワード</label>
       <input class="finput" id="login-pw" type="password" placeholder="パスワード" autocomplete="current-password">
       <div class="err" id="login-err"></div>
       <button class="btn" id="login-go">ログイン</button>
-      <div class="hint">パスワードを忘れた/漏れたときは、勤務先に「初回コードの再発行」を依頼してください（再設定できます）。</div>
+      <div class="hint">忘れた時は勤務先に「初回コードの再発行」を頼んでください。</div>
     </div>
   </div>
 
@@ -143,14 +143,14 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
     </div>
     <button class="btn" id="consent-go">同意して見る</button>
     <button class="btn ghost" id="consent-no">今はしない</button>
-    <div class="hint">同意した日時が記録されます。源泉徴収票にマイナンバーは記載されません（本人交付用）。</div>
+    <div class="hint">同意した日時が記録されます。源泉徴収票にマイナンバーは記載されません。</div>
   </div>
 
   <!-- ④ 明細一覧 -->
   <div class="card hidden" id="sc-list">
     <h2 id="list-title">給与明細</h2>
     <div class="dlist" id="dlist"></div>
-    <p class="hint">明細をタップすると内容が表示され、PDFで保存できます。</p>
+    
     <button class="btn ghost" id="to-nencho" style="margin-top:14px">📝 年末調整の申告（<span id="nencho-year">今年</span>分）</button>
     <button class="btn ghost" id="to-furikomi" style="margin-top:8px">🏦 自分の情報<span class="kugiri">（住所・振込先）を登録</span></button>
     <div class="hint" id="nencho-status"></div>
@@ -159,7 +159,7 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
   <!-- ④'' 振込先 従業員セルフ登録 -->
   <div class="card hidden" id="sc-furikomi">
     <h2>自分の情報（住所・振込先）の登録</h2>
-    <p class="lead"><b>ご自分の住所</b>と<b>給与を受け取る口座</b>を登録してください。住所は源泉徴収票に使います。口座は通帳・キャッシュカード・銀行アプリで確認できます。住所と口座は 空のままだと 給料を振り込めません。分かる所まで入れて 保存できます（あとから続きを入れられます）。</p>
+    <p class="lead">住所と口座が空のままだと、給料を振り込めません。</p>
     <div class="nen-done hidden" id="furi-saved"></div>
     <div id="furi-form" style="margin-top:10px"></div>
     <button class="btn" id="furi-save">この内容で登録する</button>
@@ -170,7 +170,7 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
   <!-- ④' 年末調整 従業員セルフ申告 -->
   <div class="card hidden" id="sc-nencho">
     <h2>年末調整の申告</h2>
-    <p class="lead">当てはまるものに答えてください。控除証明書（保険会社などから届くハガキ）の金額を写すだけです。分からない項目は空欄のままで大丈夫です。会社が確認して年末調整に反映します。</p>
+    <p class="lead">分からない項目は空欄のまま。</p>
     <div class="nen-done hidden" id="nencho-saved"></div>
     <div id="nencho-wiz" style="margin-top:8px"></div>
     <button class="btn" id="nencho-save">この内容で申告する</button>
@@ -184,27 +184,27 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
       <button class="btn ghost" id="v-back">← 一覧へ</button>
       <button class="btn" id="v-pdf">PDFで保存 / 印刷</button>
     </div>
-    <p class="hint" style="margin:6px 2px 0;text-align:center">指で広げると拡大して読めます。「PDFで保存 / 印刷」でA4のPDF保存・印刷ができます。</p>
+    
     <div class="preview-wrap"><iframe id="frame" title="給与明細" style="width:794px;height:1123px;"></iframe><div id="ps-loading" class="hint" style="position:absolute;top:40px;left:0;right:0">明細を読み込み中…</div></div>
   </div>
 
 </div>
 
 <!-- ★既存Service Worker/キャッシュを削除して常に最新に(古い版が居座る問題の根絶) --><script>try{if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}if(window.caches){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}}catch(e){}</script>
-<script src="js/render.js?v=34919371"></script>
+<script src="js/render.js?v=8bb1a321"></script>
 <!-- ★PDF を 送る 口（FileOut.sharePdf）★＝iPhone・iPad は 共有に PDF と 字1行（司さん 11-06「B」）。他の 端末は meisai.js の 今の 開き方 -->
-<script src="../js/file-out.js?v=34919371"></script>
-<script src="lib/nencho-declaration.js?v=34919371"></script>
+<script src="../js/file-out.js?v=8bb1a321"></script>
+<script src="lib/nencho-declaration.js?v=8bb1a321"></script>
 <!-- PDF保存=jsPDFで自前生成(A4ぴったり1ページ・ブラウザのフッター無し)。iOSのwebページ印刷は必ずURL/日付フッターが付き余白で2ページ化するため不使用。 -->
-<script src="../lib/html2canvas-1.4.1.min.js?v=34919371"></script>
-<script src="../lib/jspdf-2.5.1.umd.min.js?v=34919371"></script>
+<script src="../lib/html2canvas-1.4.1.min.js?v=8bb1a321"></script>
+<script src="../lib/jspdf-2.5.1.umd.min.js?v=8bb1a321"></script>
 <!-- 本番はSupabase(RPC)。window.SUPA/supabase未読込ならstore.jsはlocalStorage層にフォールバック。 -->
-<script src="../lib/supabase-js-2.112.4.min.js?v=34919371"></script>
-<script src="../js/supa-config.js?v=34919371"></script>
-<script src="js/store.js?v=34919371"></script>
-<script src="js/meisai.js?v=34919371"></script>
+<script src="../lib/supabase-js-2.112.4.min.js?v=8bb1a321"></script>
+<script src="../js/supa-config.js?v=8bb1a321"></script>
+<script src="js/store.js?v=8bb1a321"></script>
+<script src="js/meisai.js?v=8bb1a321"></script>
 <!-- ★テスト環境の帯★ 本番の倉庫では出ない。今どの倉庫かは js/supa-config.js が唯一の正。
      ホスト名では決めない（配り方は変わるが「本番のデータか」は変わらないため）。 -->
-<script src="../js/env-badge.js?v=34919371"></script>
+<script src="../js/env-badge.js?v=8bb1a321"></script>
 </body>
 </html>

@@ -255,7 +255,8 @@ if (process.argv.includes('--self-test')) {
     const real = path.join(ROOT, 'kyuyo/js/app.js');
     const keep = fs.readFileSync(real, 'utf8');
     try {
-      fs.writeFileSync(real, keep.replace('読み込んで、<b>売上や歩合', '読み込んで、代行など<b>売上や歩合'));
+      /* 末尾に足す＝画面の字を目印にしない（字が消えると 置き換えが 空振りする・2027-01-01） */
+      fs.writeFileSync(real, keep + "\nvar t='代行など';\n");
       must(1, run(ROOT, ['kyuyo/js/app.js'], '⑦ ★本物に1件 戻した★'), '本物に戻したら赤になる');
     } finally { fs.writeFileSync(real, keep); }
     must(0, run(ROOT, ['kyuyo/js/app.js'], '⑧ 戻した物を 元へ戻した'), '元へ戻したら緑に戻る');
