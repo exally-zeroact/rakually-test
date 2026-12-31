@@ -98,7 +98,7 @@
   function loginWith(pw){
     var errEl=$('login-err'); if(errEl)errEl.textContent='';
     Store.meisaiVerifyPassword(token, pw).then(function(r){
-      if(!r || !r.ok){ if(errEl)errEl.textContent = (r&&r.locked)?'パスワードを何度も間違えたため、しばらくロックされています。時間をおいて再度お試しください。':(r&&r.remaining!=null?'パスワードが違います（あと'+r.remaining+'回でロックされます）。':'パスワードが違います。'); return; }
+      if(!r || !r.ok){ if(errEl)errEl.textContent = (r&&r.locked)?'パスワードを何度も間違えたため、しばらくロックされています。時間をおいて再度お試しください。忘れた時は会社へ。':(r&&r.remaining!=null?'パスワードが違います（あと'+r.remaining+'回でロックされます）。忘れた時は会社へ。':'パスワードが違います。忘れた時は会社へ。'); return; }
       try{ localStorage.setItem(DEVKEY, r.deviceToken); }catch(e){}   // 端末に記憶(次回からパスワード不要)
       cred={ deviceToken:r.deviceToken };
       afterAuth();
@@ -319,7 +319,6 @@
     var errEl=$('nencho-err'); if(errEl)errEl.textContent=''; $('nencho-saved').classList.add('hidden');
     Store.getNenchoDecl(token, cred, nenYear).then(function(r){
       declState = (r && r.found && r.decl) ? JSON.parse(JSON.stringify(r.decl)) : (ND?ND.blank():{});
-      if(r && r.found){ var sv=$('nencho-saved'); sv.textContent='前回の申告を読み込みました。修正して再提出できます。'; sv.classList.remove('hidden'); }
       renderNenWiz(); show('sc-nencho'); window.scrollTo(0,0);
     }).catch(function(e){ oops('前の申告の読み込み', e); });
   }
@@ -369,7 +368,6 @@
     var errEl=$('furi-err'); if(errEl)errEl.textContent=''; $('furi-saved').classList.add('hidden');
     Store.getEmpProfile(token, cred).then(function(r){
       profState = (r && r.found && r.data) ? JSON.parse(JSON.stringify(r.data)) : {};
-      if(r && r.found){ var sv=$('furi-saved'); sv.textContent='前回の登録を読み込みました。修正して再登録できます。'; sv.classList.remove('hidden'); }
       renderProfForm(); show('sc-furikomi'); window.scrollTo(0,0);
     }).catch(function(e){ oops('登録した内容の読み込み', e); });
   }
