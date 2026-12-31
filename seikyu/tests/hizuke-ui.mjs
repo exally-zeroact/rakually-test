@@ -252,6 +252,7 @@ async function run(src) {
     ok(b, '★一覧に「複製」が 無い★');
     b.click();
     await matsu(() => /そのまま写しました/.test(ji(r, 'edit-ok')), () => '★複製できない★ ' + err(r));
+    ok(/入金は 写していません。$/.test(ji(r, 'edit-ok').trim()), '★入金の 断りの 後ろに 説明の 字が 在る★ ' + ji(r, 'edit-ok'));   /* 2027-01-01 司さん「こんな説明いらん」 */
     await sleep(250);
     await utsushiWoMiru(r, moto);
   });
