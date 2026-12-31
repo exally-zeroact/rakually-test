@@ -8,6 +8,7 @@ const GET = 'pay_org/select', KAKU = 'pay_org/upsert';
 const iro = (x) => JSON.parse(JSON.stringify(x));
 const org = (t) => t.sb.T.pay_org[0].data;
 const settei = async (t) => { t.q('.bn[data-scr="scr-set"]').click(); await nemuru(30); };
+const zumi = (t) => t.$('b-set-save').textContent.trim();   /* 保存できた 知らせ＝ボタンの 字（2027-01-01） */
 const kieru = (t, id) => { const e = t.$(id); return e.style.display === 'none' ? '' : e.textContent; };
 const sumBtn = (t, v) => [...t.doc.querySelectorAll('input[name="s-sumsorder"]')].find((r) => r.value === v);
 function ireru(t, id, v) {
@@ -19,7 +20,7 @@ function ireru(t, id, v) {
 }
 const yomu = (t, id) => { if (id === 's-sumsorder') return sumBtn(t, 'B').checked ? 'B' : ''; const e = t.$(id); return e.type === 'checkbox' ? e.checked : e.value; };
 const osu = async (t) => { t.$('b-set-save').click(); await nemuru(30); };
-const hozon = async (t) => { await osu(t); ok(/^保存しました。/.test(kieru(t, 'set-ok')), '保存できていない：' + kieru(t, 'set-err')); };
+const hozon = async (t) => { await osu(t); ok(zumi(t) === '保存しました', '保存できていない：' + kieru(t, 'set-err')); };
 const fusagi = (t) => { const p = t.$('set-p-tpl'); return p.hasAttribute('inert') && p.style.pointerEvents === 'none'; };
 
 /* 2台。data＝会社の 中身（null＝行が 無い） */
@@ -141,7 +142,7 @@ const SHIKEN = [
     await settei(t); ireru(t, 's-carry', true);
     for (const kagi of [GET, KAKU]) {
       t.sb.tsugi.push({ kagi, fn: () => ({ data: null, error: { message: '落ちた' } }) }); await osu(t);
-      ok(/^保存できませんでした/.test(kieru(t, 'set-err')), kagi + ' の 知らせ：' + kieru(t, 'set-err')); eq(kieru(t, 'set-ok'), '', kagi + ' 成功の 字');
+      ok(/^保存できませんでした/.test(kieru(t, 'set-err')), kagi + ' の 知らせ：' + kieru(t, 'set-err')); eq(kieru(t, 'set-ok'), '', kagi + ' 成功の 字'); eq(zumi(t), '保存', kagi + ' ★落ちたのに ボタンが「保存しました」★');
       eq(org(t).invoiceCarry, false, kagi); eq(fusagi(t), false, kagi + ' 面が 戻る');
     }
     t.sb.tsugi.push({ kagi: KAKU, fn: (q) => { t.sb.T.pay_org[0].data = iro(q.v.data); return { data: null, error: { message: '返事が 落ちた' } }; } });
@@ -156,7 +157,7 @@ const SHIKEN = [
     eq(t.$('b-set-save').textContent.trim(), '保存しています', '釦の 字'); ok(t.doc.activeElement !== t.$('s-taxnote'), '打っている 欄が 残る');
     const n = t.sb.kazu[KAKU]; await osu(t); eq(t.sb.kazu[KAKU], n, '2本目が 走った');
     hanasu(); await nemuru(30);
-    eq(fusagi(t), false, '面が 戻らない'); eq(t.$('b-set-save').textContent.trim(), '保存', '釦の 字が 戻る'); eq(kieru(t, 'set-ok'), '保存しました。', '字'); w.owari();
+    eq(fusagi(t), false, '面が 戻らない'); eq(zumi(t), '保存しました', '釦の 字'); eq(kieru(t, 'set-ok'), '', '箱は 出さない'); await nemuru(2100); eq(zumi(t), '保存', '釦の 字が 戻る'); w.owari();
   }],
   ['B8b 保存中に 設定を 開き直す→返事→番号だけ 保存＝戻らない', async (kw) => {
     const w = await futari(kw, { invoiceCarry: true }), t = w.A;
@@ -209,7 +210,7 @@ const SHIKEN = [
       await t.A._loadMasters(); t.A._go('scr-list'); t.win.document.getElementById('set-err').textContent = ''; await settei(t);
       eq(kieru(t, 'set-err'), JI, '読み直して 開いた 時の 字'); ok(fusagi(t), '開き直しで 面が 戻った');
       hanasu(); await nemuru(30); eq(fusagi(t), false, '遅れた 返事で 面が 戻らない');
-      if (seikou) { eq(kieru(t, 'set-ok'), '保存しました。', '遅れた 成功'); eq(kieru(t, 'set-err'), '', '遅れた 成功で 前の 字'); }
+      if (seikou) { eq(zumi(t), '保存しました', '遅れた 成功'); eq(kieru(t, 'set-err'), '', '遅れた 成功で 前の 字'); }
       else ok(/^保存できませんでした/.test(kieru(t, 'set-err')), '遅れた 失敗：' + kieru(t, 'set-err'));
       w.owari();
     }
@@ -217,9 +218,9 @@ const SHIKEN = [
   ['B12 触って いない 設定が 替わったら 名を 出す・自分の 操作では 出さない', async (kw) => {
     const w = await futari(kw, { invoiceCarry: true });
     await settei(w.A); await settei(w.B); ireru(w.B, 's-carry', false); ireru(w.B, 's-round', 'round'); await hozon(w.B);
-    eq(kieru(w.B, 'set-ok'), '保存しました。', 'B は 自分の 操作だけ');
+    eq([zumi(w.B), kieru(w.B, 'set-ok')].join('/'), '保存しました/', 'B は 自分の 操作だけ');
     ireru(w.A, 's-taxnote', 'あ'); await hozon(w.A);
-    eq(kieru(w.A, 'set-ok'), '保存しました。別の端末で変わった設定に合わせました（円未満の丸め方・繰越）。', '名'); w.owari();
+    eq(zumi(w.A), '保存しました', 'A の 釦'); eq(kieru(w.A, 'set-ok'), '別の端末で変わった設定に合わせました（円未満の丸め方・繰越）。', '名'); w.owari();
   }],
 ];
 const KOWASHI = [
@@ -240,7 +241,7 @@ const KOWASHI = [
   { ate: 'B10', na: '読めなかった 印', f: 'seikyu-app.js', from: '!r[0].ok ? \'fumei\' : ', to: '!r[0].ok ? \'nai\' : ' },
   { ate: 'B11', na: '20秒の 訳', f: 'seikyu-app.js', from: 'chu.osoi = true; setShirase();', to: 'chu.osoi = true;' },
   { ate: 'B11', na: '開き直しても 20秒の 訳', f: 'seikyu-app.js', from: 'if (setChu.osoi) box(', to: 'if (false) box(' },
-  { ate: 'B12', na: '替わった 名を 出す', f: 'seikyu-app.js', from: '(kawatta.length ? ', to: '(false ? ' },
+  { ate: 'B12', na: '替わった 名を 出す', f: 'seikyu-app.js', from: 'kawatta.length ? ', to: 'false ? ' },
   { ate: 'B12', na: '返った 値で 描く', f: 'seikyu-app.js', from: '      drawSetKumi();\n      dedRowsShow();', to: '      dedRowsShow();' },
   { ate: 'B12', na: '替わって いない 組は 名を 出さない', f: 'seikyu-app.js', from: '!setOnaji(ima[k[0]], setHikae[k[0]])', to: 'true' },
 ];

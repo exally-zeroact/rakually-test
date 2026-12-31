@@ -52,7 +52,7 @@ const FILE = path.join(ROOT, 'seikyu/index.html');
 const MAE_IDS = ['set-pv-card', 'set-pv-toggle', 'set-pv-body', 'set-paper', 'org-view', 's-tpl-card',
   's-tpl-now', 'b-tpl-open', 's-tpl-box', 's-tpl', 's-tpl-note', 'paper-ask-card', 'paper-ask', 'set-more', 's-rows',
   's-dedrows-row', 's-dedrows', 's-rows-note', 'col-list', 'col-new', 'b-col-add', 'b-col-reset', 'b-col-undo', 'col-why',
-  'col-ok', 'col-err', 's-no', 's-format', 's-format-hint', 's-reset', 's-taxmode', 's-round', 's-carry', 's-carry-hint', 's-voidpay',
+  'col-ok', 'col-err', 's-no', 's-format', 's-format-hint', 's-reset', 's-taxmode', 's-round', 's-carry', 's-voidpay',
   's-bank-list', 'b-bank-add', 's-bank', 's-style-box', 's-sumsorder', 's-taxnote-ask', 's-taxnote', 'b-set-save',
   'set-ok', 'set-err', 's-partner', 'pt-ask-set', 'pt-all', 's-phonor', 's-pperson', 's-paddr', 's-pzip', 's-ptel',
   's-pcode', 's-pterm', 's-ptermn', 's-pinvoice', 's-pinvoice-hint', 's-pgensen', 's-ptpl', 's-prows', 's-pbanks',
@@ -63,8 +63,8 @@ const MAE_IDS = ['set-pv-card', 'set-pv-toggle', 'set-pv-body', 'set-paper', 'or
   'b-seal-clear', 'seal-why', 'seal-ok', 'seal-err', 'who', 'b-logout',
   /* ★2026-10-23 ⑧ で 足された 5つ★（この取引先の紙・会社の既定と 別の紙の 一覧）＝106個 */
   's-tpl-pt', 's-pt-tpl-row', 's-pt-tpl-now', 'b-pt-tpl-open',
-  /* ★2026-12-26 TPL-AITE★ 訳の文（s-pt-tpl-why）を 外し、会社と 同じ 部品・［保存］・戻す・知らせ 2つを 足した＝111個 */
-  's-pt-tpl-box', 's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-ok', 's-pt-tpl-err'];
+  /* ★2026-12-26 TPL-AITE★ 訳の文（s-pt-tpl-why）を 外し、会社と 同じ 部品・［保存］・戻す・知らせ 2つを 足した＝111個。2027-01-01 知らせの 箱 2つ（s-pt-tpl-ok・bank-ok）を ボタンの 字に 替えた＝109個 */
+  's-pt-tpl-box', 's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-err'];
 
 /* ★割り振りの 表★（返事の 表と 同じ。ここが 正） */
 const WARI = {
@@ -73,7 +73,7 @@ const WARI = {
     /* ★この取引先の紙（1行）★＝開いた 札の 中（⑧ 2026-10-23 で 足された 物） */
     's-pt-tpl-row', 'b-pt-tpl-open',
     /* ★様式を 会社と 同じ 部品で 選ぶ★（TPL-AITE 2026-12-26）＝開いた 札の 中 */
-    's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-ok', 's-pt-tpl-err'],
+    's-pt-tpl', 'b-pt-tpl-save', 'b-pt-tpl-modosu', 's-pt-tpl-err'],
   jisha: ['org-view', 's-bank-list', 'b-bank-add', 's-bank', 'b-book-pick', 'book-file', 'b-book-use',
     'seal-pv', 'seal-mm', 'b-seal-pick', 'seal-pos-box', 'seal-paper', 'b-seal-save', 'b-seal-clear'],
   tpl: ['s-tpl-card', 's-tpl', 'b-tpl-open', 'paper-ask-card', 'set-more', 's-rows', 's-dedrows', 'col-list', 'b-col-add',
@@ -232,11 +232,11 @@ async function run(label, o) {
     ok(r.errs.length === 0, '★画面で 例外★ ' + r.errs.join(' / '));
   });
 
-  await T('③ ★前に 在った 欄が 1つも 落ちていない★（107個 数える）', async () => {
+  await T('③ ★前に 在った 欄が 1つも 落ちていない★（105個 数える・説明の字 2つは 12-25 に 消した）', async () => {
     const r = await boot(o); await openSet(r);
     const set = r.doc.getElementById('scr-set');
     const ochi = MAE_IDS.filter((id) => { const el = r.doc.getElementById(id); return !el || !set.contains(el); });
-    eq(MAE_IDS.length, 111, '★数える 物が 111個 無い＝拾えていない★');
+    eq(MAE_IDS.length, 109, '★数える 物が 109個 無い＝拾えていない★');
     eq(ochi.length, 0, '★設定から 落ちた 欄★ ' + ochi.join(' / '));
     /* ★落ちていない＝どこかに 見える 道が 在る★（切り替えの 中か、上の 下見か、一番下の ログイン） */
     const mayoi = MAE_IDS.filter((id) => {
@@ -308,7 +308,7 @@ async function run(label, o) {
     await sleep(300);
     const row = r.sb._db.pay_partners.find((x) => x.id === 'pt_b');
     eq(row.data.person, '山田', '★倉庫に 入っていない★');
-    ok(/保存しました/.test(r.doc.getElementById('pt-ok').textContent), '保存しましたと 言わない');
+    ok(/保存しました/.test(r.doc.getElementById('b-pt-save').textContent), '保存しましたと 言わない');
     ok(r.doc.querySelector('#pt-cards .pt-co.open .pt-co-name').textContent.trim() === 'B工務店', '保存の後に 札が 閉じた／替わった');
   });
 
@@ -329,7 +329,7 @@ async function run(label, o) {
     const c = cards.find((x) => x.querySelector('.pt-co-name').textContent.trim() === 'C商事');
     ok(c && c.classList.contains('open'), '足した 札が 開いていない');
     eq(inp.value, '', '足した後も 欄に 字が 残っている');
-    ok(/C商事/.test(r.doc.getElementById('pt-list-ok').textContent), '足しましたと 言わない');
+    eq(r.doc.getElementById('pt-list-ok').textContent, '', '★開いた 札で 分かる 事を 箱で 言っている★');
     inp.value = 'A株式会社';
     b.click(); await sleep(300);
     eq(r.sb._db.pay_partners.length, 3, '★同じ名前を 2つ 作った★');
@@ -357,15 +357,15 @@ async function run(label, o) {
     const r = await boot(o); await openSet(r);
     r.doc.querySelector('#set-seg [data-setseg="jisha"]').click(); await sleep(30);
     r.doc.getElementById('b-bank-save').click(); await sleep(300);
-    ok(/保存しました/.test(r.doc.getElementById('bank-ok').textContent), '1回目（通る）で 保存しましたと 言わない');
+    ok(/^保存しました$/.test(r.doc.getElementById('b-bank-save').textContent), '1回目（通る）で 保存しましたと 言わない');
     const st = r.win.SeikyuApp._state.store;
     st.org.save = () => Promise.resolve({ ok: false, reason: 'つながりません' });
     r.doc.getElementById('b-bank-save').click(); await sleep(300);
-    const okEl = r.doc.getElementById('bank-ok'), errEl = r.doc.getElementById('bank-err');
+    const okEl = r.doc.getElementById('b-bank-save'), errEl = r.doc.getElementById('bank-err');
     ok(/保存できませんでした/.test(errEl.textContent) && errEl.style.display !== 'none', '★落ちたと 言わない★');
-    ok(okEl.style.display === 'none' && !/保存しました/.test(okEl.textContent), '★落ちたのに「保存しました」が 同時に 出ている★');
-    const setOk = r.doc.getElementById('set-ok');
-    ok(setOk.style.display === 'none', '★テンプレートの 箱にも 古い「保存しました」が 残る★');
+    ok(okEl.textContent === '保存', '★落ちたのに「保存しました」が 同時に 出ている★');
+    const setOk = r.doc.getElementById('b-set-save');
+    ok(setOk.textContent === '保存', '★テンプレートの ボタンにも 古い「保存しました」が 残る★');
   });
   await T('⑪ ★保存は 押した 切り替えの 物だけ★＝テンプレートで 外して 保存しない「取り消した入金を充てる」を、自社情報の お振込先の「保存」が 黙って しまわない／逆も（taiketsu ⑤⑥ 止1）', async () => {
     const r = await boot(o); await openSet(r);
@@ -375,7 +375,7 @@ async function run(label, o) {
     vp.checked = false; vp.dispatchEvent(new r.win.Event('change', { bubbles: true }));      // 保存は 押さない
     r.doc.querySelector('#set-seg [data-setseg="jisha"]').click(); await sleep(30);
     r.doc.getElementById('b-bank-save').click(); await sleep(300);
-    ok(/保存しました/.test(r.doc.getElementById('bank-ok').textContent), 'お振込先の 保存が 通らない');
+    ok(/^保存しました$/.test(r.doc.getElementById('b-bank-save').textContent), 'お振込先の 保存が 通らない');
     ok((await yomu()).invoiceVoidPay !== 'ignore', '★お振込先の 保存が 見えていない テンプレートの 変えかけを しまった★');
     /* 逆＝自社情報で 打ちかけの 口座を、テンプレートの「保存」が しまわない */
     const mae = (await yomu()).bank;
@@ -394,7 +394,7 @@ async function run(label, o) {
     r.doc.getElementById('b-bank-save').click(); await sleep(300);
     r.doc.querySelector('#set-seg [data-setseg="tpl"]').click(); await sleep(30);
     /* ★お振込先の 保存は テンプレートの 欄に「保存しました」を 出さない★（taiketsu ⑤⑥ 3回目 止1＝様式も しまったと 読めた） */
-    const so = r.doc.getElementById('set-ok');
+    const so = r.doc.getElementById('b-set-save');
     ok(!(so && so.style.display !== 'none' && /保存しました/.test(so.textContent)), '★お振込先の 保存で テンプレートの 欄に「保存しました。」が 出た（様式は まだ しまっていない）★');
     r.doc.getElementById('b-set-save').click(); await sleep(300);
     eq((await yomu()).invoiceTemplate, 'koujo', '★お振込先の 保存で 選んだ 様式が 戻り、テンプレートの 保存が 古い 様式を しまった★');
@@ -433,7 +433,7 @@ if (!SELF) {
     ['角印を 落とす', { html: html.replace('id="b-seal-save"', 'id="b-seal-save-x"') }],
     ['札を 開かない', { app: app.replace('function ptToggle(id) {', 'function ptToggle(id) { return;') }],
     ['お振込先の 保存の 後に 手元を 倉庫の 返りで 丸ごと 置き換える', { app: app.replace("S.org = Object.assign({}, S.org || {}, { bank: (r.data && r.data.bank !== undefined) ? r.data.bank : okuru });", 'S.org = r.data;') }],
-    ['お振込先の 保存の 知らせを テンプレートの 欄に 書く（前の 直し）', { app: app.replace("      box('bank-ok', '保存しました。');\n    });\n  }", "      box('bank-ok', '保存しました。'); box('set-ok', '保存しました。');\n    });\n  }") }],
+    ['お振込先の 保存の 知らせを テンプレートの 欄に 書く（前の 直し）', { app: app.replace("      zumi('b-bank-save');\n", "      zumi('b-bank-save'); zumi('b-set-save');\n") }],
     ['お振込先の 保存で 全部 しまう（前の 作り）',{ app: app.replace('return saveBankOnly().then(', 'return saveSettings().then(') }],
     ['テンプレートの 保存で お振込先も しまう（前の 作り）', { app: app.replace('      invoiceCarry: $(\'s-carry\').checked,', '      bank: $(\'s-bank\').value,\n      invoiceCarry: $(\'s-carry\').checked,') }],
   ];

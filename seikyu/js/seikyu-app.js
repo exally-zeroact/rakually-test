@@ -51,8 +51,8 @@
     gonePartners: {},
     /* ★この 画面で 選んだ 相手の 様式★（TPL-AITE C7）＝相手id → { id, at, j, why, sumiBan }
        j＝mada（未保存）／oku（送信中）／dame（失敗）／fumei（20秒 返事なし）／sumi（済み）。
-       ptOkuri＝返事を 待って いる 保存（相手id → { ji, aka }・aka＝赤い 枠に 出す 知らせ）／ptTplAki＝部品を 開いて いる 相手／ptSumiMise＝「保存しました」を 見せて いる 相手 */
-    ptErabi: {}, ptOkuri: {}, ptDame: {}, ptTplAki: '', ptSumiMise: '',
+       ptOkuri＝返事を 待って いる 保存（相手id → { ji, aka }・aka＝赤い 枠に 出す 知らせ）／ptTplAki＝部品を 開いて いる 相手 */
+    ptErabi: {}, ptOkuri: {}, ptDame: {}, ptTplAki: '',
   };
 
   function $(id) { return document.getElementById(id); }
@@ -62,7 +62,29 @@
   /* 注意書きの箱。★1件1行で出す★
      （2文が続けて流れると「何件 出ているか」が読めない＝控除の赤で実際に読みにくかった）
      中身は textContent で入れる＝打った文字がそのまま出る（HTMLとして解釈しない）。 */
+  /* ★保存できた 知らせは 押した ボタンの 字だけ★（2027-01-01 司さん「こんな説明いらん」）
+     ＝箱も 色も 足さない。2秒で 元の 字に 戻す。幅は 押す 前の まま（隣の ボタンを 動かさない）。
+     ★赤い 知らせが 出たら その場で 戻す★（落ちたのに「保存しました」を 並べない＝box が 見る）。 */
+  var ZUMI = '保存しました', zumiChu = {};
+  var ZUMI_AKA = { 'edit-err': 'b-save', 'book-err': 'b-book-use', 'seal-err': 'b-seal-save', 'bank-err': 'b-bank-save',
+    'set-err': 'b-set-save', 'pt-err': 'b-pt-save', 's-pt-tpl-err': 'b-pt-tpl-save' };
+  function zumi(id, mono) {
+    var b = $(id); if (!b) return;
+    zumiKesu(id);
+    var w = b.offsetWidth, z = zumiChu[id] = { ji: b.textContent, mono: mono };
+    if (w) b.style.width = b.style.minWidth = b.style.maxWidth = w + 'px';
+    b.textContent = ZUMI;
+    z.t = global.setTimeout(function () { zumiKesu(id); }, 2000);
+  }
+  function zumiKesu(id) {
+    var z = zumiChu[id], b = $(id); if (!z) return;
+    global.clearTimeout(z.t); delete zumiChu[id];
+    if (!b) return;
+    b.style.width = b.style.minWidth = b.style.maxWidth = '';
+    if (b.textContent === ZUMI) b.textContent = z.ji;
+  }
   function box(id, text) {
+    if (text && ZUMI_AKA[id]) zumiKesu(ZUMI_AKA[id]);
     /* ★知らせは「今 見ている 画面」に 出す★（2026-09-08）
        ＝出す物（PDF・印刷・納品書・Excel）を 一覧の「確認」へ 移したので、
          その時の 成功／失敗を ★入力画面の 箱に 書くと 誰も 読めない★。
@@ -927,8 +949,7 @@
       }).join('')
       + '</tbody><tfoot><tr><td>合計（' + s2.rows.length + '社・' + t.count + '件）</td>'
       + num(t.total) + sc(t.credit) + num(t.paid) + num(t.remain, true) + '</tr></tfoot></table>'
-      + (sashi ? '<p class="hint">「赤伝で差し引き」は、マイナスの請求書（赤伝）をほかの月の請求書から差し引いた額です。差し引かれた月はマイナス、赤伝の月はほかの月へ回した分がプラスで出ます（残り＝請求 ＋ 赤伝で差し引き − 入金）。</p>' : '')
-      + '<p class="hint">金額は 円（税込）。' + esc(lb) + 'に 発行した請求書だけを 数えています（下書きと 取り消した紙は 数えません）。</p>'
+      + '<p class="hint">金額は 円（税込）。</p>'
       + repNote(src.list, repMonth || '')
       + (unk ? '<p class="hint">' + (choubo().warn.length
         ? esc(VOIDWARN + '（' + choubo().warn.map(function (id) { var pp = partnerById(id); return (pp && pp.data && pp.data.name) || id; }).join('・') + '）')
@@ -988,7 +1009,7 @@
     if (!x.sheet) { box('bk-rep-err', x.why); return; }
     askNameWith(x.name, 'xlsx', function (n) {
       OUT.excel(x.sheet, n)
-        .then(function () { box('bk-rep-ok', n + ' を保存しました。'); })
+        .then(function () { box('bk-rep-ok', ''); })
         .catch(function (e) { box('bk-rep-err', 'Excelが出せませんでした（' + ((e && e.message) || 'error') + '）'); });
     });
   }
@@ -1156,7 +1177,7 @@
     /* ★無い時は 何が 無いかを 字で 出す★＋★3つとも 押せなくする★（黙って 何も起きない を 作らない） */
     var none = $('bk-none');
     if (!months.length) {
-      none.textContent = 'まだ 発行した請求書が ありません。「入力」で 作って「発行する」を 押すと、ここに 紙が 出ます（下書きは 出しません）。';
+      none.textContent = 'まだ 発行した請求書が ありません。';
     } else if (!rows.length) {
       none.textContent = ymLabel(billPick.ym) + 'の ' + dare + (billPick.pid ? ' 宛ての' : 'の')
         + ' 発行した請求書は ありません（下書きと 取り消した紙は 出しません）。別の月か 取引先を 選んでください。';
@@ -1261,8 +1282,8 @@
   /** ★「📄 印刷 / 送る」1つ★（2026-11-09・見本 daikou-seikyu・司さん 10-29）＝開く（そこの 共有ボタンから 送る・印刷する。★ブラウザの 印刷は 使わない★） */
   function billPdf(made, name, yobi) {
     box('bk-err', '');
-    if (!pdfChuHajime()) { box('bk-ok', 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
-    pdfHajimeJi('bk-ok', yobi + 'を作っています…（' + made.length + '通・字を紙に埋め込むので 少し待ちます）');
+    if (!pdfChuHajime()) return;
+    pdfHajimeJi('bk-ok');
     /* ★「渡した」印は 出来た 後だけ★（taiketsu 10-24 止2）＝作れなかった PDF で 印を 付けない。
        ★全社を まとめた PDF は 付けない★（取引先ごとに 送れない 物＝送った 証に ならない）。
        ★2026-11-09★ 前の「印刷」は 全社の まとめでも 付けていた（c88e8132 の 自分たちの 決め）＝1つに した 時に 付けない 側へ 揃えた */
@@ -1279,8 +1300,7 @@
         if (shirushi && !(o && (o.cancelled || o.how === 'need-tap'))) billOkutta(made);
         box('bk-ok', (shareMsg(o, yobi) || akeJi(o, yobi + '（' + made.length + '通）'))
           + (r.miss.length ? 'この字は 字体に無いので 〓 で出しました：' + r.miss.join('') : '')
-          + (r.bad ? '出せなかった絵が ' + r.bad + '件 あります' : '')
-          + (shirushi ? '' : '（全社の まとめは 取引先ごとに 送れないので「渡した」印は 付けません。取引先を 選んで 出すと 付きます）'));
+          + (r.bad ? '出せなかった絵が ' + r.bad + '件 あります' : ''));
       });
     }).catch(function (e) {
       pdfDameJi('bk-ok', 'bk-err', e, 'PDF');
@@ -1313,9 +1333,8 @@
       } finally { S.cur = keep; S.dirty = keepDirty; }
       if (S.cur && S.cur === S.gamen) { try { recalc(); } catch (e) { /* 戻せなくても 出す */ } }
       var p = b ? b.then(function (out) {
-        return '自社の Excel に 入れて 出しました（書いたセル ' + out.wrote.length + '個'
-          + (out.skipped.length ? '／入れられなかった ' + out.skipped.length + '個' : '') + '）。';
-      }) : OUT.excel(sheet, name).then(function () { return name + ' を保存しました。'; });
+        return out.skipped.length ? '自社の Excel に 入れられなかった セルが ' + out.skipped.length + '個 あります。' : '';
+      }) : OUT.excel(sheet, name).then(function () { return ''; });
       p.then(function (m) { box('bk-ok', m); })
         .catch(function (e) { box('bk-err', (e && e.dedStop) ? e.message : 'Excelが出せませんでした（' + ((e && e.message) || 'error') + '）'); });
       return;
@@ -1343,8 +1362,7 @@
     var bytes = X.write(wb, { bookType: 'xlsx', type: 'array' });
     OUT.chijimeru(bytes).then(function (b) { return global.FileOut.deliver(b, name); })
       .then(function () {
-        box('bk-ok', name + ' を保存しました（' + made.length + '通を 1冊に・1通 1シート）。'
-          + (bookSaved() ? '自社の Excel に 入れるのは 1通ずつの 時です（取引先を 選ぶと 使えます）。' : ''));
+        box('bk-ok', '');
       })
       .catch(function (e) { box('bk-err', 'Excelが出せませんでした（' + ((e && e.message) || 'error') + '）'); });
   }
@@ -1375,8 +1393,6 @@
           + '<button class="mini" type="button" data-rec="' + esc(d.lastId) + '">前回と同じ内容で作る</button>'
           + '</div>';
       }).join('')
-      + '<p class="hint">押すと 前回の中身を 写した下書きが 出来ます（番号と請求日は 取り直します）。'
-      + 'この画面が 勝手に 請求書を 作る事は ありません。</p>'
       + '</div>';
     Array.prototype.forEach.call(host.querySelectorAll('[data-rec]'), function (b) {
       b.onclick = function () { return recurFrom(b.getAttribute('data-rec')); };
@@ -1488,8 +1504,7 @@
     var FIND = global.SeikyuFind, before = rows.length, q = findQuery();
     if (FIND && !FIND.isEmpty(q)) {
       rows = FIND.filter(rows, q, { partnerName: partnerName, amountOf: listGakuOf });
-      setText('q-hint', before + '通のうち ' + rows.length + '通が 当てはまりました。'
-        + (rows.length ? '' : '（言葉を減らすか、範囲を広げてみてください）'));
+      setText('q-hint', before + '通のうち ' + rows.length + '通が 当てはまりました。');
       var fb = $('find-box'); if (fb) fb.open = true;
     } else {
       setText('q-hint', '');
@@ -1515,7 +1530,7 @@
       + '</span>';
     if (!rows.length) {
       host.innerHTML = '<div class="card"><div class="empty">'
-        + (S.invoices.length ? 'この絞り込みに当てはまる請求書はありません。' : 'まだ請求書がありません。「＋ 新しい請求書」から出せます。')
+        + (S.invoices.length ? 'この絞り込みに当てはまる請求書はありません。' : 'まだ請求書がありません。')
         + '</div></div>';
       return;
     }
@@ -1595,8 +1610,6 @@
      司さん 2026-09-09「発行とゆう概念が めんどくさい／★いつでも 編集できるように★」
      ＝canEdit は true に したのに ★この字を 直していなかった★（3か所・231文字）。
      読んだ人は「もう 直せん」と 思って ★直せる紙を わざわざ 取り消して 作り直す★。 */
-    setText('list-hint', '出した' + lb + 'も、あとから中身を直せます。'
-      + '番号は同じ物を二度使いません（' + DOC.docLabel('invoice') + 'と' + DOC.docLabel('quote') + 'は別の系列です）。');
     Array.prototype.forEach.call(document.querySelectorAll('#kind-seg [data-kind]'), function (x) {
       x.classList.toggle('on', x.getAttribute('data-kind') === S.docType);
     });
@@ -2099,7 +2112,7 @@
   function aiteHintWoKaku() {
     var noPartner = !S.partners.length;
     show($('e-partner-hint'), noPartner);
-    if (noPartner) setText('e-partner-hint', '取引先がまだ1社もありません。下に会社名を入れると、その相手を作ってそのまま使えます。');
+    if (noPartner) setText('e-partner-hint', '取引先がまだ1社もありません。');
     /* ★0社なら最初から開けておく★（1社でも在れば「＋」を選んだ時に開く） */
     show($('pt-new'), (noPartner || S.ptNewOpen) && !locked());
   }
@@ -2354,14 +2367,14 @@
     setText('tpl-strip-v', t.label);
     show(strip, true);
     /* ★どこで そう決まったのかを 言う★（同じ状態を 2か所で 別々に 判定しない＝tplKara 1つ） */
-    var kara = ro ? '発行済み＝出した時の 紙のまま（設定を変えても 動きません）'
+    var kara = ro ? '発行済み＝出した時の 紙のまま'
       : dashita ? ((v.data && v.data.tplErabi === v.template_id && v.snapshot && v.snapshot.templateId !== v.template_id)
         ? '発行した 後に この1通の 紙を 選び直しました'
         : (v.status === 'void' ? '取り消し済み' : '発行済み') + '＝出した時の 紙のまま' + (tplAteruSaki(v)
-          ? '（この取引先の 今の紙は「' + (ptTplJo(v.partner_id) ? ptTplNa(v.partner_id) : TPL.getOrDefault(tplAteruSaki(v)).label) + '」です。「この1通も この取引先の紙にする」で この1通も その紙に できます）'
-          : '（「この取引先の紙を変える」で 選び直すと この1通にも 当たります）'))
+          ? '（この取引先の 今の紙は「' + (ptTplJo(v.partner_id) ? ptTplNa(v.partner_id) : TPL.getOrDefault(tplAteruSaki(v)).label) + '」です）'
+          : ''))
       : tplKara(v.partner_id).kara;
-    setText('tpl-strip-why', kara + '。項目（列）も 設定で 足す・消す・並べ替えが できます。');
+    setText('tpl-strip-why', kara + '。');
     show(why, true);
     var ch = $('b-tpl-change'); if (ch) show(ch, !ro);
     /* ★取引先ごとに 紙を 変えられる事を ここで 見せる★（2026-10-23 司さん
@@ -2438,7 +2451,7 @@
       : (pt && TPL.get(pt))
       ? (na + ' は 設定 ▸ 取引先 で この紙に してあります（会社の既定は「' + kaisha + '」）')
       : (g && g.id === cur) ? (na + ' には 前回 この紙で 出しています（' + (g.ymd || '日付なし') + '）')
-        : '会社の 既定（設定の「紙の様式」）です。取引先ごとに 別の紙にも できます';
+        : '会社の 既定（設定の「紙の様式」）です';
     return { id: cur, label: TPL.getOrDefault(cur).label, kara: kara, own: !!(pt && TPL.get(pt)) };
   }
 
@@ -2748,8 +2761,8 @@
     if (hikiD) hiki.push('控除 ' + hikiD + '行');
     box('edit-ok', (g.no ? '前回（No.' + g.no + '）と 同じで 用意しました' : '前回と 同じで 用意しました')
       + (hiki.length ? '＝' + hiki.join('・') : '')
-      + (hikiL ? '。金額を 確かめてください（要らない行は × で 消せます）。'
-        : '。明細を 打てば 出せます（直したい所は「細かく決める」から）。')
+      + (hikiL ? '。金額を 確かめてください。'
+        : '。')
       + (zeiTome ? '\n' + zeiTome : ''));
   }
 
@@ -2780,7 +2793,8 @@
     var stOk = DOC.statusOf(v);
     show($('b-e-okuru'), !!v.id && (stOk === 'issued' || stOk === 'void'));
     show($('b-save'), true);
-    setText('b-save', '保存');
+    /* いま しまった その 1通を 描き直す 時は「保存しました」を 残す（別の 1通なら 戻す） */
+    if (!zumiChu['b-save'] || zumiChu['b-save'].mono !== v.id) { zumiKesu('b-save'); setText('b-save', '保存'); }
     show($('more-box'), true);
     if (mada) drawIssueButton();
 
@@ -2833,7 +2847,7 @@
     show($('b-ded-add'), !ro);
     /* ★記入ガイドは薄く・先に読ませない★
        行が0本の時は1行だけ。詳しい話は ★足した後★（その時に要る言葉だけ出す）。 */
-    setText('ded-why', dedWhyText());
+    setText('ded-why', '');
     if (!list.length) {
       host.innerHTML = '<p class="hint">控除はありません。</p>';
     } else {
@@ -2861,11 +2875,6 @@
      （2026-08-15 実測：足した直後の「名前がありません」が、埋めても残ったままだった＝
        同じ状態を2か所で別々に出していた） */
   /* ふだんの説明（行が0本の時は出さない＝先に読ませない） */
-  function dedWhyText() {
-    return deductions().length
-      ? '税込の合計から引きます（消費税は動きません）。値引き（税も一緒に減る物）は 明細にマイナスの行で。'
-      : '';
-  }
   function drawDedErr() {
     if (!$('ded-err')) return;
     var chk = DOC.validateDeductions(S.cur || {});
@@ -2887,7 +2896,7 @@
     var el = $('ded-why');
     if (base === null || d === null || d <= base) {
       el.className = 'hint';
-      setText('ded-why', dedWhyText());
+      setText('ded-why', '');
       return;
     }
     el.className = 'warn';
@@ -2995,8 +3004,7 @@
     }
     S.guessDone = true;              // ★見積から当てたので「前回と同じで作りますか？」は出さない
     S.dirty = true;
-    return utsushitaWoDasu(DOC.docLabel('quote') + ' ' + (q.no || '') + ' の中身をそのまま写しました。'
-      + '請求日と番号は新しく取り直しています。中身を確かめて「発行する」を押してください。');
+    return utsushitaWoDasu(DOC.docLabel('quote') + ' ' + (q.no || '') + ' の中身をそのまま写しました。');
   }
 
   /** ★この紙と同じ物を もう1通★（写す物・写さない物の決まりは seikyu-doc.duplicateDoc が唯一の正）
@@ -3023,8 +3031,7 @@
     S.guessDone = true;               // 中身は もう写してある＝「前回と同じで作りますか」は出さない
     S.dirty = true;
     return utsushitaWoDasu((from ? from + ' ' : '') + 'の中身を そのまま写しました。'
-      + '番号と請求日は 新しく取り直しています。'
-      + '入金は 写していません（元の紙のままです）。'
+      + '入金は 写していません。'
       + '中身を直してから「発行する」を押してください。');
   }
 
@@ -3094,8 +3101,8 @@
     var open = (how === 'open');
     /* ★作っている間の 2度押しで 2枚 作らない★（2026-11-19）＝請求書PDF（pdfDase）と 同じ 鍵を 使う。
        鍵は PAPER.build の 後で 取る（前だと PAPER.build が 投げた時に 鍵が 残り、全部の PDF が 断られる・taiketsu 止1） */
-    if (!pdfChuHajime()) { box('pay-ok', 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
-    pdfHajimeJi('pay-ok', '領収書のPDFを作っています…（字を紙に埋め込むので 少し待ちます）');
+    if (!pdfChuHajime()) return;
+    pdfHajimeJi('pay-ok');
     PDF.build(built.html, { base: '../' }).then(function (bytes) {
       var miss = PDF.lastMissing ? PDF.lastMissing() : [];
       return (open ? OUT.pdfOpen(bytes, name, shareTextFor(pi, '領収書')) : OUT.pdfSave(bytes, name, shareTextFor(pi, '領収書'))).then(function (r) {
@@ -3104,7 +3111,7 @@
           /* ★請求書と 同じ 知らせ（akeJi）★＝スマホは 窓を 開かず 保存（saved）に なった（2026-11-09）ので、
              保存しただけで「別の窓で 開きました」と 言わない（taiketsu 11-09 叩き直しの 止1） */
           ? (shareMsg(r, '領収書 ' + pi.receipt.no + ' のPDF') || akeJi(r, '領収書 ' + pi.receipt.no + ' のPDF'))
-          : (shareMsg(r, '領収書 ' + pi.receipt.no + ' のPDF') || '領収書 ' + pi.receipt.no + ' のPDFを作りました。'))
+          : (shareMsg(r, '領収書 ' + pi.receipt.no + ' のPDF') || ''))
           + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : ''));
       });
     }).catch(function (e) {
@@ -3236,8 +3243,7 @@
       host.innerHTML = '<p class="hint">入金の記録が読めませんでした（＝0件ではありません）。'
         + '一覧の「読み直す」を押すと、もう一度 取りにいきます。</p>';
     } else if (!list.length) {
-      host.innerHTML = '<p class="hint">まだ入金の記録がありません。下の欄から1回ぶんずつ足します（'
-        + '分けて払われた時は、そのぶん行が増えます）。</p>';
+      host.innerHTML = '<p class="hint">まだ入金の記録がありません。</p>';
     } else {
       var cb = choubo();
       host.innerHTML = list.map(function (r) {
@@ -3323,8 +3329,7 @@
 
     setText('pay-why', v.status === 'void'
       ? 'この請求書は取り消し済みです。入金は記録できません（すでに記録した分はそのまま残ります）。'
-      : '記録しても、すでに出した紙は変わりません（紙の繰越は発行した時の入金で固まっています）。'
-        + 'ここに足した分は、次にこの取引先へ出す請求書の「前回の残り」に効きます。');
+      : '');
     drawPayButton();
   }
 
@@ -3444,11 +3449,9 @@
     nyukinWoIreru(S.receipts);
     payMachiEgaku();
     if (!payNoMado(p.inv)) return;
-    var a = DOC.receiptAmountOf(p.rc.amount);
     if (row.deleted_at) box('pay-err', 'さっきの' + payNani(p.rc) + '（' + payGakuJi(p.rc) + '）は 記録の後に 消されています');
     else if (atode) box('pay-ok', 'さっきの' + payNani(p.rc) + '（' + payGakuJi(p.rc) + '）は 記録できていました');
-    // ★行の書き方とそろえる（行は「− 2,000 円 返金」なので、ここも「返金」と言う）
-    else box('pay-ok', p.rc.ymd + ' に ' + yen(Math.abs(a)) + ' 円 の' + payNani(p.rc) + 'を記録しました。');
+    else box('pay-ok', '');   /* 記録した 行が 上の 一覧に 出る */
   }
   /** 一覧に「分からない」入金の id が 在れば 決まり。返り＝1件でも 決まったか */
   function nyukinTsuita() {
@@ -3506,7 +3509,7 @@
       delete S.keshiMachi[id];
       nyukinWoIreru(S.receipts);
       payMachiEgaku();
-      if (payNoMado(vid)) box('pay-ok', '入金の記録を1件 消しました。');
+      if (payNoMado(vid)) box('pay-ok', '');
       return reloadReceipts();
     });
   }
@@ -3668,8 +3671,6 @@
         S.cur.lines[i] = r.line;
         S.dirty = true;
         renderLines(); recalc(); lockInputs();
-        box('edit-ok', '前に出した「' + item.name + '」から ' + r.filled.join('・')
-          + ' を入れました（違うときは そのまま直せます）。');
       });
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-del]'), function (b) {
@@ -3750,8 +3751,8 @@
      数え直した結果 g をそのまま渡す。ここで数え直さない＝二度数えて違う答えを出さない） */
   function gensenHintText(g, c) {
     if (!$('e-gensen-hint')) return;
-    if (!gensenOn()) { setText('e-gensen-hint', '相手（払う側）が源泉徴収する時に入れます。取引先ごとの既定は「設定」で決められます。'); return; }
-    if (!g || !g.on) { setText('e-gensen-hint', '源泉の対象になる行がまだありません（立替など対象外だけの時は掛かりません）。'); return; }
+    if (!gensenOn()) { setText('e-gensen-hint', ''); return; }
+    if (!g || !g.on) { setText('e-gensen-hint', '源泉の対象になる行がまだありません。'); return; }
     var t = null;
     try { t = currentTax(); } catch (e) { t = null; }
     /* ★説明も 控除の 後★（紙と 同じ payableOf に 控除を 渡す・2026-11-02）。前は 控除を 渡さず 紙 179,676 に 説明 197,150 の 形。
@@ -3802,22 +3803,18 @@
   function drawLeadHint() {
     var v = S.cur; if (!v || !$('e-lead-hint')) return;
     var auto = DOC.periodLabelOf(v.issue_ymd);
-    setText('e-lead-hint', ($('e-lead') && $('e-lead').value)
-      ? '打った言葉をそのまま紙に出します。'
-      : (auto ? '空のままなら「' + auto + '」と出ます（請求日の前月）。' : '請求日が読めないので、この行は出ません。'));
+    /* ★空の時に 出る 言葉は 欄の 薄い字で 見せる★（説明の 文は 出さない・12-25） */
+    if ($('e-lead')) $('e-lead').placeholder = auto || '';
+    setText('e-lead-hint', (($('e-lead') && $('e-lead').value) || auto)
+      ? '' : '請求日が読めないので、この行は出ません。');
   }
   /** 金額の入れ方を、打つ人の言葉で言う（★数字の意味を取り違えさせない★） */
   function drawTaxModeNote() {
     var v = S.cur; if (!v || !$('taxmode-note')) return;
     var inc = v.tax_mode === 'inclusive';
     setText('taxmode-note', inc
-      ? '金額は税込で入れています（中から消費税を出します）。変えるときは「細かく決める」から。'
-      : '金額は税抜で入れています（消費税を足します）。変えるときは「細かく決める」から。');
-    if ($('e-taxmode-hint')) {
-      setText('e-taxmode-hint', inc
-        ? '税込でいくら、が先に決まっている相手はこちら。入れた税込と合計は1円もずれません。'
-        : '単価や金額を税抜で持っている相手はこちら。');
-    }
+      ? '金額は税込で入れています。'
+      : '金額は税抜で入れています。');
   }
 
   /** 倉庫に残す合計。★grandTotal は「請求額」＝控除を引いた後★
@@ -4098,8 +4095,7 @@
     /* ★枠が0＝最後の紙は締めだけ★（控除や区分が多くて A4 を使い切っている）
        この時に「1枚の枠は 0 行」と出すと意味が通らないので、起きている事をそのまま書く。 */
     setText('pages-note', frame
-      ? ('明細 ' + n + ' 行 ＝ 紙は ' + pages + ' 枚になります（1枚の枠は ' + frame
-        + ' 行）。1枚に収めたい時は 枠を増やしてください。')
+      ? ('明細 ' + n + ' 行 ＝ 紙は ' + pages + ' 枚になります（1枚の枠は ' + frame + ' 行）。')
       : ('明細 ' + n + ' 行 ＝ 紙は ' + pages + ' 枚になります。控除や区分が多いので '
         + '最後の紙は 締めと振込先だけ になります。'));
     /* ★その場から飛べる★＝設定のどこを触ればよいか探させない */
@@ -4129,7 +4125,7 @@
     /* ★発行済みの 番号は 付け直さない★（2026-10-14 taiketsu A1）
        ＝倉庫が 種類・番号・発行した時刻を 凍らせている。付け直すと 請求日を 直しただけで ★保存が 落ちる★ */
     if (v.status && v.status !== 'draft') return Promise.resolve();
-    if (((v.data && v.data.noMode) || 'auto') !== 'auto') { setText('e-no-hint', '自分で決めた番号も「使用済み」として数えます。同じ番号は 二度 受け付けません。'); return Promise.resolve(); }
+    if (((v.data && v.data.noMode) || 'auto') !== 'auto') { setText('e-no-hint', ''); return Promise.resolve(); }
     var s = settings();
     var p = partnerById(v.partner_id);
     var code = (p && p.data && p.data.code) || '';
@@ -4150,7 +4146,7 @@
       // ★ふだん読むだけの欄にも入れる（番号は非同期に決まるので、ここで入れないと「（自動）」のまま）
       setText('e-no-view', no || '（作れません）');
       setText('e-no-hint', no
-        ? '「設定」で決めた形から作りました。同じ番号は 二度 出しません。'
+        ? ''
         : '番号が作れませんでした（請求日か取引先コードを確かめてください）。');
       /* ★番号は後から（非同期で）決まる★
          ここで塗り直さないと「発行する」が ★『請求番号が空です』と言ったまま灰色★ で残る。
@@ -4477,9 +4473,9 @@
   function shareMsg(o, yobi) {
     if (!o) return null;
     if (o.how === 'share') return o.cancelled
-      ? (yobi + 'の 送り先を 選ぶ 画面を 閉じました（送っていません）。')
-      : (yobi + 'を 渡しました（選んだ 先へ PDF と 何の紙かの 1行が 届きます）。');
-    if (o.how === 'need-tap') return yobi + 'が できました。下の「送る・印刷する」を 押すと LINE・メール・プリントを 選べます。';
+      ? (yobi + 'は まだ 送っていません。')
+      : '';
+    if (o.how === 'need-tap') return '';   /* 帯の［送る・印刷する］が 出ている */
     return null;
   }
   var lastPaperHtml = '';        /* ★最後に PDF に した 紙★（見張りが 中身を 見る為） */
@@ -4504,8 +4500,9 @@
   var pdfChu = null;
   function pdfChuHajime() {
     if (pdfChu) return false;
-    pdfChu = PDF_CHU_BTNS.map(function (id) {
-      var b = $(id); if (!b) return null;
+    /* 入金の 行の 領収書の 釦も 同じ（作成中の 箱を 出さない＝釦の 字だけが 知らせ） */
+    pdfChu = PDF_CHU_BTNS.map($).concat(Array.prototype.slice.call(document.querySelectorAll('[data-rcpdf],[data-rcp]'))).map(function (b) {
+      if (!b) return null;
       var moto = { b: b, d: b.disabled, t: b.innerHTML };   /* ★innerHTML で 戻す★＝<wbr>（決めた 折り所）を 落とさない（12-08 MIKIRE-ALL：戻した後 280px で 字の 途中で 割れた） */
       b.disabled = true; b.textContent = 'PDF作成中…';
       return moto;
@@ -4525,14 +4522,14 @@
   }
   /** ★緑（okId）と 赤（errId）を 同時に 出さない★（請求書・まとめ・領収書の 3つの 口・12-24 叩き直しの 止め）
    *  始める 時＝前の「作れませんでした」だけ 消す（保存や 発行の 失敗の 赤は 残す）。窓を 移っていても 残らない よう 箱は 全部 見る */
-  function pdfHajimeJi(okId, ji) {
+  function pdfHajimeJi(okId) {
     ['edit-err', 'lv-err', 'pay-err', 'bk-err'].forEach(function (id) {
       var el = $(id);
       if (el && /PDFが作れませんでした/.test(el.textContent || '')) { el.textContent = ''; show(el, false); }
     });
-    box(okId, ji);
+    box(okId, '');   /* ★作成中は ボタンの 字「PDF作成中…」だけ★（01-01 司さん「こんな説明いらん」） */
   }
-  /** 作れなかった 時＝「作っています…」を 消してから 言う */
+  /** 作れなかった 時＝緑を 消してから 言う */
   function pdfDameJi(okId, errId, e, nani) { box(okId, ''); box(errId, pdfDame(e, nani)); }
   /* ═══ 紙を 作る 間・帯の 間に 発行／取り消しが 済んだら その 紙は 渡さない（2026-12-25 件KAMIMON）═══
      PDF を 作る 間に「発行する」を 押すと 番号が N→N+1 に 進み、N の 紙が 客へ・台帳は N+1 に なった。
@@ -4570,10 +4567,10 @@
     lastPaperHtml = String(html || '');
     var PDF = global.SeikyuPdf;
     if (!PDF) { box(errId, 'PDFを作る部品が読めていません。画面を開き直してください。'); return; }
-    if (!pdfChuHajime()) { box(okId, 'PDFを作っています…（出来るまで 少し 待ってください）'); return; }
+    if (!pdfChuHajime()) return;
     /* how＝'open'（送る＝共有）／'view'（★未発行の 紙を 見るだけ＝共有に 渡さない★ 11-06）／'save'（落とす） */
     var open = (how === 'open' || how === 'view');
-    pdfHajimeJi(okId, yobi + 'を作っています…（字を紙に埋め込むので 少し待ちます）');
+    pdfHajimeJi(okId);
     PDF.build(html, { base: '../' }).then(function (bytes) {
       var bad = PDF.lastBadImages ? PDF.lastBadImages() : [];
       var miss = PDF.lastMissing ? PDF.lastMissing() : [];
@@ -4591,29 +4588,21 @@
         if (how === 'view') {
           /* ★共有の 画面に 出した（iPhone・iPad の 下書き）★＝まだ 発行していない 事を 言う。「送った」印は 付けない */
           if (r && (r.how === 'share' || r.how === 'need-tap')) {
-            box(okId, (r.cancelled
-              ? yobi + 'の 送り先を 選ぶ 画面を 閉じました（送っていません）。'
-              : r.how === 'need-tap'
-                ? yobi + '（' + (miruJi || '見るだけの 紙') + '）が できました。下の「送る・印刷する」を 押すと LINE・メール・プリントを 選べます。'
-                : yobi + '（' + (miruJi || '見るだけの 紙') + '）を 共有の 画面に 出しました。')
-              + '正式に 送る時は「発行する」を 押してから「印刷 / 送る」で 送ってください。'
+            box(okId, (r.cancelled ? yobi + 'は まだ 送っていません。' : '') + (miruJi || '見るだけの 紙') + 'です。'
               + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : '')
               + (bad.length ? '出せなかった絵が ' + bad.length + '件 あります' : ''));
             return;
           }
           box(okId, ((r && r.fellBack)
             ? 'この端末では 新しい窓が開けなかったので、' + yobi + '（' + (miruJi || '見るだけの 紙') + '）を 落としました。'
-            : (r && r.saved)
-              ? yobi + '（' + (miruJi || '見るだけの 紙') + '）を 作りました。'
-              : yobi + '（' + (miruJi || '見るだけの 紙') + '）を 開きました。')
-            + (/取り消/.test(miruJi || '') ? '取り消した 紙は 送れません。' : '送る時は「発行する」を 押してから「印刷 / 送る」で 送ってください。')
+            : (miruJi || '見るだけの 紙') + 'です。')
             + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : '')
             + (bad.length ? '出せなかった絵が ' + bad.length + '件 あります' : ''));
           return;
         }
         box(okId, (open
           ? (shareMsg(r, yobi) || akeJi(r, yobi))
-          : yobi + 'を作りました。')
+          : '')
           + (miss.length ? 'この字は 字体に無いので 〓 で出しました：' + miss.join('') : '')
           + (bad.length ? '出せなかった絵が ' + bad.length + '件 あります' : ''));
       });
@@ -4626,8 +4615,7 @@
    *  PC＝新しい 窓（印刷・保存・送るは その画面から）／スマホ＝保存（開いた 画面の 共有から）／窓を 止められた＝落とした */
   function akeJi(r, yobi) {
     if (r && r.fellBack) return 'この端末では 新しい窓が開けなかったので、' + yobi + 'を 落としました。（ブラウザの ポップアップの設定を 見てください）';
-    if (r && r.saved) return yobi + 'を 作りました（開いた 画面の 共有から 送る・プリント できます）。';
-    return yobi + 'を 別の窓で 開きました（印刷・保存・送るは その画面から できます）。';
+    return '';   /* 開いた・保存した＝見れば 分かる */
   }
 
   /* sumi＝共有（か 開く）が 済んだ 後に 呼ぶ（「送った」印）。やめた・帯で 待つ・作れなかった 時は 呼ばない */
@@ -4684,10 +4672,9 @@
     var oshita = kamiOshita(S.cur);
     var b = bookExcel(name, function () { return kamiMon(oshita); });
     if (b) {
-      box('edit-ok', '自社の Excel に 入れています…');
+      box('edit-ok', '');
       b.then(function (out) {
-        box('edit-ok', '自社の Excel に 入れて 出しました（書いたセル ' + out.wrote.length + '個'
-          + (out.skipped.length ? '／入れられなかった ' + out.skipped.length + '個' : '') + '）。');
+        if (out.skipped.length) box('edit-ok', '自社の Excel に 入れられなかった セルが ' + out.skipped.length + '個 あります。');
       }).catch(function (e) {
         if (e && e.kamiStop) { box('edit-ok', ''); shiraseObi(e.message); return; }
         if (e && e.dedStop) { box('edit-ok', ''); box('edit-err', e.message); return; }
@@ -4698,7 +4685,7 @@
     }
     var sheet = AOA.build(pi);
     OUT.excel(sheet, name)
-      .then(function () { box('edit-ok', name + ' を保存しました。'); })
+      .then(function () { box('edit-ok', ''); })
       .catch(function (e) { box('edit-err', 'Excelが出せませんでした（' + ((e && e.message) || 'error') + '）'); });
   }
 
@@ -4907,7 +4894,7 @@
   function ochita(cur, r) {
     cur = cur || {};
     r = r || {};
-    if (S.cur === cur) box('edit-ok', '');
+    if (S.cur === cur) { box('edit-ok', ''); zumiKesu('b-save'); }   /* 落ちた 帯と「保存しました」を 並べない */
     S.ochita = S.ochita || {};
     S.ochita[ochiKey(cur)] = { bun: hozonOchiBun(cur, r) + ' この直しは クラウドに 入っていないので、再読み込みすると 消えます。', dare: ochiDare(cur), v: JSON.parse(JSON.stringify(cur)) };
     drawOchita();
@@ -5014,6 +5001,7 @@
     if (!v.issue_ymd) { box('edit-err', '請求日を入れてください（下書きでも日付は要ります）。'); return Promise.resolve(); }
     if (!v.no) { box('edit-err', '請求番号が空です。「自動」に戻すか、自分で番号を入れてください。'); return Promise.resolve(); }
     box('edit-err', '');
+    zumiKesu('b-save');
     box('edit-ok', '');               // ★前の「保存しました」を 残さない★（落ちた時に 並んで 出ていた・taiketsu 10-14）
     var okuttaCur = S.cur;
     var okuttaKata = hozonKata(v);    /* ★送った 時の 中身★（返事を 待つ 間に 打った 字を 見分ける・taiketsu 止1） */
@@ -5042,11 +5030,7 @@
         S.dirty = false;
         owattaOboe(S.cur);             /* ★人が 保存を 終えた 1通★（次の「入力」は 白紙・owattaNoMama） */
       } else { S.dirty = true; jidoYoyaku(); }
-      /* ★言葉は 状態なりに★（2026-09-09 いつでも直せるように したので
-         発行済みを 直した時に「下書きを保存しました」と 出ると 嘘に なる）。 */
-      box('edit-ok', (S.cur.status === 'issued' ? '直した内容を 保存しました（番号 ' + (S.cur.no || '') + ' は そのままです）。'
-        : S.cur.status === 'void' ? '取り消し済みの 中身を 保存しました。'
-          : '下書きを保存しました。'));
+      zumi('b-save', S.cur.id);
       /* ★入金の かぶせが 出ている 間は 描かない★（止5＝入れ替えた 1通で 入力を 描き、lookMae も 消えた）。閉じた 時に payClose が 合計を 描き直す */
       return loadList({ ato: true }).then(function () { if (!payOpened()) fillEdit(); });
     }, function (e) { okuriOwari(okuttaCur); ochita(okuttaCur, { ok: false, reason: e && e.message }); });
@@ -5243,10 +5227,7 @@
         if (S.cur === hakko) S.dirty = false;
       } else if (S.cur === hakko) { S.dirty = true; jidoYoyaku(); }
       if (S.cur !== hakko) nokosu('発行の 返事を 待つ 間に 直したため', true);
-      box('edit-ok', (auto ? '紙を 出したので ' : '') + '請求書 ' + r.no + ' を発行しました。'
-        + (r.bumped ? '（同じ番号が先に使われていたので ' + r.bumped + ' つ進めました）' : '')
-        /* ★固まるのは 番号だけ★（中身は あとからでも 直せる） */
-        + ' 中身は あとからでも 直せます。');
+      box('edit-ok', r.bumped ? '同じ番号が先に使われていたので ' + r.bumped + ' つ進めました（' + r.no + '）。' : '');
       /* ★次の 一手★＝入力の［印刷 / 送る］（fillEdit → lockInputs が 発行済みで 出す・12-21 SLIM-A） */
       return loadList({ ato: DOC.docLabel(v.doc_type || 'invoice') + ' ' + r.no + ' の 発行は できています（一覧に 出るのは 読み込めてから です）。' }).then(function () { if (S.cur === hakko) fillEdit(); });
     }, function (e) {
@@ -5279,7 +5260,7 @@
       }
       v.status = 'void';               // ★送った 1通に 付ける★（返事の 前に 別の 1通を 開いても その 1通を「取り消し済」に しない・taiketsu 10-23）
       /* ★どの 1通を 取り消したかを 言う★（一覧から 別の 1通を 取り消すと、入力に 出ている 別の 1通の 上に「取り消しました。」だけが 残り、その 1通を 取り消したと 読めた・taiketsu 10-23） */
-      box('edit-ok', DOC.docLabel(v.doc_type || 'invoice') + ' ' + (v.no || '（未採番）') + ' を取り消しました。');
+      box('edit-ok', '');   /* 札が「取消済」に 変わる */
       return loadList({ ato: '取り消しは できています（一覧に 出るのは 読み込めてから です）。' }).then(function () { if (S.cur === v && S.gamen === v) fillEdit(); });   // ★欄に 出ている 1通の 時だけ 描く★（一覧から 別の 1通を 取り消すと 入金の 打ちかけが 消えた・taiketsu 10-23）
     });
   }
@@ -5493,8 +5474,7 @@
 
     var errs = COLS.validate(spec.items);
     box('col-err', errs.join(' '));
-    setText('col-why', '幅は ' + COLS.MIN_W + '〜' + COLS.MAX_W + ' の間だけ。並べた幅の比率で紙に割り付けるので、'
-      + '列を何本足しても紙からはみ出しません（今 ' + spec.items.length + ' 本／最大 ' + COLS.MAX_COLS + ' 本）。');
+    setText('col-why', '幅は ' + COLS.MIN_W + '〜' + COLS.MAX_W + ' の間・列は 今 ' + spec.items.length + ' 本／最大 ' + COLS.MAX_COLS + ' 本');
   }
 
   function afterColChange() {
@@ -5537,7 +5517,7 @@
     $('col-new').value = '';
     box('col-err', '');
     afterColChange();
-    box('col-ok', '「' + name + '」の列を足しました。金額と消費税は変わっていません。');
+    box('col-ok', '');
   }
   function resetCols() {
     var s = settings();
@@ -5547,7 +5527,7 @@
     spec.items = fresh.items; spec.widths = fresh.widths; spec.aligns = fresh.aligns;
     box('col-err', '');
     afterColChange();
-    box('col-ok', '「' + t.label + '」の既定の列に戻しました。');
+    box('col-ok', '');
   }
 
   /* ═══ 角印（会社の印） ═══
@@ -5585,8 +5565,7 @@
         if (!chk.ok) { box('seal-err', chk.reason); return false; }
         sealPending = next;
         fillSeal();
-        box('seal-ok', '前に 入れた 判子の 白い背景を 透かしました'
-          + '（白かった所 ' + r.shiro + '%）。「保存」を押すと 紙に 出ます。');
+        box('seal-ok', '判子の 白い背景を 透かしました。「保存」を押すと 紙に 出ます。');
         return true;
       });
     }).catch(function () { return false; });
@@ -5617,10 +5596,7 @@
     drawSetPaper();
     setText('seal-why', (sealGuess ? sealGuess.why + '（違う時は 上の数を 直してください）' : '')
       + '大きさは ' + DOC.SEAL_MIN_MM + '〜' + DOC.SEAL_MAX_MM + 'mm の間だけ（既定 '
-      + DOC.SEAL_DEFAULT_MM + 'mm）。'
-      /* ★同じ事を 2度 書かない★＝写真の 大きさ・撮り方は
-         ★カードの 上の 3つの 箇条書き★（index.html の .seal-tips）に 書いた。 */
-      + '発行した時の印は写しに残るので、あとで印を替えても出した紙は変わりません。');
+      + DOC.SEAL_DEFAULT_MM + 'mm）。');
     $('b-seal-clear').disabled = !(d.sealDataUrl || sealPending);
   }
 
@@ -5667,8 +5643,7 @@
     }
     show(img, free);
     if (!free) {
-      setText('seal-pos-why', 'いつもの場所（社名に重ねる）です。紙の絵を 押すか、'
-        + '下の欄に mm を入れると、そこへ動かせます。');
+      setText('seal-pos-why', 'いつもの場所（社名に重ねる）です。');
       img.removeAttribute('src');
       return;
     }
@@ -5679,8 +5654,7 @@
     img.style.height = (mm * py) + 'px';
     img.style.left = (sealXY.x * px) + 'px';
     img.style.top = (sealXY.y * py) + 'px';
-    setText('seal-pos-why', '紙の左から ' + sealXY.x + 'mm ／ 上から ' + sealXY.y + 'mm に押します。'
-      + 'つまんで動かすか、下の欄で 細かく決められます。');
+    setText('seal-pos-why', '紙の左から ' + sealXY.x + 'mm ／ 上から ' + sealXY.y + 'mm に押します。');
   }
   /** 紙の絵（本物の紙を そのまま縮めた物）。中身がまだ無い時は 見本の中身で描く。 */
   function sealPaperHtml(org, extra) {
@@ -5843,7 +5817,6 @@
         drawBookGrid(info, plan);
         drawBookSlots(plan);
         show($('book-acts'), true);
-        box('book-ok', '読みました。上の表で 当てた場所（色の付いたセル）を 確かめてください。');
       }).catch(function (e) {
         box('book-err', 'この Excel は 読めませんでした（' + (e && e.message) + '）。');
       });
@@ -5853,14 +5826,15 @@
   }
   function useBook() {
     if (!bookPending) { box('book-err', 'まだ Excel を読んでいません。'); return Promise.resolve(); }
+    zumiKesu('b-book-use');
     var b64 = bytesToB64(bookPending.bytes);
     return S.store.org.save({
       bookXlsx: b64, bookPlan: bookPending.plan, bookName: bookPending.name,
     }).then(function (r) {
       if (!r.ok) { box('book-err', '覚えられませんでした（' + r.reason + '）'); return; }
       S.org = Object.assign({}, S.org, { bookXlsx: b64, bookPlan: bookPending.plan, bookName: bookPending.name });
-      box('book-ok', 'この Excel を 会社の形として 覚えました。'
-        + '「Excelに書き出し」を押すと、この Excel に 値を入れて 出します。');
+      box('book-ok', '');
+      zumi('b-book-use');
     });
   }
   function clearBook() {
@@ -5870,7 +5844,7 @@
     return S.store.org.save({ bookXlsx: '', bookPlan: null, bookName: '' }).then(function (r) {
       if (!r.ok) { box('book-err', '消せませんでした（' + r.reason + '）'); return; }
       S.org = Object.assign({}, S.org, { bookXlsx: '', bookPlan: null, bookName: '' });
-      box('book-ok', 'Rakunallyの紙に 戻しました。');
+      box('book-ok', '');   /* 選んだ Excel の 欄が 消える */
     });
   }
   /** 覚えた Excel に 値を入れて 出す（覚えていなければ null＝今まで通り） */
@@ -5996,7 +5970,6 @@
     sealPending = url;
     sealGuess = null;
     fillSeal();
-    box('seal-ok', '下見に出しました。「保存」を押すと紙に出ます。');
     var SEAL = global.SeikyuSeal;
     if (!SEAL) return chk;
     /* ★そろえて 当て終わるのを 待てる形で返す★（見張りが「その後」を見られるように） */
@@ -6020,9 +5993,7 @@
     return SEAL.prepare(url).then(function (r) {
       if (sealPending !== url) return null;         // 途中で 別の画像に替えられていたら 捨てる
       var next = (r && r.dataUrl) || url;
-      var did = (r && r.did) || [];
       if (next !== url) { sealPending = next; fillSeal(); }
-      if (did.length) box('seal-ok', did.join('／') + '。「保存」を押すと紙に出ます。');
       return SEAL.guessFromUrl(next).then(function (g) {
         if (sealPending !== next && sealPending !== url) return;
         sealGuess = g;
@@ -6044,12 +6015,14 @@
       patch.sealDataUrl = sealPending;
     }
     box('seal-err', '');
+    zumiKesu('b-seal-save');
     return S.store.org.save(patch).then(function (r) {
       if (!r.ok) { box('seal-err', '保存できませんでした（' + r.reason + '）'); return; }
       S.org = orgYomu(r.data);
       sealPending = null;
       fillSeal();
-      box('seal-ok', '保存しました。次に発行する紙から この印で刷ります。');
+      box('seal-ok', '');
+      zumi('b-seal-save');
     });
   }
 
@@ -6061,7 +6034,7 @@
       if (!r.ok) { box('seal-err', '消せませんでした（' + r.reason + '）'); return; }
       S.org = orgYomu(r.data);
       fillSeal();
-      box('seal-ok', '角印を消しました。');
+      box('seal-ok', '');
     });
   }
 
@@ -6354,6 +6327,7 @@
       p.setAttribute('inert', '');
     } else p.removeAttribute('inert');
     p.style.pointerEvents = on ? 'none' : '';
+    zumiKesu('b-set-save');
     $('b-set-save').textContent = on ? '保存しています' : '保存';
   }
   /** 設定を 開いた 時の 知らせ */
@@ -6503,7 +6477,7 @@
       if (pick === mae.template) {
         S.org.invoiceTemplate = pick;
         S.org.invoiceTemplateAt = new Date().toISOString();
-        box('col-ok', '「' + TPL.getOrDefault(pick).label + '」で 出します（前に 別の紙で 出した 相手にも この紙を 使います）。');
+        box('col-ok', '');
         return;
       }
       var maeCols = mae.cols ? COLS.normalizeSpec(mae.cols) : null;
@@ -6517,10 +6491,7 @@
       drawSetTpl(pick);
       renderColEditor();
       dedRowsShow();
-      box('col-ok', colsUndo
-        ? '「' + TPL.getOrDefault(pick).label + '」の 列に 変えました。'
-          + '前に 自分で 決めていた 列は 下の「前の列に戻す」で そのまま 返せます。'
-        : '「' + TPL.getOrDefault(pick).label + '」の 列に 変えました。');
+      box('col-ok', '');
       var u = $('b-col-undo'); if (u) u.style.display = colsUndo ? '' : 'none';
     }, false);
   }
@@ -6539,7 +6510,7 @@
     colsUndo = null;
     drawSetTpl(S.org.invoiceTemplate);
     renderColEditor();
-    box('col-ok', '前の 列に 戻しました。');
+    box('col-ok', '');
     var u = $('b-col-undo'); if (u) u.style.display = 'none';
   }
 
@@ -6547,9 +6518,10 @@
   function rowsHint() {
     var r = rowsSetting($('s-rows').value);
     var d = rowsSetting($('s-dedrows').value);
-    var txt = '空のままなら 既定（控除を出さない紙 ' + PAPER.PAPER_ROWS + ' 行 ／ 出す紙 '
-      + PAPER.PAPER_ROWS_DED + ' 行 ／ 控除の枠 ' + PAPER.DEDUCT_ROWS + ' 行）で刷ります。'
-      + 'この数は A4 1枚に載るところまで実際に測った数です。';
+    /* 空の時の 既定の数＝欄の 薄い字（数の 持ち主は 紙の lib） */
+    $('s-rows').placeholder = String(PAPER.PAPER_ROWS);
+    $('s-dedrows').placeholder = String(PAPER.DEDUCT_ROWS);
+    var txt = '';
     /* ★1枚に載る数には 物理の上限がある★（紙は A4 固定）。
        大きい数を入れても そこで頭打ちにして、残りは2枚目に送る（黙って切らない）。 */
     if (r !== null && r > PAPER.PAPER_ROWS) {
@@ -6560,7 +6532,7 @@
       txt += ' 控除の枠を増やすと、その分 明細に載る行が減ります。';
     }
     if (r === 0) txt += ' 明細の枠 0 ＝ 枠を作らず、打った行の数だけ刷ります。';
-    setText('s-rows-note', txt);
+    setText('s-rows-note', txt.trim());
     drawSetPaper();                         /* ★行数を打ったら 紙も 変える★ */
   }
 
@@ -6569,7 +6541,7 @@
     var errs = DOC.validateNumbering({ format: f, resetYearly: reset, partnerCode: 'A001' });
     var fd = DOC.NUMBER_FORMATS.filter(function (x) { return x.key === f; })[0];
     setText('s-format-hint', errs.length ? errs.join(' ')
-      : (fd ? fd.label + '＝' + fd.sample + '。' : '') + '「取引先＋年月＋連番」を選ぶ時は、下の欄で取引先コードを入れてください（空のままだと番号を作りません）。');
+      : (fd ? fd.label + '＝' + fd.sample + '。' : ''));
   }
 
   /* ═══ ★取引先を1問ずつ聞く★（司さん 2026-08-16「聞いてあげる。埋めさせない。」）═══
@@ -6623,7 +6595,7 @@
     var p = ptAskPartner(where);
     if (!p) {
       return where === 'set'
-        ? '<p class="hint">上で相手を選ぶと、決まっていない事だけを 1問ずつ聞きます。</p>'
+        ? ''
         : '';
     }
     var d = (p.data || {});
@@ -6643,7 +6615,6 @@
       h += '<p class="pask-fin">この相手のことは ぜんぶ決まっています。</p>';
     } else {
       h += '<div class="pask-q"><div class="pask-qt">' + esc(q.q) + '</div>';
-      if (q.hint) h += '<p class="pask-hint">' + q.hint.replace(/★/g, '') + '</p>';
       if (q.guess) {
         h += '<div class="pask-guess">当てました：<b>' + esc(ptGuessLabel(q)) + '</b>'
           + '<button class="pask-why btn-ghost" type="button" data-pask-why="' + esc(q.key) + '">なぜ？</button></div>';
@@ -6689,7 +6660,7 @@
 
     var answered = r.list.filter(function (x) { return x.done; });
     if (answered.length) {
-      h += '<div class="pask-done"><div class="pask-done-h">答えた物（押すと直せます）</div>'
+      h += '<div class="pask-done"><div class="pask-done-h">答えた物</div>'
         + answered.map(function (x) {
           var res = ptResultOf(x, d);
           return '<button class="pask-d" type="button" data-pask-again="' + esc(x.key) + '">'
@@ -6746,7 +6717,6 @@
     if (!q) { h += '<p class="pask-fin">この1通のことは ぜんぶ決まっています。</p>'; }
     else {
       h += '<div class="pask-q"><div class="pask-qt">' + esc(q.q) + '</div>';
-      if (q.hint) h += '<p class="pask-hint">' + esc(q.hint) + '</p>';
       if (q.guess) {
         h += '<div class="pask-guess">当てました：<b>' + esc(q.guess.value) + '</b>'
           + '<button class="pask-why btn-ghost" type="button" data-iask-why="' + esc(q.key) + '">なぜ？</button></div>';
@@ -6767,7 +6737,7 @@
     /* 答えた物＝押すと 聞き直せる（その場の返しも 出す） */
     var done = r.list.filter(function (x) { return x.done; });
     if (done.length) {
-      h += '<div class="pask-done"><div class="pask-done-h">答えた物（押すと直せます）</div>'
+      h += '<div class="pask-done"><div class="pask-done-h">答えた物</div>'
         + done.map(function (x) {
           var now = (x.key === 'subject') ? ((S.cur.data && S.cur.data.subject) || '') : (S.cur.due_ymd || '');
           var res = x.q.result ? x.q.result(now) : '';
@@ -6852,7 +6822,6 @@
     if (!q) { h += '<p class="pask-fin">紙の作りは ぜんぶ決まっています。</p>'; }
     else {
       h += '<div class="pask-q"><div class="pask-qt">' + esc(q.q) + '</div>';
-      if (q.hint) h += '<p class="pask-hint">' + esc(q.hint) + '</p>';
       if (q.guess) {
         h += '<div class="pask-guess">当てました：<b>' + esc(String(q.guess.value)) + '</b>'
           + '<button class="pask-why btn-ghost" type="button" data-paskp-why="' + esc(q.key) + '">なぜ？</button></div>';
@@ -6903,7 +6872,7 @@
     var okm = Object.assign({}, (S.org && S.org.paperAskOk) || {});
     okm[key] = true;
     S.org = Object.assign({}, S.org || {}, { paperAskOk: okm });
-    box('col-ok', q.result ? q.result(val) : '');
+    box('col-ok', '');
     fillSettings();
     renderPaperAsk();
     savePaperAsk();
@@ -7138,8 +7107,7 @@
     var chosen = SCOPE.partnerPaper(p).banks;
     if (!all.length) {
       host.innerHTML = '';
-      setText('s-pbanks-why', '会社の設定に 口座が まだ ありません。'
-        + '「会社の設定」の お振込先に 入れると、ここで 相手ごとに 選べます。');
+      setText('s-pbanks-why', '会社の設定に 口座が まだ ありません。');
       return;
     }
     host.innerHTML = all.map(function (line, i) {
@@ -7166,13 +7134,12 @@
       why += '会社の設定から 消えた口座が ' + pick.missing.length + ' あります（出しません）：'
         + pick.missing.join(' ／ ') + '';
     }
-    why += ' 1つも 選ばないと 全部 出します（紙から 振込先が 消えないように）。';
     /* ★紙の 上の 行で 数える★（長い 口座は 名義が 2行目に なる＝口座の 数より 行が 多い・2026-10-13） */
     var gyo = PAPER.bankKumi(pick.lines).length;
     if (gyo > PAPER.BANK_ROWS_FREE) {
       why += ' 振込先が 紙の 上で ' + gyo + '行 なので 明細に使える行が '
         + (PAPER.maxRowsOf(false, 0, 0, PAPER.BANK_ROWS_FREE) - PAPER.maxRowsOf(false, 0, 0, gyo))
-        + ' 減ります（紙から 字が 切れないように）。';
+        + ' 減ります。';
     }
     setText('s-pbanks-why', why);
   }
@@ -7199,7 +7166,7 @@
     var moto = own ? ptColsTpls(pp) : [];
     setText('s-pcols-hint', !own ? '今は 会社の既定の列です。'
       : (moto.indexOf(imaT) >= 0)
-        ? ('この相手だけの列です（' + pp.cols.items.length + '本）。下の「明細の列」で 直せます。')
+        ? ('この相手だけの列です（' + pp.cols.items.length + '本）。')
         : ('この相手だけの列（' + pp.cols.items.length + '本）は'
           + (moto.length ? '「' + TPL.getOrDefault(moto[0]).label + '」の 紙の為の 列なので、' : ' どの様式にも 合わないので、')
           + '今の紙「' + TPL.getOrDefault(imaT).label + '」では 使わず、様式の 列で 出します（消してはいません'
@@ -7247,7 +7214,6 @@
       });
     }
     var mada = e.j === 'mada' || e.j === 'dame';
-    box('s-pt-tpl-ok', (e.j === 'sumi' && S.ptSumiMise === pid) ? '紙の様式を保存しました。' : '');
     box('s-pt-tpl-err', e.j === 'dame' ? '保存できませんでした（' + e.why + '）。もう一度押してください。' : e.j === 'fumei' ? PT_FUMEI : '');
     show($('s-pt-tpl-btns'), aki || mada);
     show($('b-pt-tpl-modosu'), aki && (own || zenkai));
@@ -7256,6 +7222,7 @@
     $('b-pt-tpl-save').disabled = chu || !mada;      /* 選んで いない 時は しまう 物が 無い */
     $('b-pt-tpl-modosu').disabled = chu;
     if ($('b-pt-save')) $('b-pt-save').disabled = !p || chu;
+    ptSaveJi();
   }
 
   /* ═══ ★取引先の 紙の 様式＝選ぶ・しまう・名を 出す★（TPL-AITE・定め sadame_tpl_aite_v5.md）═══ */
@@ -7320,7 +7287,7 @@
       if (!e) return p;
       if (e.j === 'sumi' && ban > e.sumiBan) {
         var pp = SCOPE.partnerPaper(p);
-        if (S.ptSumiMise === p.id && ((pp.template || '') !== e.id || pp.templateAt !== e.at)) S.ptSumiMise = '';
+        if ($('s-partner') && $('s-partner').value === p.id && ((pp.template || '') !== e.id || pp.templateAt !== e.at)) zumiKesu('b-pt-tpl-save');
         return p;
       }
       return Object.assign({}, p, { data: Object.assign({}, p.data || {}, ptTplKasane(p.data, e.id, e.at)) });
@@ -7335,7 +7302,7 @@
       var e = S.ptErabi[pid];
       if (e && e.at === at && e.j !== 'sumi') {
         e.j = j; e.why = why || '';
-        if (j === 'sumi') { e.sumiBan = ptBan; S.ptSumiMise = ($('s-partner') && $('s-partner').value === pid) ? pid : S.ptSumiMise; }
+        if (j === 'sumi') { e.sumiBan = ptBan; if ($('s-partner') && $('s-partner').value === pid) zumi('b-pt-tpl-save'); }
       }
       ptTplEgaku();
     };
@@ -7396,8 +7363,8 @@
     var betsu = (S.partners || []).filter(function (p) { return ptTplNa(p.id); }).map(function (p) {
       return ((p.data && p.data.name) || '(名称未設定)') + '＝「' + ptTplNa(p.id) + '」';
     });
-    setText('s-tpl-pt', 'ここは 会社の既定です。取引先ごとに 別の紙にも できます（上の「取引先」で 相手の札を 開く）。'
-      + (betsu.length ? ' 今 別の紙の取引先：' + betsu.join('／') : ' 今は どの取引先も 会社の既定の紙です。'));
+    setText('s-tpl-pt',
+      (betsu.length ? '今 別の紙の取引先：' + betsu.join('／') : '今は どの取引先も 会社の既定の紙です。'));
   }
   /** この相手だけの列を 作る（★会社の今の列を 写してから 直す★＝白紙から作らせない） */
   function partnerColsOwn(on) {
@@ -7452,6 +7419,7 @@
       's-ptpl', 's-prows', 's-psubject'].forEach(function (x) { if ($(x)) $(x).disabled = !on; });
     ['b-pcols-own', 'b-pcols-clear'].forEach(function (x) { if ($(x)) $(x).disabled = !on; });
     $('b-pt-save').disabled = !on || !!S.ptOkuri[id];
+    ptSaveJi();
   }
 
   /* ═══ ★設定を 3つに 分ける★（司さん 2026-10-23 ⑥「設定の中身も 代行請求書アプリのように 分かりやすく、
@@ -7509,7 +7477,7 @@
     var host = $('pt-cards'); if (!host) return;
     ptPark();
     if (!S.partners.length) {
-      host.innerHTML = '<p class="hint">取引先は まだ ありません。下に 会社名を 入れて 足してください。</p>';
+      host.innerHTML = '<p class="hint">取引先は まだ ありません。</p>';
       ptShitami();
       return;
     }
@@ -7571,7 +7539,7 @@
         /* ★一覧の 絞り込みも その場で 描き直す★（足す・戻すと 同じ・2026-12-20＝消しても 開き直すまで 残っていた。
            出した 請求書が 在る 相手は 絞り込みに 残る＝drawListPartners の 決まり どおり） */
         try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }
-        box('pt-list-ok', '「' + nm + '」を取引先から削除しました（出した請求書は残ります）。');
+        box('pt-list-ok', '');
       });
     }).catch(function (e) {
       box('pt-list-err', '削除できませんでした（' + ptWhy(e && e.message) + '）。もう一度 押してください。');
@@ -7695,7 +7663,7 @@
     var ichi = ptIchi(hd);
     if (sel) sel.value = id || '';
     /* ★別の 相手へ 移ったら 前の 相手の「保存しました」を 残さない★（返事を 待って いる 相手に 戻ったら その 知らせを 出す） */
-    if (mae !== (id || '')) { box('pt-ok', ptOkuriJi(id, false)); S.ptDame = {}; ptErrKaku('', ''); S.ptSumiMise = ''; }
+    if (mae !== (id || '')) { box('pt-ok', ''); S.ptDame = {}; ptErrKaku('', ''); zumiKesu('b-pt-tpl-save'); zumiKesu('b-pt-save'); }
     fillPartnerForm(id || '');
     renderPtAsk();
     ptCardsSync();
@@ -7814,7 +7782,7 @@
         renderPtCards();
         ptOpen(g.id);
         try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }
-        box('pt-list-ok', '「' + name + '」を 前の 取引先に 戻しました（前の 請求書・入金・繰越が 続きます）。');
+        box('pt-list-ok', '');
         return true;
       });
     }).catch(function (e) {
@@ -7833,7 +7801,7 @@
         try { drawListPartners(); } catch (e) { /* 一覧が 無い 画面でも 止めない */ }
         box('pt-list-ok', r.already
           ? '「' + name + '」は もう在ったので、その相手を開きました。'
-          : (okMsg || ('「' + name + '」を足しました。開いた札の中で 1問ずつ聞きます。')));
+          : (okMsg || ''));
         return true;
       });
     }).catch(function (e) {
@@ -7844,9 +7812,8 @@
   /** ★打った その場で 形を見る★（通信しない・国税庁のサイトは叩かない） */
   function ptInvoiceHint() {
     var el = $('s-pinvoice'), h = $('s-pinvoice-hint'); if (!el || !h) return;
-    var base = '紙には出ません（適格請求書に要るのは 出す側＝自社の登録番号です）。控えとして持っておく欄です。';
     var chk = TOROKU.check(el.value);
-    h.textContent = (chk.level === 'empty') ? base : (chk.msg + '　' + base);
+    h.textContent = (chk.level === 'empty') ? '' : chk.msg;
     h.className = 'hint' + (chk.ok ? '' : ' bad-t');
   }
 
@@ -7854,9 +7821,9 @@
      設定を 3つに 分けた（⑥）ので、自社情報の「保存」が テンプレートの 欄（繰越・取り消した入金・税・番号…）まで
      黙って しまっていた＝見えていない 変えかけが 倉庫に 入る。倉庫は 渡した 欄だけ 重ねる（suite-data）＝お振込先だけ 渡す。 */
   function saveBankOnly() {
-    /* ★知らせは お振込先の 札（bank-ok／bank-err）だけ★（taiketsu ⑤⑥ 3回目 止1）
+    /* ★知らせは お振込先の 札（ボタンの 字と bank-err）だけ★（taiketsu ⑤⑥ 3回目 止1）
        テンプレートの 欄の set-ok に「保存しました。」を 書くと、まだ しまっていない 様式も しまったと 読めた */
-    box('bank-ok', ''); box('bank-err', '');
+    box('bank-err', ''); zumiKesu('b-bank-save');
     var okuru = $('s-bank').value;
     return S.store.org.save({ bank: okuru }).then(function (r) {
       if (!r.ok) { box('bank-err', '保存できませんでした（' + ptWhy(r.reason) + '）'); return; }
@@ -7864,7 +7831,7 @@
          テンプレートで 選んで まだ しまっていない 様式・列（手元の S.org にだけ 在る）が 黙って 元に 戻った。
          返りに bank が 無い 時は ★送った 値★（待つ 間に 打った 字では ない） */
       S.org = Object.assign({}, S.org || {}, { bank: (r.data && r.data.bank !== undefined) ? r.data.bank : okuru });
-      box('bank-ok', '保存しました。');
+      zumi('b-bank-save');
     });
   }
   function saveSettings() {
@@ -7907,7 +7874,8 @@
       /* ★触って いない 設定が 替わったら 名を 言う★（請求額が 変わる 物が 黙って 替わらない） */
       var kawatta = SET_KUMI.filter(function (k) { return !(k[0] in okuru) && !setOnaji(ima[k[0]], setHikae[k[0]]); }).map(function (k) { return k[1]; });
       box('set-err', '');
-      box('set-ok', '保存しました。' + (kawatta.length ? '別の端末で変わった設定に合わせました（' + kawatta.join('・') + '）。' : ''));
+      zumi('b-set-save');
+      box('set-ok', kawatta.length ? '別の端末で変わった設定に合わせました（' + kawatta.join('・') + '）。' : '');
     });
     return chu.p;
   }
@@ -7997,16 +7965,22 @@
     return out;
   }
 
-  /* 返事を 待って いる 相手の 知らせ。送信中＝緑の 枠（失敗では ない）・無返事＝赤い 枠 */
-  function ptOkuriJi(id, aka) {
+  /* 返事を 待って いる 相手の 知らせ。送信中＝ボタンの 字（ptSaveJi）・無返事＝赤い 枠 */
+  function ptOkuriJi(id) {
     var c = S.ptOkuri[id];
-    return (c && !!c.aka === aka && c.ji) || '';
+    return (c && c.aka && c.ji) || '';
+  }
+  /* 「この取引先を保存」の 返事待ち（今 開いて いる 相手の 分）は ボタンの 字で 見せる（zen＝札 全部の 保存） */
+  function ptSaveJi() {
+    var b = $('b-pt-save'), c = S.ptOkuri[($('s-partner') || {}).value]; if (!b) return;
+    if (c && c.zen && !c.aka) { zumiKesu('b-pt-save'); b.textContent = '保存しています'; }
+    else if (b.textContent === '保存しています') b.textContent = 'この取引先を保存';
   }
   /* ★赤い 枠は 相手ごとに 持つ★＝後から 着いた 別の 相手の 成功・失敗で、前の 相手の 失敗を 消さない（TPL-AITE S1） */
   function ptErrKaku(kagi, ji) {
     if (ji) S.ptDame[kagi] = ji; else delete S.ptDame[kagi];
     var out = Object.keys(S.ptDame).map(function (k) { return S.ptDame[k]; });
-    var ima = ptOkuriJi($('s-partner').value, true);
+    var ima = ptOkuriJi($('s-partner').value);
     if (ima && out.indexOf(ima) < 0) out.push(ima);
     box('pt-err', out.join(' '));
   }
@@ -8047,15 +8021,19 @@
       chu.aka = true;
       if ($('s-partner').value === id) box('pt-ok', '');
       ptErrKaku(id, chu.ji);
+      ptSaveJi();
     });
-    S.ptOkuri[id].ji = na + 'を 保存しています。';
-    box('pt-ok', S.ptOkuri[id].ji);
+    box('pt-ok', '');
+    S.ptOkuri[id].zen = true;
+    ptSaveJi();
     return kekka.then(function (r) {
+      ptSaveJi();
       if (!r.ok) { if ($('s-partner').value === id) box('pt-ok', ''); ptErrKaku(id, na + 'を 保存できませんでした（' + r.ji + '）。もう一度押してください。'); return; }
       var ima = $('s-partner').value;
       /* 今 開いて いる 相手も 返事待ちなら その 知らせは 残す */
       ptErrKaku(id, '');
-      box('pt-ok', (ima === id ? '' : na + 'を ') + '保存しました。' + (chk.level === 'digit' ? '（' + chk.msg + '）' : '') + ptOkuriJi(ima, false));
+      if (ima === id) zumi('b-pt-save');
+      box('pt-ok', chk.level === 'digit' ? (ima === id ? '' : na + '：') + chk.msg : '');
       return ptYomu().then(function () { renderPtAsk(); kamiYoyaku(); }, function (e) {
         /* 保存は 出来て いる＝読み直しだけ 落ちた。打った 字の まま 残す */
         console.error('★保存した 後の 取引先の 読み直しに 失敗しました★', e);
@@ -8558,10 +8536,9 @@
     /* ★お振込先は 自社情報へ 移した★（2026-10-23 ⑥）＝しまう 道は 前と 同じ saveSettings 1本。
        知らせは ★押した 所（お振込先の 札）に 出す★（隣の 切り替えの 箱に 書いても 読めない）。 */
     if ($('b-bank-save')) $('b-bank-save').onclick = function () {
-      /* ★落ちた 時は 成功の 字を 出さない★（taiketsu 10-23 止3）＝saveBankOnly が bank-ok／bank-err に 直に 書く */
+      /* ★落ちた 時は 成功の 字を 出さない★（taiketsu 10-23 止3）＝赤い 字が 出れば box が ボタンの 字を 戻す */
       return saveBankOnly().then(function () {}, function (er) {
         box('bank-err', '保存できませんでした（' + ptWhy(er && er.message) + '）');
-        box('bank-ok', '');
       });
     };
     $('b-pt-save').onclick = function () { return savePartner(); };

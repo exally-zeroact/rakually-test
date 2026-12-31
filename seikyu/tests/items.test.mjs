@@ -148,9 +148,7 @@ if (JSDOM) {
     eq(ln.price, '32000', '★単価が 入っていない★');
     eq(ln.unit, '式', '★単位が 入っていない★');
     eq(ln.qty, '1', '★数量が 入っていない★');
-    const t = ((doc.getElementById('edit-ok') || {}).textContent || '');
-    ok(/運転代行/.test(t) && /入れました/.test(t), '★何を入れたかを 言っていない★：' + t);
-    console.log('     ' + t);
+    eq((doc.getElementById('edit-ok') || {}).textContent || '', '', '★欄を 見れば 分かる 事を 箱で 言っている★');
   });
 
   await T('★⑩ 打ってある単価は 上書きしない（実UI）', () => {
