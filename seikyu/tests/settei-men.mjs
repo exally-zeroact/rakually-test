@@ -15,7 +15,7 @@ const hirou = (re) => { const m = re.exec(app); if (!m) { console.log('✗ 字�
 const KUMI = [...hirou(/var SET_KUMI = \[([\s\S]*?)\];/).matchAll(/', '([^']+)'\]/g)].map((m) => m[1]);
 if (!FU || KUMI.length !== 10) { console.log('✗ setFusagu か 組の 名が 見つからない ' + KUMI.length); process.exit(1); }
 const JI = [['set-err', hirou(/'(保存できたか、まだ分かりません。[^']+)'/)], ['set-err', hirou(/'(前の保存ができていません。[^']+)'/)],
-  ['set-err', hirou(/ji: '(自社の情報が読めていません。[^']+)'/)], ['set-ok', '保存しました。' + hirou(/'(別の端末で変わった設定に合わせました（)'/) + KUMI.join('・') + '）。']];
+  ['set-err', hirou(/ji: '(自社の情報が読めていません。[^']+)'/)], ['set-ok', hirou(/'(別の端末で変わった設定に合わせました（)'/) + KUMI.join('・') + '）。']];
 const CSS = ['css/rakunally-ui.css', 'seikyu/css/app.css', 'css/botan-takasa.css'].map(yomu).join('\n');
 const HTML = yomu('seikyu/index.html').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]*>/g, '').replace('</head>', () => '<style>' + CSS + '</style></head>').replace('<div id="app" hidden>', '<div id="app">');
 const HABA = [[280, 653], [320, 568], [360, 740], [390, 844], [440, 956], [844, 390], [1280, 800]];
@@ -32,7 +32,7 @@ async function hakaru(b, k) {
   await pg.setContent(HTML.replace('</head>', () => '<style>' + ((k && k.css) || '') + '</style></head>'));
   await pg.evaluate((src) => {
     window.$ = (id) => document.getElementById(id);
-    window.setFusagu = new Function(src + '; return setFusagu;')();
+    window.setFusagu = new Function('function zumiKesu() {}' + src + '; return setFusagu;')();   /* 「保存しました」を 戻す 部品は hozon-ji が 見る */
     document.querySelectorAll('.screen').forEach((e) => { e.classList.toggle('on', e.id === 'scr-set'); if (e.id !== 'scr-set') e.style.display = 'none'; });
     $('scr-set').style.display = 'block';
     document.querySelectorAll('#scr-set .set-panel').forEach((p) => p.classList.toggle('on', p.id === 'set-p-tpl'));

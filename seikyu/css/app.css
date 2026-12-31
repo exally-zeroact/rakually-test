@@ -956,3 +956,10 @@
 
 /* ★12-21 SLIM-A★ 確認の 箱の 2段目（納品書・Excel）は［印刷 / 送る］から 間を 空ける（共有から 戻った 指が 当たらない） */
 .lv-modal .lv-row2 { margin-top: 18px; }
+
+/* 今の値・警告だけを 入れる欄＝空の 時は 隙間も 取らない */
+.hint:empty { display: none; }
+
+/* 「保存」→「保存しています」「保存しました」に 替わっても 幅が 動かない */
+.btn-zumi { min-width: calc(7em + 34px); }
+#b-pt-save { min-width: calc(8em + 34px); }

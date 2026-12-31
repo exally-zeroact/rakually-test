@@ -80,7 +80,7 @@ await new Promise((r) => setTimeout(r, 120));
 
 T('★① 金額を1つも入れずに 下書きが 保存できる', () => {
   eq(((doc.getElementById('edit-err') || {}).textContent || ''), '', '★赤が 出ている★');
-  ok(/下書きを保存しました/.test((doc.getElementById('edit-ok') || {}).textContent || ''), '★保存したと 言っていない★');
+  ok(/^保存しました$/.test((doc.getElementById('b-save') || {}).textContent || ''), '★保存したと 言っていない★');
   eq(DB.length, 1, '倉庫に 入っていない');
 });
 

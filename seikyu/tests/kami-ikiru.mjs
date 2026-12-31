@@ -294,12 +294,13 @@ await TA('下書きを保存した後も 紙は 出たまま（同じ1通で 消
   /* ★保存の 描き直し（loadList の 後の fillEdit）は 120ms より 後に 来る★＝20/120ms だけ 見ると
      「同じ1通でも 毎回 空にする」が 空振り（11-06 [04ed3e] --waza 7/8）。落ち着くまで 10ms おきに 見る */
   const t0 = Date.now();
-  let kara = -1;
+  let kara = -1, shimatta = false;   /* 「保存しました」は 2秒で 戻る＝出た 事を 途中で 見る */
   while (Date.now() - t0 < SETTLE * 3) {
+    if ($('b-save').textContent === '保存しました') shimatta = true;
     if (omote() === '' && kara < 0) kara = Date.now() - t0;
     await sleep(10);
   }
-  ok(/保存しました/.test(($('edit-ok') && $('edit-ok').textContent) || ''), '保存が 終わっていない（描き直しまで 見ていない）');
+  ok(shimatta, '保存が 終わっていない（描き直しまで 見ていない）');
   ok(kara < 0, '保存の 後 ' + kara + 'ms に 紙が 空に なった（同じ1通なのに 白く 跳ぶ）');
   ochitsuita('保存の後');
 });

@@ -491,7 +491,7 @@ async function run(label, appSrc, repSrc) {
   });
 
   /* ⑫ taiketsu 10-24 8回目＝上の 枠・説明の 式・集計の 言葉・Excel の 差し引きの 列 */
-  await T('⑫ 上の 枠は 差し引きが ある 月だけ 4つ＝請求 ＋ 赤伝で差し引き − 入金 ＝ 残額（10月）／説明の 式も 同じ 向き', async () => {
+  await T('⑫ 上の 枠は 差し引きが ある 月だけ 4つ＝請求 ＋ 赤伝で差し引き − 入金 ＝ 残額（10月）', async () => {
     doc.querySelector('.bn[data-scr="scr-bill"]').click(); await new Promise((r) => setTimeout(r, 60));
     doc.querySelector('#scr-bill [data-bseg="report"]').click();
     const sel = doc.getElementById('bk-rep-month'); sel.value = '2026-10'; sel.dispatchEvent(new doc.defaultView.Event('change'));
@@ -501,7 +501,7 @@ async function run(label, appSrc, repSrc) {
     doc.querySelector('#scr-bill [data-bseg="invoice"]').click();
     ok('赤伝で差し引き' in waku, '★差し引きの 枠が 無い★ ' + JSON.stringify(waku));
     eq(waku['請求'] + waku['赤伝で差し引き'] - waku['入金'], waku['残額'], '★枠が 足し算で 合わない★ ' + JSON.stringify(waku));
-    ok(/残り＝請求 ＋ 赤伝で差し引き − 入金/.test(hint), '★説明の 式★');
+    ok(!/残り＝請求/.test(hint), '★説明の 式が 戻っている（12-25 に 消した・式は 上の 枠の 足し算で 見る）★');
   });
   await T('⑫ 集計の 言葉＝残り 0 の 月は 入金済（G2・G10）／0円で 入金も 差し引きも 無い 紙は 一覧も 集計も 未入金', async () => {
     for (const [pid, ym] of [['pG2', '2026-09'], ['pG2', '2026-10'], ['pG10', '2026-10'], ['pG10', '2026-11']]) {

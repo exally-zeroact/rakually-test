@@ -103,7 +103,7 @@ async function tateru(o) {
   t.gyou = () => $('s-pt-tpl-now').textContent;
   t.sub = (pid) => doc.querySelector('.pt-co[data-pt="' + pid + '"] .pt-co-sub').textContent;
   t.err = () => (t.mieru('s-pt-tpl-err') ? $('s-pt-tpl-err').textContent : '');
-  t.okj = () => (t.mieru('s-pt-tpl-ok') ? $('s-pt-tpl-ok').textContent : '');
+  t.okj = () => ($('b-pt-tpl-save').textContent === '保存しました' ? '保存しました' : '');   /* 知らせ＝ボタンの 字（2027-01-01） */
   t.te = (pid) => S.partners.find((p) => p.id === pid).data;
   t.nyuryoku = async (pid) => {
     await t.osu('.bn[data-scr="scr-edit"]', 30);
@@ -135,7 +135,7 @@ ba('①24通り：どの 組を 押しても その名で 手元に 入り、隠
     const d = t.kura('pA');
     eq(d.paper.template, id, '★倉庫の 様式★');
     eq(d.paperTplK, /^k-/.test(id) ? { id, at: d.paper.templateAt } : null, '★k- の 控え★');
-    eq(t.okj(), '紙の様式を保存しました。', '★知らせ★');
+    eq(t.okj(), '保存しました', '★知らせ★');
   }
   eq(t.errs, [], '★画面で 例外★');
 });
@@ -233,7 +233,7 @@ ba('⑩口座を 絞る・行数を 触る＝k- が 落ちない（この取引�
   await t.osu('#b-pt-save', 40);
   const d = t.kura('pA');
   eq([d.paper.template, d.paper.banks, d.paperTplK && d.paperTplK.id], ['k-kin-0-0-0', ['架空銀行 東支店 普通 7654321 ラクナリー'], 'k-kin-0-0-0'], '★倉庫★');
-  eq([t.gyou(), t.$('pt-err').textContent, /保存しました/.test(t.$('pt-ok').textContent)], [NA_KIN, '', true], '★しまった 後の 字★');
+  eq([t.gyou(), t.$('pt-err').textContent, /^保存しました$/.test(t.$('b-pt-save').textContent)], [NA_KIN, '', true], '★しまった 後の 字★');
 });
 ba('⑪敬称を 答えた 直後に 様式を 選んで［保存］＝前の 1本を 待ってから 書く（敬称も 様式も 残る）', async () => {
   const t = await tateru({ A: { honor: '', keisho: '' } }); await t.settei(); await t.hiraku('pA');
@@ -290,7 +290,7 @@ ba('⑭未保存で 入力へ＝「してあります」と 言わず「選ん�
 });
 ba('⑮しまった 後に 倉庫が 古い 値へ 戻った＝次の 読みは 倉庫の まま・「保存しました」を 残さない', async () => {
   const t = await tateru(); await t.settei(); await t.hiraku('pA'); await t.kin(); await t.osu('#b-pt-tpl-save');
-  eq(t.okj(), '紙の様式を保存しました。', '★前置き★');
+  eq(t.okj(), '保存しました', '★前置き★');
   const d = t.kura('pA'); d.paper = { template: 'genba', templateAt: '2026-01-01T00:00:00.000Z' }; d.paperTplK = null;
   await t.osu('#pt-ask-set [data-pask-skip]', 60);
   eq([t.te('pA').paper.template, t.okj()], ['genba', ''], '★倉庫と 違う 紙を 見せ続けた★');
@@ -311,11 +311,11 @@ ba('⑰A の 返事待ちに B を 開き、A が 失敗＝A の 名で 言う�
   const t = await tateru(); await t.settei(); await t.hiraku('pA'); await t.kin();
   const m = fuda(); t.kaku = (p) => (p.id === 'pA' ? m.p : null);
   await t.osu('#b-pt-save');
-  eq([t.$('pt-ok').textContent, t.$('pt-err').textContent], ['「A工業」を 保存しています。', ''], '★送信中が 赤い 枠★');
+  eq([t.$('b-pt-save').textContent, t.$('pt-err').textContent], ['保存しています', ''], '★送信中が 赤い 枠★');
   ok(t.$('b-pt-save').disabled && t.$('b-pt-tpl-save').disabled && [...t.doc.querySelectorAll('#s-pt-tpl button')].every((b) => b.disabled) && t.$('b-pt-tpl-modosu').disabled, '★送った 相手を 塞いで いない★');
   await t.fuda('pB');
-  eq([t.$('pt-ok').textContent, t.$('pt-err').textContent, t.gyou().includes('未保存'), t.$('b-pt-save').disabled], ['', '', false, false], '★B に A の 話が 出た／塞がった★');
-  await t.fuda('pA'); eq([t.$('pt-ok').textContent, t.$('pt-err').textContent], ['「A工業」を 保存しています。', ''], '★戻ると 送信中が 無い★'); await t.fuda('pB');
+  eq([t.$('b-pt-save').textContent, t.$('pt-err').textContent, t.gyou().includes('未保存'), t.$('b-pt-save').disabled], ['この取引先を保存', '', false, false], '★B に A の 話が 出た／塞がった★');
+  await t.fuda('pA'); eq([t.$('b-pt-save').textContent, t.$('pt-err').textContent], ['保存しています', ''], '★戻ると 送信中が 無い★'); await t.fuda('pB');
   await t.osu('#b-pt-tpl-open'); ok([...t.doc.querySelectorAll('#s-pt-tpl button')].every((b) => !b.disabled), '★B の 部品が 押せない★');
   m.akeru({ ok: false, reason: 'TypeError: Failed to fetch' }); await nemuru(30);
   eq(t.$('pt-err').textContent, '「A工業」を 保存できませんでした（つながりません。電波の 良い 所で）。もう一度押してください。', '★どの 相手の 失敗か★');
@@ -323,7 +323,7 @@ ba('⑰A の 返事待ちに B を 開き、A が 失敗＝A の 名で 言う�
   await t.fuda('pA');
   eq([t.gyou(), t.err()], [NA_KIN + '（保存できていません）', '保存できませんでした（つながりません。電波の 良い 所で）。もう一度押してください。'], '★A の 1行と 訳★');
   t.kaku = null; await t.osu('#b-pt-tpl-save');
-  eq([t.gyou(), t.err(), t.okj(), t.kura('pA').paper.template], [NA_KIN, '', '紙の様式を保存しました。', 'k-kin-0-0-0'], '★もう一度★');
+  eq([t.gyou(), t.err(), t.okj(), t.kura('pA').paper.template], [NA_KIN, '', '保存しました', 'k-kin-0-0-0'], '★もう一度★');
 });
 ba('⑱失敗の 訳が 知らない 英語＝客に 見せない・例外で 落ちても 同じ', async () => {
   const t = await tateru(); await t.settei(); await t.hiraku('pA'); await t.kin();
@@ -342,15 +342,15 @@ ba('⑲返事が 来ない＝決めた 長さで「まだ分かりません」�
   t.A._ptTplKaeruForTest('pA', 'std1'); eq(t.te('pA').paper.template, 'k-kin-0-0-0', '★返事待ちに 変わった★');
   eq(t.A.uchikake(), true);
   m.akeru(); await nemuru(40);
-  eq([t.err(), t.gyou(), t.okj()], ['', NA_KIN, '紙の様式を保存しました。'], '★遅れて 済んだ★');
+  eq([t.err(), t.gyou(), t.okj()], ['', NA_KIN, '保存しました'], '★遅れて 済んだ★');
   const m2 = fuda(); t.kaku = () => m2.p;
   await t.osu('#b-pt-save', 100);
   eq(t.$('pt-err').textContent, '「A工業」を 保存できたか、まだ分かりません。アプリを閉じて開き直してください。', '★この取引先を保存の 無返事★');
-  eq(t.$('pt-ok').textContent, '', '★無返事なのに 送信中の 字が 残った★');
+  eq(t.$('b-pt-save').textContent, 'この取引先を保存', '★無返事なのに 送信中の 字が 残った★');
   await t.fuda('pB'); eq(t.$('pt-err').textContent, ''); await t.fuda('pA');
   ok(/「A工業」を 保存できたか/.test(t.$('pt-err').textContent), '★戻ると 訳が 無い★');
   m2.akeru(); await nemuru(40);
-  eq([t.$('pt-err').textContent, t.$('pt-ok').textContent], ['', '保存しました。']);
+  eq([t.$('pt-err').textContent, t.$('b-pt-save').textContent], ['', '保存しました']);
 });
 ba('㉓A と B を 続けて 保存＝片方の 失敗は、もう片方の 成功・失敗の 後も 残る', async () => {
   const dame = { ok: false, reason: 'TypeError: Failed to fetch' };
@@ -425,7 +425,7 @@ const KOWASU = [
   ['古い 画面が 落とした k- を 控えから 戻さない', SCOPE, "if (!p.template && k && /^k-/.test(String(k.id || '')))", 'if (false)', '⑧'],
   ['控えが いつも 勝つ', SCOPE, 'if (!p.template && k &&', 'if (k &&', '⑧'],
   ['返事待ちの 相手を 塞がない', APP, "b.disabled = chu; });", 'b.disabled = false; });', '⑰'],
-  ['送信中を 赤い 枠に 出す', APP, "box('pt-ok', S.ptOkuri[id].ji);", "box('pt-err', S.ptOkuri[id].ji);", '⑰'],
+  ['送信中を 赤い 枠に 出す', APP, "    S.ptOkuri[id].zen = true;\n", "    S.ptOkuri[id].zen = true; box('pt-err', '保存しています');\n", '⑰'],
   ['失敗に 相手の 名を 付けない', APP, "ptErrKaku(id, na + 'を 保存できませんでした（'", "ptErrKaku(id, '保存できませんでした（'", '⑰'],
   ['別の 相手の 返事で 前の 失敗を 消す', APP, "box('pt-err', out.join(' '));", "box('pt-err', ji);", '㉓'],
   ['英語の 訳を そのまま 見せる', APP, "ji = '理由不明';", 'ji = ji;', '⑱'],

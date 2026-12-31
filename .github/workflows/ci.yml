@@ -408,6 +408,10 @@ jobs:
         run: node seikyu/tests/kabuse-torichigae.mjs
       - name: ★別の1通と取り違えない (直しを1つずつ外すと赤かの自己確認)
         run: node seikyu/tests/kabuse-torichigae.mjs --self-test
+      - name: ★保存の知らせはボタンの字だけ (落ちた時は赤い字でボタンは元のまま・番号を作れない訳)
+        run: node seikyu/tests/hozon-ji.mjs
+      - name: ★保存の知らせ (直しを1つずつ外すと赤かの自己確認)
+        run: node seikyu/tests/hozon-ji.mjs --self-test
       - name: ★自動の発行は送った紙と同じ中身の時だけ (紙を作る間に入金が読めたら発行しない・同じなら今まで通り発行)
         run: node seikyu/tests/jido-hakko.mjs
       - name: ★自動の発行 (直しを1つずつ外すと赤かの自己確認)

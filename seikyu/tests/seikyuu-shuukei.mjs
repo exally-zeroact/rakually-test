@@ -360,10 +360,9 @@ async function run(label, appSrc) {
       ok(rec.pdfHtml[i].indexOf(no) >= 0, '★' + (i + 1) + '枚目の PDF に ' + no + ' が 無い★'));
     eq(rec.merged, 4, '★1つの PDF に まとめていない★');
     eq(rec.opened.map((x) => x.name).join(','), '請求書_2026-10_全社.pdf', '★開いた PDF★');
-    ok(/PDF/.test(txt('bk-ok')), '★できた事を 言っていない★: ' + txt('bk-ok'));
     /* ★全社の まとめ PDF は「渡した」印を 付けない★（取引先ごとに 送れない 物・taiketsu 10-24 止2） */
     eq(rec.sent.length, 0, '★全社の まとめ PDF で「渡した」印を 付けた★ ' + rec.sent.join(','));
-    ok(/印は 付けません/.test(txt('bk-ok')), '★印を 付けない 訳を 言っていない★: ' + txt('bk-ok'));
+    eq(txt('bk-ok'), '', '★開いたのに 説明の字が 残る★');   /* 2027-01-01 司さん「こんな説明いらん」＝開いた PDF が 答え */
     /* 1社・1通＝今の 名前の付け方（seikyu-name）をそのまま */
     await kaeru('bk-partner', 'p1');
     rec.pdfHtml.length = 0; rec.opened.length = 0;
@@ -552,14 +551,15 @@ async function run(label, appSrc) {
     console.log('     幅 ' + j.sw + 'px ／ 紙 ' + j.papers.map((p) => p.join('×')).join(' ') + ' ／ ボタン ' + j.acts.map((a) => a.slice(0, 2).join('×')).join(' '));
   });
 
-  await T('⑮ 2つの ボタンは 1つの 列（印刷 / 送る だけ 塗り・Excel は 枠）／説明の 字は 月・会社の 選びの 上', async () => {
+  await T('⑮ 2つの ボタンは 1つの 列（印刷 / 送る だけ 塗り・Excel は 枠）／説明の 字は 無い・月と会社の 選びが 上', async () => {
     const row = doc.querySelector('#scr-bill .bk-acts');
     const bs = [...row.children];
     eq(bs.map((b) => b.id).join(','), 'b-bk-pdf,b-bk-xlsx', '★1つの 列に 2つ★');
     eq(bs.map((b) => b.className).join(','), 'btn-primary,btn-ghost', '★塗り／枠★');
     const card = row.parentElement, kids = [...card.children];
-    const hint = card.querySelector('.hint'), pick = card.querySelector('.bill-pick');
-    ok(kids.indexOf(hint) >= 0 && kids.indexOf(hint) < kids.indexOf(pick) && kids.indexOf(pick) < kids.indexOf(row), '★説明→選び→ボタン の 順で ない★');
+    const pick = card.querySelector('.bill-pick');
+    eq([...card.querySelectorAll('.hint')].map((h) => h.id).join(','), 'bk-count', '★枚数の 欄の ほかに 説明の 字が 在る★');   /* 2027-01-01 司さん「こんな説明いらん」 */
+    ok(kids.indexOf(pick) >= 0 && kids.indexOf(pick) < kids.indexOf(row), '★選び→ボタン の 順で ない★');
   });
 
   await T('⑯ 集計の「この月の集計だけExcelに」＝表と 同じ 数を 今の Excel の 出し口で（入金が 読めない時は 作らない）', async () => {

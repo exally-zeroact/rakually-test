@@ -119,7 +119,7 @@ async function pickOrg(r, id) {
   await sleep(150);
   r.doc.getElementById('b-set-save').click();
   await sleep(250);
-  ok(/保存しました/.test(r.doc.getElementById('set-ok').textContent || ''),
+  ok(/^保存しました$/.test(r.doc.getElementById('b-set-save').textContent || ''),
     '★設定の保存が 通っていない★: ' + (r.doc.getElementById('set-err').textContent || ''));
 }
 
@@ -274,7 +274,7 @@ async function run(label, appSrc) {
     ok(vis(b), '★入力に 取引先ごとの紙へ 行く ボタンが 無い★');
     ok(/この取引先だけ/.test(b.textContent), 'ボタンの字: ' + b.textContent);
     const why = r.doc.getElementById('tpl-strip-why').textContent || '';
-    ok(/取引先ごとに/.test(why), '★取引先ごとに 変えられると 言っていない★: ' + why);
+    ok(!/取引先ごとに/.test(why), '★説明の 文が 戻っている（12-25 に 消した・行き先は 上の ボタンが 言う）★: ' + why);
     b.click();
     await sleep(250);
     ok(r.doc.getElementById('scr-set').classList.contains('active'), '★設定へ 行っていない★');
@@ -356,7 +356,7 @@ async function run(label, appSrc) {
     eq(g.tplId, 'koujo', '★残った下書きが「前回」として 勝った★');
     eq(g.cols, colsOfTpl('koujo'), '★控除の紙に 備考の列が 出た★');
   });
-  await T('G4b 同じ様式（控除）を もう1度 押すと「前に 別の紙で 出した 相手にも この紙を 使います」→ 言った通り 前に ' + MAE + ' で 出し・下書きも 残る 相手でも 控除', async () => {
+  await T('G4b 同じ様式（控除）を もう1度 押すと 説明の 箱は 出ず、前に ' + MAE + ' で 出し・下書きも 残る 相手でも 控除', async () => {
     const r = await boot(appSrc, {
       org: { invoiceTemplate: 'koujo', invoiceCols: COLS.normalizeSpec(TPL.get('koujo').cols) },
       invoices: [GENBA_OLD, Object.assign({}, GENBA_OLD, { id: 'iv_draft', no: '202610-009', status: 'draft',
@@ -364,9 +364,9 @@ async function run(label, appSrc) {
     });
     await pickOrg(r, 'koujo');
     const okuri = r.doc.getElementById('col-ok').textContent || '';
-    ok(/前に 別の紙で 出した 相手にも この紙を 使います/.test(okuri), '知らせ: ' + okuri);
+    eq(okuri, '', '★説明の 箱が 戻っている（2027-01-01 に 消した）★');
     const g = await makeAndLook(r, 'pt_a', { fresh: true });
-    eq(g.tplId, 'koujo', '★知らせと 違い 前の紙（' + MAE + '）が 使われた★');
+    eq(g.tplId, 'koujo', '★前の紙（' + MAE + '）が 使われた★');
     eq(g.cols, colsOfTpl('koujo'), '★控除の紙に 備考の列が 出た★');
   });
   await T('G5 ★会社＝控除 → 取引先 A だけ ' + MAE + ' → A に 1通 発行 → A を「会社の既定のまま」に 戻す★ → 設定の行と 次の1通が どちらも 控除', async () => {

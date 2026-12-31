@@ -561,7 +561,7 @@ await TA('2-0b. ★本物の 倉庫（08-18 版の 12列 凍結）で 発行済�
     /* ★押した 保存が 落ちても「保存しました」を 残さない★ */
     const ok0 = $('edit-ok'); if (ok0) { ok0.textContent = '直した内容を 保存しました（前の 字）'; ok0.style.display = ''; }
     $('b-save').click(); await sleep(40);
-    ok(!/保存しました/.test(T('edit-ok')), '★落ちたのに「保存しました」が 残っている★ ' + T('edit-ok'));
+    ok(!/保存しました/.test(T('edit-ok') + T('b-save')), '★落ちたのに「保存しました」が 残っている★ ' + T('edit-ok'));
     ok(/保存されていません/.test(T('edit-ochita')), '★押した 保存でも 言っていない★');
     /* ★番号を 出さない 紙★では 番号を 出さない（③ と 同じ PAPER.noDasu） */
     st.org.invoiceStyle = Object.assign({}, mae || {}, { noOn: false });
@@ -710,7 +710,7 @@ await TA('2-0g. ★返事が 遅れて「通った」時、前の 1通の id を
   amt().value = String(Number(amt().value) + 2); amt().dispatchEvent(new win.Event('input'));
   await sleep(1700);
   ok(/まだ 保存されていません/.test(T('edit-ochita')), '前提：落ちていない');
-  ok(!/保存しました/.test(T('edit-ok')), '★自動の しまいが 落ちたのに「保存しました」が 残る★');
+  ok(!/保存しました/.test(T('edit-ok') + T('b-save')), '★自動の しまいが 落ちたのに「保存しました」が 残る★');
   amt().value = String(Number(amt().value) + 1); amt().dispatchEvent(new win.Event('input'));
   await sleep(1700);
   eq(T('edit-ochita'), '', '★自動で 通ったのに 知らせが 残る★');
@@ -769,7 +769,7 @@ await TA('2-0i. ★番号の 重なりは 押した 保存＝edit-err・自動�
   try {
     const ok0 = $('edit-ok'); if (ok0) { ok0.textContent = '直した内容を 保存しました（前の 字）'; ok0.style.display = ''; }
     $('b-save').click(); await sleep(30);
-    ok(!/保存しました/.test(T('edit-ok')), '★重なりで 落ちたのに「保存しました」が 残る★');
+    ok(!/保存しました/.test(T('edit-ok') + T('b-save')), '★重なりで 落ちたのに「保存しました」が 残る★');
     ok(/既に使われています/.test(T('edit-err')), '★押した 保存の 重なりを edit-err で 言わない★ ' + T('edit-err'));
     eq(T('edit-ochita'), '', '★押した 保存の 重なりを 知らせの 箱にも 出した（同じ事を 2か所）★');
     const inp = $('lines-body').querySelector('[data-f="amount"]');
@@ -1261,7 +1261,6 @@ await TA('2-b. ★列を1本足すと、入力の表にも紙にも出る／金�
   await sleep(20);
   eq($('col-list').querySelectorAll('.col-row').length, n0 + 1, '列が増えていない');
   ok(/行き先/.test($('col-list').textContent), '足した列が一覧に無い');
-  ok($('col-ok').style.display !== 'none', '足したことを伝えていない');
 
   // 新しい1通を作ると、その列が入力の表に出る
   $('b-new').click();
@@ -2940,15 +2939,13 @@ await TA('12-a. ★一覧に「請求書／見積書」の切替が在り、言�
   doc.querySelector('.bn[data-scr="scr-list"]').click(); await sleep(20);
   ok($('kind-seg'), '★種類の切替が無い（見積の入口が無い）★');
   /* ★同じ字が縦に3つ出ない事★（ロゴ＝請求書／見出し＝請求書／切替＝請求書 だった）
-     見出しは消した。言葉がそろって変わる事は 注意書きと ボタンで見る。 */
+     見出しは消した。言葉がそろって変わる事は ボタンで見る（注意書きは 12-25 に 消した）。 */
   ok(!$('list-h'), '★カード見出しが戻っている＝ロゴ・切替と同じ字が縦に3つ出る★');
   /* ★2026-09-10 言葉を 直した★＝canEdit は true なのに「直せません」と 言っていた。
      ここで 見たいのは ★種類に つれて 言葉が そろって 変わるか★（中身の 字では ない）。 */
-  ok(/出した請求書/.test($('list-hint').textContent), '注意書き: ' + $('list-hint').textContent);
   ok(/新しい請求書/.test($('b-new').textContent), 'ボタンの言葉: ' + $('b-new').textContent);
   doc.querySelector('#kind-seg [data-kind="quote"]').click(); await sleep(60);
   eq(win.SeikyuApp._state.docType, 'quote', '種類が切り替わらない');
-  ok(/出した見積書/.test($('list-hint').textContent), '★注意書きが「請求書」のまま★: ' + $('list-hint').textContent);
   ok(/新しい見積書/.test($('b-new').textContent), '★ボタンが「請求書」のまま★: ' + $('b-new').textContent);
   ok(doc.querySelector('#kind-seg [data-kind="quote"]').classList.contains('on'), '押した物に印が付かない');
 });
@@ -3220,10 +3217,11 @@ await TA('13-b. ★「◯年◯月分」は請求日の前月（実物32枚と�
   $('more-box').open = true; await sleep(20);
   ok($('e-lead'), '「◯年◯月分」の欄が無い');
   eq($('e-lead').value, '', '最初から何か入っている（自動なので空でよい）');
-  ok(/2026年7月分/.test($('e-lead-hint').textContent), '★前月から自動で入ると言っていない★: ' + $('e-lead-hint').textContent);
+  eq($('e-lead').placeholder, '2026年7月分', '★空の時に 出る 言葉（前月）が 欄に 見えていない★');
+  eq($('e-lead-hint').textContent, '', '説明の 文が 戻っている');
   // 請求日を1月にすると 前年12月分になる（境界）
   setVal('e-issue', '2026-01-10'); await sleep(80);
-  ok(/2025年12月分/.test($('e-lead-hint').textContent), '★1月の紙が前年12月分になっていない★: ' + $('e-lead-hint').textContent);
+  eq($('e-lead').placeholder, '2025年12月分', '★1月の紙が前年12月分になっていない★');
   setVal('e-issue', '2026-08-01'); await sleep(80);
   // 紙にも出る
   await sleep(KAMI_MIERU);   /* ★12-21 SLIM-A★ */
@@ -3598,9 +3596,8 @@ await TA('15-d. ★行数は会社ごとに変えられる（畳んだ中に在�
   ok($('scr-set').querySelector('#s-dedrows'), '控除の枠を決める所が無い');
   ok(!$('scr-edit').querySelector('#s-rows'), '★毎回 聞く物になっている（入力の画面に出ている）★');
   const note = $('s-rows-note').textContent;
-  ok(note.indexOf(String(P2.PAPER_ROWS) + ' 行') >= 0
-    && note.indexOf(String(P2.PAPER_ROWS_DED) + ' 行') >= 0, '既定の数を言っていない: ' + note);
-  ok(note.indexOf('実際に測った数') >= 0, '★測った数だと言っていない★: ' + note);
+  eq($('s-rows').placeholder, String(P2.PAPER_ROWS), '明細の枠の 既定の数が 欄に 見えていない');
+  eq($('s-dedrows').placeholder, String(P2.DEDUCT_ROWS), '控除の枠の 既定の数が 欄に 見えていない');
   ok(!/[★☆]/.test(note), '★設定の説明に★が出ている★: ' + note);
   const setTxt = $('scr-set').textContent.replace(/\s+/g, '');
   /* 説明の字は 置かない（TPL24-B）＝0回 */

@@ -289,8 +289,9 @@ MICHI.push(['★⑦ 発行の 後に「＋ 新しい請求書」→ B社＝A社�
   const t = await tateru(); t.A._new(); await t.erabu('pA');
   await t.A._issue();
   eq(t.S.cur.status, 'issued', '★空振り★ 発行できていない');
+  { const e = t.$('edit-ok'); e.textContent = '自社の Excel に 入れられなかった セルが 1個 あります。'; e.style.display = 'block'; }   /* 発行の 知らせは 2027-01-01 に 消した＝残る 知らせで 見る */
   await t.osu('#b-new');
-  eq(t.naka().okBun, '', '★発行の 知らせが 白紙に 残った★');
+  eq(t.naka().okBun, '', '★前の 知らせが 白紙に 残った★');
   await t.erabu('pB');
   aNashi(t.naka(), '発行の 後の B社の 1通');
 }]);
