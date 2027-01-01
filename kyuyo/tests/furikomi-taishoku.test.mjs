@@ -146,7 +146,7 @@ const goBonus = async (payDay) => {
     mk('ATO', { retired: true, taishokuYmd: '2026-07-31' }),    /* 支給日の 後に 辞めた＝在籍 */
     mk('TAI0', { retired: true, taishokuYmd: '2026-07-31' })];  /* 金額 無し */
   A.state.confirmed = { '2026-07': { ZAISEKI: true, MAE: true, TOU: true, ATO: true, TAI0: true } };
-  A.state.bonus = { payYm: '2026-07', payDay: payDay, byEmp: { ZAISEKI: { amount: '100000' }, MAE: { amount: '100000' }, TOU: { amount: '100000' }, ATO: { amount: '100000' }, TAI0: { amount: '' } } };
+  A.state.bonus = { payYm: '2026-07', payDay: payDay, byEmp: { ZAISEKI: { amount: '100000', prevAfter: '250000' }, MAE: { amount: '100000', prevAfter: '250000' }, TOU: { amount: '100000', prevAfter: '250000' }, ATO: { amount: '100000', prevAfter: '250000' }, TAI0: { amount: '' } } };
   await A.bonusYomu();   /* ★前月の給与・累計を 読めた 状態を 作ってから★（YOMI-KARA-2A） */
   try { return A.buildTransfers('bonus'); } catch (e) { return e; }
 };
@@ -227,7 +227,7 @@ if (!WAZA) T('★月次＝「退職にする」を 押していない 人は 退
 A.state.month = '2026-12';
 A.state.employees = [mk('ZAISEKI'), mk('OLD', { retired: true, retiredYmd: '2026-03' })];
 A.state.confirmed = {};
-A.state.bonus = { payYm: '2026-12', payDay: '10', byEmp: { ZAISEKI: { amount: '100000' }, OLD: { amount: '200000' } } };
+A.state.bonus = { payYm: '2026-12', payDay: '10', byEmp: { ZAISEKI: { amount: '100000', prevAfter: '250000' }, OLD: { amount: '200000', prevAfter: '250000' } } };
 let bo2 = null;
 await A.bonusYomu();
 try { bo2 = A.buildTransfers('bonus'); } catch (e) { bo2 = e; }

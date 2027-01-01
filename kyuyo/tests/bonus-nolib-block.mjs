@@ -38,8 +38,9 @@ for (const src of srcs) {
     code = code.replace('!_contractor && (szMissing || noPrev || !!(tax.special && !tax.specialComputed))',
       '!_contractor && (noPrev || !!(tax.special && !tax.specialComputed))');
     /* 振込側も旧へ＝szMissing を keisanOchi にしない */
-    code = code.replace('if(bonus){ var _cb=computeBonus(e); net=_cb.net; yomiMi=_cb.yomiMitei; if(_cb.szMissing||yomiMi) keisanOchi=true; } else { net=compute(e).net; }',
-      'net = bonus ? computeBonus(e).net : compute(e).net;');
+    const furiMae = /if\(bonus\)\{ var _cb=computeBonus\(e\); net=_cb\.net;[\s\S]*?\} else \{ net=compute\(e\)\.net; \}/;
+    if (!furiMae.test(code)) { console.log('✗ ★振込側の 壊す 所が 見つからない（空振り）★'); process.exit(2); }
+    code = code.replace(furiMae, 'net = bonus ? computeBonus(e).net : compute(e).net;');
   }
   const el = doc.createElement('script'); el.textContent = code; doc.body.appendChild(el);
 }

@@ -701,6 +701,8 @@ jobs:
         run: node kyuyo/tests/yomi-kara-2d1a.test.mjs --bu=2/3 && node kyuyo/tests/yomi-kara-2d1a.test.mjs --self-test --bu=2/3
       - name: ★賞与の 確定と 公開は 倉庫を 読み直し、画面と 同じ 額の 時だけ 進む その3（YOMI-KARA-2D-1a・本物の app と store・偽の 倉庫・壊しで 赤）
         run: node kyuyo/tests/yomi-kara-2d1a.test.mjs --bu=3/3 && node kyuyo/tests/yomi-kara-2d1a.test.mjs --self-test --bu=3/3
+      - name: ★賞与の 源泉が 決まらない 人が 1人でも 居たら 振込ファイルを 作らない（FURI-MITEI・手計算 163,652円が ファイルの 中身に 出る・壊しで 赤）
+        run: node kyuyo/tests/furi-mitei.test.mjs && node kyuyo/tests/furi-mitei.test.mjs --self-test
 
   test-3:
     # ★CI を 60分から 20分以下へ 割った 1本★（2026-10-30・段の 中身と 順は 変えず 続きの 段を 4つの job に 分けた）

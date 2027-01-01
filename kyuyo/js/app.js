@@ -215,7 +215,7 @@
   var WORK_STATUS=[['normal','通常'],['sankyu','産休'],['ikukyu','育休'],['kaigokyu','介護休'],['byoukyu','病気休職'],['kyugyo','休業(会社都合)']];
   var WS_LABEL=function(k){ var f=WORK_STATUS.find(function(x){return x[0]===k;}); return f?f[1]:'通常'; };
   var HELP={
-    bonusPrev:{ t:'💡 賞与の所得税と「前月の給与（社保後）」', b:'賞与（ボーナス）の所得税は、月給とは別の<b>「賞与に対する源泉徴収税額の算出率の表」</b>で決まります。\n\n● 使う数字＝<b>前月の給与から社会保険料（健保・厚年・雇用・介護）を引いた後の金額</b>と<b>扶養人数</b>。\n● この2つで「税率（％）」が決まり、賞与額（社保を引いた後）にかけて所得税を出します。\n● 前月の給与をこのアプリで計算・保存していれば<b>自動</b>で入ります。無ければ手入力してください（給与明細の「差引」ではなく、社会保険料を引いた額）。\n\n【特例＝手計算になる場合】\n● 前月に給与が無い、または\n● 賞与（社保後）が前月給与（社保後）の<b>10倍を超える</b>とき\n→ この表が使えず、<b>月額表</b>で計算します（税額が変わるため手計算が必要）。' },
+    bonusPrev:{ t:'💡 賞与の所得税と「前月の給与（社保後）」', b:'賞与（ボーナス）の所得税は、月給とは別の<b>「賞与に対する源泉徴収税額の算出率の表」</b>で決まります。\n\n● 使う数字＝<b>前月の給与から社会保険料（健保・厚年・雇用・介護）を引いた後の金額</b>と<b>扶養人数</b>。\n● この2つで「税率（％）」が決まり、賞与額（社保を引いた後）にかけて所得税を出します。\n● 前月の給与をこのアプリで計算・保存していれば<b>自動</b>で入ります。無ければ手入力してください（給与明細の「差引」ではなく、社会保険料を引いた額）。\n\n【特例＝月額表になる場合】\n● 前月に給与が無い、または\n● 賞与（社保後）が前月給与（社保後）の<b>10倍を超える</b>とき\n→ この表が使えず、<b>月額表</b>で計算します。前月に給与を払っていない人は 0 を入れてください。' },
     fuyou:{ t:'💡 扶養人数とは？（配偶者含む）', b:'所得税の計算に使う「扶養親族等の数」です。次の合計人数を入れます。\n\n● <b>源泉控除対象配偶者</b>：1人と数える\n　＝あなたが扶養している配偶者で、配偶者の年収が約150万円以下が目安。\n● <b>控除対象扶養親族</b>：16歳以上で扶養している家族（子・親など）の人数。\n\n※年齢はその年の<b>12月31日時点</b>で判定。<b>16歳未満は数えません（0人）</b>。\n※共働きで配偶者に十分な収入がある場合、配偶者は0。\n\n例）専業主婦の妻＋高校生1人＋5歳の子 → <b>2</b>（妻1＋高校生1。5歳は16歳未満で0）' },
     shaho:{ t:'💡 社会保険（標準報酬月額）とは？', b:'毎月の健康保険・厚生年金・介護は「標準報酬月額」という<b>基準額×料率</b>で決まり、<b>原則1年は固定</b>（残業が多い月でも変わりません）。決め方は4つ：\n\n● <b>毎年の見直し(定時決定)</b>…毎年4〜6月の総支給の平均で決定（支払基礎日数17日以上の月で平均）。9月分〜翌8月分に適用。\n● <b>入社したばかり(資格取得)</b>…実績が無いので入社時の見込み月額で決定。\n● <b>給料が変わった(随時改定)</b>…固定給が変わり3か月平均で2等級以上動いたら途中改定。\n● <b>金額が分かる(直接入力)</b>…決定通知書・額表の額をそのまま。\n\n※支払基礎日数＝給料を払った対象日数。月給は原則その月の暦日数。17日未満の月は平均から外します。' },
     warimashi:{ t:'💡 割増賃金（残業・深夜・休日）', b:'残業などの<b>時間を入れるだけ</b>で、率は法令から自動で計算します。\n\n● 残業（時間外）…<b>1.25倍</b>／月60時間を超えた分は<b>1.5倍</b>\n● 深夜（夜22時〜朝5時）…<b>+0.25</b>（残業中の深夜は合計1.5倍）\n● 法定休日の出勤…<b>1.35倍</b>\n\n1時間あたりの単価は「割増の基礎（基本給＋一律の手当）÷ 1か月平均所定労働時間」で自動算出。時間は<b>「時間」「分」で1分単位</b>、空欄は0です。端数は基発150号どおり処理します。' },
@@ -3055,7 +3055,7 @@
       var prevBox = (c.yomiMitei||c.prevMi)
         ? '<div style="font-size:11px;color:#4b6b58;margin:5px 0">前月の給与: <b>'+YM+'</b> <input class="finput num" data-bp="'+e.id+'" inputmode="numeric" value="'+attr(en.prevAfter)+'" placeholder="上書き" style="width:100px;margin-left:6px"></div>'
         : c.noPrev
-        ? '<div class="cr-warn" style="margin:6px 0">⚠ <b>前月（'+esc(pm)+'）の給与から社会保険料を引いた額</b>が未取得です（賞与の税率の基準）。前月を計算・保存するか、ここに手入力してください（赤で止めません）。<div style="margin-top:5px">前月の給与（社保を引いた後） <input class="finput num" data-bp="'+e.id+'" inputmode="numeric" value="'+attr(en.prevAfter)+'" placeholder="円" style="width:130px"></div></div>'
+        ? '<div class="cr-warn" style="margin:6px 0">⚠ <b>前月（'+esc(pm)+'）の給与から社会保険料を引いた額</b>が未取得です（賞与の税率の基準）。前月を計算・保存するか、ここに手入力してください。'+(byKazei(e)>0?'<b>入れるまで 確定も振込も できません。</b>前月に給与を払っていない人だけ 0 を入れてください。':'')+'<div style="margin-top:5px">前月の給与（社保を引いた後） <input class="finput num" data-bp="'+e.id+'" inputmode="numeric" value="'+attr(en.prevAfter)+'" placeholder="円" style="width:130px"></div></div>'
         : '<div style="font-size:11px;color:#4b6b58;margin:5px 0">前月の給与（社保を引いた後）: <b>'+yen(c.prevAfter)+'</b> '+(c.fromHistory?'（前月'+esc(pm)+'から自動）':'（手入力）')+' <input class="finput num" data-bp="'+e.id+'" inputmode="numeric" value="'+attr(en.prevAfter)+'" placeholder="上書き" style="width:100px;margin-left:6px"></div>';
       var hyojun=c.si.hyojun||0, caps='';
       if(hyojun>0&&c.si.kenpoBase<hyojun) caps+='<span class="cap-badge">健保 年573万上限</span>';
@@ -3117,7 +3117,7 @@
               +(c.szMissing
                 ? '賞与の <b>税・社会保険を 計算する部品</b>が 読み込めていません。通信が戻ってから <b>開き直して</b>ください。確定できません。'
                 : c.noPrev
-                ? '前月の給与（社保を引いた後）が 入るまで <b>源泉所得税が 決まりません</b>ので、手取りも 出せません。上の 赤い箱に 入れてください。'
+                ? '前月の給与（社保を引いた後）が 入るまで <b>源泉所得税が 決まりません</b>ので、手取りも 出せません。上の 赤い箱に 入れてください（前月に給与を払っていない人だけ 0）。'
                 : '<b>源泉所得税が 決まっていません</b>（特例・月額表で ご確認ください）ので、手取りも 出せません。')
               +'</div></div>'
             : '<div class="calc-line net tot"><span>差引支給額（手取り）</span><span class="v">'+yen(c.net)+'</span></div></div>')
@@ -5264,6 +5264,12 @@
     var tochuu=rows.filter(function(t){return t.amount>0 && !t.keisanOchi && !t.bangoNg && t.tochuu;});
     /* ★前月の給与・累計を 読めて いない 人が 居る 賞与は 出さない★（YOMI-KARA-2A）＝「対象者なし」と 言わない */
     if(yomi) return { zengin:{ enabled:false, count:ready.length, reason:yomi.ji, short:yomi.short }, xlsx:{ enabled:false, count:listed.length, reason:yomi.ji, short:yomi.short } };
+    /* ★源泉が 決まらない 人が 1人でも 居る 賞与は 作らない★（FURI-MITEI・司さん 2026-10-04 原則） */
+    var zei=rows.filter(function(t){return t.zeiMitei;});
+    if(zei.length){
+      var zj=zei.length+'名の 源泉所得税が 決まっていません（決まるまで 振込ファイルは 作りません）', zs=zei.length+'名の源泉が未定';
+      return { zengin:{ enabled:false, count:ready.length, reason:zj, short:zs }, xlsx:{ enabled:false, count:listed.length, reason:zj, short:zs } };
+    }
     return {
       zengin:{ enabled:ready.length>0 && !cm && !noDate && !bangoNg.length && !tochuu.length, count:ready.length,
         /* ★理由は 手前の物から言う★＝①人がいない ②振込先が無い ③委託者情報が無い。
@@ -5349,8 +5355,10 @@
          ⇒ 転んだ事を 旗(keisanOchi)で 持ち回り、呼ぶ側が「◯名は 計算できなかったので 入れていません」と 出す。 */
       /* ★賞与で 計算部品(ShoyoZei)が 無い(szMissing)時は 計算落ち扱い＝振込ファイルを 作らせない★（2026-10-08 (a)2）
          ＝lib欠落だと 社保0・源泉0の フル総支給が 止まらず 銀行へ出得る（taiketsu実測）ので keisanOchi に倒す。
-         既存の furiKeisanOchiKaku が「作らず 止めて警告」する（司さん 2026-10-04 原則）。noPrev の現挙動は 変えない（szMissing だけ）。 */
-      var net=0, keisanOchi=false, yomiMi=false; try{ if(bonus){ var _cb=computeBonus(e); net=_cb.net; yomiMi=_cb.yomiMitei; if(_cb.szMissing||yomiMi) keisanOchi=true; } else { net=compute(e).net; } }catch(_){ keisanOchi=true; }
+         既存の furiKeisanOchiKaku が「作らず 止めて警告」する（司さん 2026-10-04 原則）。
+         ★源泉が 未定(taxMitei)の 人も 同じ★（FURI-MITEI 2027-01-02）＝前月の給与が 無い 人が 源泉0円の まま 銀行へ 出て いた。訳は zeiMitei で 持ち回る。 */
+      var net=0, keisanOchi=false, yomiMi=false, zeiMitei=''; try{ if(bonus){ var _cb=computeBonus(e); net=_cb.net; yomiMi=_cb.yomiMitei; if(_cb.szMissing||yomiMi) keisanOchi=true;
+        if(_cb.taxMitei && !yomiMi){ keisanOchi=true; zeiMitei=(_cb.noPrev && !_cb.szMissing)?'zengetsu':'buhin'; } } else { net=compute(e).net; } }catch(_){ keisanOchi=true; }
       /* ★㉔（2026-11-09）★ 月の 金額が 読めない 人・差引が 数で ない（Infinity/NaN）人も 計算落ち＝作らず 名指し（司さん 10-04 原則） */
       var yomenai=!bonus && yomenaiOf(e).length>0;
       if(yomenai || !isFinite(net)) keisanOchi=true;
@@ -5372,7 +5380,7 @@
       if(!String(kana).trim()) kara.push('受取人名(半角ｶﾅ)');
       var bangoNg=(bp.long&&!bp.kara)?bp.short:'';
       var tochuu=(hasBango && !bangoNg && kara.length && net>0 && !keisanOchi)?(kara.join('・')+'が空'):'';
-      return { emp:e, name:(e.furiKana||e.name), kanaOk:!!String(kana).trim(), bankNo:e.furiBankNo, bankName:e.furiBankName, branchNo:e.furiBranchNo, branchName:e.furiBranchName, yokin:e.furiYokin, account:e.furiAccount, amount:net, ready:ready, keisanOchi:keisanOchi, yomiMitei:yomiMi, bangoNg:bangoNg, tochuu:tochuu };
+      return { emp:e, name:(e.furiKana||e.name), kanaOk:!!String(kana).trim(), bankNo:e.furiBankNo, bankName:e.furiBankName, branchNo:e.furiBranchNo, branchName:e.furiBranchName, yokin:e.furiYokin, account:e.furiAccount, amount:net, ready:ready, keisanOchi:keisanOchi, yomiMitei:yomiMi, zeiMitei:zeiMitei, bangoNg:bangoNg, tochuu:tochuu };
     });
   }
   /* ── 「銀行に取り込めなかった時」の中身（普段は閉じている） ────────────────
@@ -5528,7 +5536,7 @@
     var ready=tr.filter(function(t){return t.ready;}), notReady=tr.filter(function(t){return !t.ready && t.amount>0 && !t.keisanOchi && !t.bangoNg && !t.tochuu;});
     var tochuu=tr.filter(function(t){return !t.ready && t.amount>0 && !t.keisanOchi && !t.bangoNg && t.tochuu;});   /* ★途中まで 入れた 人＝「未入力」と 言わず 何が 空かで 名指し・直すまで 作らない★（2026-11-06 止め2） */
     var bangoNg=tr.filter(function(t){return !t.ready && t.amount>0 && !t.keisanOchi && t.bangoNg;});   /* ★入れてあるのに 番号の 字が 違う 人＝「未入力」と 言わず 理由で 名指し★（2026-11-06） */
-    var keisanOchi=tr.filter(function(t){return t.keisanOchi && !t.yomiMitei;});   /* ★計算が転んだ人＝黙って落とさない（⑧a）★ */
+    var keisanOchi=tr.filter(function(t){return t.keisanOchi && !t.yomiMitei && !t.zeiMitei;});   /* ★計算が転んだ人＝黙って落とさない（⑧a）★ */
     var taiTomeru=taishokuTomeruHito();   /* ★退職の 扱いが 決められない 人＝名指しで 出す★ */
     function fi(k,ph,extra){ return '<input class="finput" data-fc="'+k+'" value="'+attr(c[k])+'" placeholder="'+ph+'" '+(extra||'')+'>'; }
     /* ★銀行との 契約を 聞く★（2026-09-03 指示役の裁定＝甲’）
@@ -5605,6 +5613,7 @@
         var kowho=konm.length<=3?konm.join('・'):(konm.slice(0,3).join('・')+'ほか'+(konm.length-3)+'名');
         listHTML+='<div class="cr-warn" style="margin:8px 0 0;color:#C0392B">⚠ <b>'+kowho+'</b> は 計算できなかったので 振込に入れていません（給与の入力を 見直してから もう一度）</div>';
       }
+      furiZeiJi(tr).forEach(function(j){ listHTML+='<div class="cr-warn" style="margin:8px 0 0;color:#C0392B">⚠ <b>'+esc(j.who)+'</b> は '+esc(j.ji)+'</div>'; });
     }
     var total=ready.reduce(function(a,t){return a+t.amount;},0);
     /* ★押せるかは furikomiGate が決める。押せない理由は【ボタンの中】に出す。
@@ -5613,7 +5622,7 @@
     var btns='<div class="btn-row" style="margin-top:10px;align-items:center">'
       +'<button class="btn-primary" id="b-zengin"'+(gate.zengin.enabled?'':' disabled')+'>全銀ファイル（'
         +(gate.zengin.enabled?(gate.zengin.count+'件 '+yen(total)):esc(gate.zengin.short))+'）</button>'
-      +'<button class="btn-ghost" id="b-furixlsx"'+(gate.xlsx.enabled?'':' disabled')+'>振込一覧Excel'+((bonusF&&!gate.xlsx.enabled&&byMiteiHito().length)?'（'+esc(gate.xlsx.short)+'）':'')+'</button>'
+      +'<button class="btn-ghost" id="b-furixlsx"'+(gate.xlsx.enabled?'':' disabled')+'>振込一覧Excel'+((bonusF&&!gate.xlsx.enabled&&(byMiteiHito().length||tr.some(function(t){return t.zeiMitei;})))?'（'+esc(gate.xlsx.short)+'）':'')+'</button>'
       +'</div>';
     /* ★「銀行に取り込めなかった時」＝普段は閉じている。開かなければ今までどおり CR+LF で動く。
        開くと【銀行を選ぶ】のが主役。改行そのものは、その下の逃げ道。 */
@@ -5658,6 +5667,20 @@
        ファイルが 銀行へ 行く＝給料の 未払いが 通る★。だから ★全員 計算できるまで 1バイトも 作らない★。
      ＝止める＝onOk を 呼ばない。名前を 出して「止めた」と 知らせる（画面の 赤い字とは 別に・箱は 見落とせない）。
      keisanOchi が 居なければ そのまま onOk を 呼ぶ。 */
+  /* ★源泉が 決まらない 人の 名前と 訳★（FURI-MITEI）＝画面の 赤い字と 押した時の 窓が 同じ 字を 使う。返り＝[{who, ji}]（訳ごとに 1つ） */
+  function furiZeiJi(rows){
+    return [['zengetsu','前月（'+prevYmOf(bonusYmOf())+'）の給与が無く、源泉所得税が決まりません。前月の給与を保存するか、賞与の入力画面で入れてください（前月に給与を払っていない人だけ 0）'],
+            ['buhin','税金を計算する部品が読み込めていません。通信が戻ってから 開き直してください']]
+      .map(function(k){
+        var n=rows.filter(function(t){ return t.zeiMitei===k[0]; }).map(function(t){ return t.emp.name||'（名前なし）'; });
+        return n.length?{ who:n.length<=3?n.join('・'):(n.slice(0,3).join('・')+'ほか'+(n.length-3)+'名'), ji:k[1] }:null;
+      }).filter(Boolean);
+  }
+  /* 日付・番号・「対象がありません」より 先に 止める（後だと 未定1人だけの 時に 口座の 案内が 出る＝嘘） */
+  function furiZeiTomeru(mode){
+    if(!buildTransfers(mode).some(function(t){ return t.zeiMitei; })) return false;
+    furiKeisanOchiKaku(mode, function(){}); return true;
+  }
   function furiKeisanOchiKaku(mode, onOk){
     var ko=buildTransfers(mode).filter(function(t){ return t.keisanOchi; });
     /* ★退職の 人で 入れるか 決められない 人が 居たら 作らない★（名指し・黙って 落とさない／黙って 払わない） */
@@ -5673,6 +5696,14 @@
       return;
     }
     if(!ko.length){ onOk(); return; }
+    var zj=furiZeiJi(ko);
+    if(zj.length){
+      var hoka=ko.filter(function(t){ return !t.zeiMitei; }).map(function(t){ return t.emp.name||'（名前なし）'; });
+      uiAlert(zj.map(function(j){ return j.who+' は '+j.ji+'。'; }).join('\n\n')
+        +(hoka.length?'\n\n'+(hoka.length<=3?hoka.join('・'):(hoka.slice(0,3).join('・')+'ほか'+(hoka.length-3)+'名'))+' は 計算が できませんでした。入力を 見直してください。':'')
+        +'\n\nこの 振込ファイルは 作りません。', hoka.length?'計算できない人がいます':'源泉所得税が決まっていない人がいます');
+      return;
+    }
     var nm=ko.map(function(t){ return t.emp.name||'（名前なし）'; });
     var who=nm.length<=3?nm.join('・'):(nm.slice(0,3).join('・')+'ほか'+(nm.length-3)+'名');
     uiAlert(who+' は 給与の 計算が できませんでした。\n\n給料の 払い忘れを 防ぐため、この 振込ファイルは 作りません。\n入力を 見直して、全員 計算できるように してから もう一度 出してください。', '計算できない人がいます');
@@ -5687,6 +5718,7 @@
     var mode=furiMode();
     /* ★退職の 扱いが 決められない 人の 止めを 一番 先に★（止める 人しか 居ない 時に「振込対象がありません」や 指定日の 字で 名指しが 届かなかった・taiketsu 10-23） */
     if(taishokuTomeruHito(mode).length){ furiKeisanOchiKaku(mode, function(){}); return; }
+    if(furiZeiTomeru(mode)) return;
     var d=furiMMDDFor(mode);
     if(!/^\d{4}$/.test(d)){
       uiAlert('この月の振込指定日を決められないので、全銀ファイルは作れません。\n'
@@ -5722,6 +5754,7 @@
     if(typeof PayslipXlsx==='undefined'||!PayslipXlsx.downloadSheets){ uiAlert('Excelモジュールが読み込まれていません'); return; }
     var tr=buildTransfers().filter(function(t){return t.amount>0;});
     if(taishokuTomeruHito().length){ furiKeisanOchiKaku(furiMode(), function(){}); return; }   /* ★名指しの 止めを 空の 確かめより 先に★（全銀と 同じ） */
+    if(furiZeiTomeru(furiMode())) return;
     if(!tr.length){ uiAlert('対象がありません。'); return; }
     var dasu=function(){
       var aoa=[['氏名','受取人名(ｶﾅ)','銀行名','銀行コード','支店名','支店コード','科目','口座番号','差引支給額']];
