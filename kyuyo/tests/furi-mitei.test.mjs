@@ -23,6 +23,11 @@ const KOWASU = [
   ['Excel の 歯止めを 2つとも 外す', [OKI_X, ''], [YOBI_X, "    dasu();"]],
   ['業務委託も 止める', ["var taxMitei = !_contractor && (", "var taxMitei = ("], ["(_cb.noPrev && !_cb.szMissing)", "(_cb.noPrev)"]],
   ['部品が 無い 訳を 前月の 訳に する', ["?'zengetsu':'buhin'", "?'zengetsu':'zengetsu'"]],
+  ['振込の 画面の 0の 案内を 前の 字に 戻す', ["賞与の入力画面で入れてください（前月に給与を払っていないか、社会保険料を引くと 0円以下になる人は 0）", "賞与の入力画面で入れてください（前月に給与を払っていない人だけ 0）"]],
+  ['赤い箱の 0の 案内を 前の 字に 戻す', ["確定できません。</b>前月に給与を払っていないか、社会保険料を引くと 0円以下になる人は 0", "確定できません。</b>前月に給与を払っていない人だけ 0"]],
+  ['手取りの 所の 案内を 前の 字に 戻す', ["上の 赤い箱に 入れてください（前月に給与を払っていないか、社会保険料を引くと 0円以下になる人は 0）", "上の 赤い箱に 入れてください（前月に給与を払っていない人だけ 0）"]],
+  ['説明の 案内を 前の 字に 戻す', ["<b>月額表</b>で計算します。前月に給与を払っていないか、社会保険料を引くと 0円以下になる人は 0", "<b>月額表</b>で計算します。前月に給与を払っていない人は 0"]],
+  ['赤い箱に「振込も」を 戻す', ["<b>入れるまで 確定できません。</b>", "<b>入れるまで 確定も振込も できません。</b>"]],
   ['賞与が 空の 人にも「できません」と 書く', ["'+(byKazei(e)>0?'<b>入れるまで", "'+(true?'<b>入れるまで"]],
 ];
 if (process.argv.includes('--self-test')) {
@@ -39,6 +44,7 @@ const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), { runScrip
 const win = dom.window, doc = win.document;
 win.fetch = () => Promise.reject(new Error('no net')); win.alert = () => {}; win.scrollTo = () => {}; win.print = () => {};
 win.URL.createObjectURL = () => 'blob:x'; win.URL.revokeObjectURL = () => {}; win.HTMLAnchorElement.prototype.click = () => {};
+let APPJI = '';
 for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) {
   const src = m[1].split('?')[0], base = src.split('/').pop();
   if (/^https?:/.test(src) || ['supa-config.js', 'auth.js', 'env-badge.js', 'rakunally-login.js'].includes(base)) continue;
@@ -48,6 +54,7 @@ for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) {
     if (KI == null && code.split(a).length !== 2) { console.log('✗ ★壊す 所が 1か所で ない★ ' + k[0]); process.exit(2); }
     if (KI != null && k === KOWASU[KI]) code = code.split(a).join(b);
   }
+  if (base === 'app.js') APPJI = code;
   const el = doc.createElement('script'); el.textContent = code; doc.body.appendChild(el);
 }
 const machi = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,6 +78,7 @@ const gamen = async () => { A.renderFuri(); for (let i = 0; i < 40 && /読み込
   return { z: z.textContent, x: x.textContent, zh: z.disabled, xh: x.disabled, ji: [...doc.querySelectorAll('#furi-box .cr-warn')].map((e) => e.textContent).filter((t) => /⚠/.test(t)) }; };
 const osu = async (f) => { await gamen(); zen = []; exc = []; f(); await machi(5); return { n: zen.length + exc.length, zen, exc, ji: mado() }; };
 const MAE = { amount: '200000', prevAfter: '220000' }, NASHI = { amount: '200000' };
+const ZERO = '前月に給与を払っていないか、社会保険料を引くと 0円以下になる人は 0';
 const ZG = '給与が無く、源泉所得税が決まりません', DASU = [['全銀', A.downloadZengin], ['Excel', A.downloadFuriExcel]];
 
 /* 1 そろっていれば 手計算の 額が ★ファイルの 中身★に 出る */
@@ -90,7 +98,7 @@ for (const [na, e, by] of kumi) {
   oku(e, by); const g = await gamen();
   if (na.startsWith('引いた後')) T('（作り物の 確かめ）差引が 0円以下', A.buildTransfers('bonus')[0].amount <= 0, A.buildTransfers('bonus')[0].amount);
   T(na + '＝釦は 2つとも 灰色・「1名の源泉が未定」', g.zh && g.xh && g.z.includes('1名の源泉が未定') && g.x.includes('1名の源泉が未定'), JSON.stringify(g));
-  T(na + '＝画面に 名前と 前月（2026-06）の 訳が 1行だけ', g.ji.filter((t) => t.includes('試しB') && t.includes('前月（2026-06）の' + ZG) && t.includes('払っていない人だけ 0')).length === 1 && !g.ji.some((t) => t.includes('計算できなかった')), g.ji.join('|'));
+  T(na + '＝画面に 名前と 前月（2026-06）の 訳が 1行だけ', g.ji.filter((t) => t.includes('試しB') && t.includes('前月（2026-06）の' + ZG) && t.includes(ZERO)).length === 1 && !g.ji.some((t) => t.includes('計算できなかった')), g.ji.join('|'));
   for (const [b, f] of DASU) { const r = await osu(f);
     T(na + '＝' + b + 'を 直に 呼んでも 0件・名前と 訳の 窓', r.n === 0 && r.ji.includes('試しB') && r.ji.includes(ZG) && r.ji.includes('作りません') && !/口座を|対象が/.test(r.ji), r.n + '件 ' + r.ji); }
 }
@@ -114,10 +122,15 @@ oku(['B', 'C', 'D', 'E'].map((i) => mk(i)), { B: NASHI, C: NASHI, D: NASHI, E: N
 /* 6 計算の 部品が 丸ごと 無い＝部品の 訳（前月を 入れても 直らないので 前月とは 言わない） */
 { const SZ = win.ShoyoZei; oku([mk('B')], { B: NASHI }); await gamen(); win.ShoyoZei = undefined; const g = await gamen(); win.ShoyoZei = SZ;
   T('部品が 無い＝開き直しの 案内だけ', g.ji.length === 1 && g.ji[0].includes('開き直して') && !g.ji[0].includes(ZG), g.ji.join('|')); }
-/* 7 入力画面の 赤い箱＝払う 人だけ「できません」・「赤で止めません」は 無い */
-{ oku([mk('B'), mk('C')], { B: NASHI, C: { amount: '' } }); await gamen(); A.state.inputMode = 'bonus'; doc.querySelector('#scr-input').classList.add('active'); A.bonusEgaku(true); await machi(20);
+/* 7 入力画面の 赤い箱＝課税の 賞与が 在る 人だけ「確定できません」・追加支給だけの 人も 嘘に ならない（振込の 事は 振込の 画面が 言う） */
+{ oku([mk('B'), mk('C'), mk('D')], { B: NASHI, C: { amount: '' }, D: { amount: '', addShikyu: [{ label: '寸志', value: '50000' }] } }); await gamen(); A.state.inputMode = 'bonus'; doc.querySelector('#scr-input').classList.add('active'); A.bonusEgaku(true); await machi(20);
   const hako = [...doc.querySelectorAll('#bonus-view .cr-warn')].map((e) => e.textContent).filter((t) => t.includes('未取得です'));
-  T('入力画面＝赤い箱は 2つ・「できません」は 賞与の 在る 人だけ', hako.length === 2 && hako.filter((t) => t.includes('確定も振込も できません')).length === 1 && !hako.some((t) => t.includes('赤で止めません')), hako.length + ' ' + hako.join('|')); }
+  T('入力画面＝赤い箱は 3つ・「確定できません」と 0の 案内は 賞与の 在る 人と 追加支給だけの 人', hako.length === 3 && hako.map((t) => t.includes('入れるまで 確定できません。' + ZERO + ' を入れてください')).join() === 'true,false,true' && !hako.some((t) => /赤で止めません|振込/.test(t)), hako.length + ' ' + hako.join('|'));
+  const shita = doc.querySelector('#bonus-view').textContent; T('手取りの 所も 同じ 0の 案内', shita.includes('上の 赤い箱に 入れてください（' + ZERO + '）'), shita.slice(0, 200)); }
+{ oku([mk('A'), mk('D')], { A: MAE, D: { amount: '', addShikyu: [{ label: '寸志', value: '50000' }] } }); await gamen(); A.state.inputMode = 'bonus'; A.bonusEgaku(true); await machi(20); mado();
+  const k = doc.querySelector('[data-confirm-bonus]'); const os = !k.disabled; k.dispatchEvent(new win.MouseEvent('click', { bubbles: true })); await machi(20); const m = mado();
+  T('追加支給だけの 未定の 人が 居る＝確定を 押すと 本当に 止まる', os && m.includes('確定できません') && m.includes('1名'), m); }
+T('0の 案内は 4か所とも 同じ 字・説明にも「0円以下も同じ」', APPJI.split(ZERO).length === 5 && !APPJI.includes('払っていない人だけ') && APPJI.includes('● 前月に給与が無い（社会保険料を引くと 0円以下も同じ）、または'), APPJI.split(ZERO).length - 1);
 /* 8 月次は 変わらない */
 { oku([mk('B')], { B: NASHI }, 'monthly'); const g = A.buildTransfers('monthly'); T('月次の 振込＝賞与の 未定で 止めない', g.length === 1 && !g[0].keisanOchi && !g[0].zeiMitei, JSON.stringify(g[0] && { k: g[0].keisanOchi, z: g[0].zeiMitei })); }
 console.log('★おわり★ [furi-mitei] ' + (fail ? '赤 ' + fail : '緑（' + pass + '本）')); process.exit(fail ? 1 : 0);

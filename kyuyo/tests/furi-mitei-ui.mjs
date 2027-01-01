@@ -54,7 +54,7 @@ async function hashiru(kowasu) {
     await p.click('.bn[data-scr="scr-input"]'); await p.click('.imode[data-imode="bonus"]'); await p.waitForSelector('#bonus-view [data-bp="O"]');
     const hako = await p.evaluate(() => { const e = [...document.querySelectorAll('#bonus-view .cr-warn')].filter((x) => /未取得です/.test(x.textContent)); if (e[0]) e[0].scrollIntoView({ block: 'center' }); return e.map((x) => x.textContent); });
     if (EDIR && !kowasu) await p.screenshot({ path: path.join(EDIR, 'nyuryoku.png') });
-    T('入力画面の 赤い箱＝4つ・「確定も振込も できません」', hako.length === 4 && hako.every((t) => t.includes('確定も振込も できません')), hako);
+    T('入力画面の 赤い箱＝4つ・「確定できません」', hako.length === 4 && hako.every((t) => t.includes('入れるまで 確定できません') && t.includes('0円以下になる人は 0')), hako);
     for (const id of ['O', 'P', 'Q', 'R']) { await p.fill('#bonus-view [data-bp="' + id + '"]', '220000'); await p.press('#bonus-view [data-bp="' + id + '"]', 'Tab'); await p.waitForTimeout(80); }
     await furi();
     T('前月を 打つと 釦が 押せる・赤い字が 消える', await p.evaluate(() => !document.querySelector('#b-zengin').disabled && !document.querySelector('#b-furixlsx').disabled && !/源泉所得税が決まりません/.test(document.querySelector('#furi-box').textContent)));
