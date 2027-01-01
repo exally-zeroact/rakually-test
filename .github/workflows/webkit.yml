@@ -433,6 +433,9 @@ jobs:
       - name: ★従業員のスマホの明細＝8画面×幅280〜440と横向きで 見切れ0（webkit）★
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/meisai-haba.mjs webkit && node kyuyo/tests/meisai-haba.mjs webkit --waza
+      - name: ★確定の 前の 確かめの 間は 打てない・押せない・どの 終わり方でも 覆いが 外れる（実ブラウザ webkit・外への 通信なし）★
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/kakutei-furui-ui.mjs webkit && node kyuyo/tests/kakutei-furui-ui.mjs webkit --waza
       # ★11-06 押しD★ 倉庫の 源泉徴収票の 外の 字体の 返事が 来ないと 従業員の 画面が 真っ白で「読み込み中」の まま 止まった（iPhone の 話＝ここで webkit を 測る）
       #   毎回の CI（ci.yml test-4）には ブラウザが 無い＝未測定で 緑＝★ここが 本当の 測り★（taiketsu 11-06 止1）
       - name: ★Web明細の 紙が 外の物の 返事待ちで「読み込み中」の まま 止まらない（実ブラウザ webkit・返事を 一切 返さない 形）★

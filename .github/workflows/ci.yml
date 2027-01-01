@@ -1116,6 +1116,8 @@ jobs:
       # ★確定した 明細を 古い 画面の 下書きが 倒さない（HAZURE-1・2026-12-25）★＝本体を 1か所ずつ 壊すと 赤に なる 事も 見る
       - name: ★確定した 明細を 古い 画面が 倒さない／取り消しは 必ず 届く★
         run: node kyuyo/tests/kakutei-hazure.test.mjs
+      - name: ★古い 画面の まま 月給を 確定させない（確定の 前に 倉庫を 読んで 確かめる・2画面と 偽の 倉庫1つ・壊し11）
+        run: node kyuyo/tests/kakutei-furui.test.mjs && node kyuyo/tests/kakutei-furui.test.mjs --waza
       - name: ★明細を 書く 関数の 流す 道具の 門番★
         run: node tests/nagasu-meisai-kaku.test.mjs
       # ★『今 足した 人』の 札を 選ぶ 決め（2026-09-28）

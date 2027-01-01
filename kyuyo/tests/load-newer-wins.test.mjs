@@ -261,6 +261,8 @@ if (!WAZA) {
       if (!box) { T('⑳ 確定の チェック（.econf）が 描かれる', false, '無い'); }
       else {
         box.click();                                                                           /* ★本物の 確定の チェック★ */
+        for (let i = 0; i < 40 && doc.querySelector('.kt-ooi'); i++) await sleep(25);           /* 確定は「最新か」の 確かめの 返事の 後（KAKUTEI-FURUI） */
+        T('⑳ 確かめの 覆いが 外れる', !doc.querySelector('.kt-ooi'));
         await sleep(800);
         let k20 = null; try { k20 = JSON.parse(win.localStorage.getItem('payslip_syncmeta_v1') || 'null'); } catch (e) { k20 = null; }
         T('⑳ 本物の 確定の チェックで 確定が 立つ', !!(A.state.confirmed[ym20] && A.state.confirmed[ym20].e20), JSON.stringify(A.state.confirmed[ym20]));

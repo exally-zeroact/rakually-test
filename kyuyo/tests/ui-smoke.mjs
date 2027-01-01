@@ -12,6 +12,7 @@ catch { console.log('★jsdomが入っていません。この検証は飛ばせ
 
 let pass = 0, fail = 0;
 function T(name, fn) { try { fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + ' — ' + (e && e.message)); } }
+async function TM(name, fn) { try { await fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + ' — ' + (e && e.message)); } }
 function ok(c, m) { if (!c) throw new Error(m || 'expected truthy'); }
 
 let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -318,7 +319,8 @@ T('本人の人的加算チップ(甲): ひとり親をタップ→state反映+�
   ok(A.compute(A.state.employees[0]).incomeTax < taxBefore, '甲欄税が下がる(' + taxBefore + '→' + A.compute(A.state.employees[0]).incomeTax + ')');
 });
 
-T('個別「確認済」で当月スナップショットが保存される(確定前保存・データ欠落しない)', function () {
+/* 2027-01-01 ＝確定は「最新か」の確かめの返事の後に走る（KAKUTEI-FURUI）ので、返事を待ってから同じ事を見る */
+await TM('個別「確認済」で当月スナップショットが保存される(確定前保存・データ欠落しない)', async function () {
   const q = s => doc.querySelector(s);
   // Storeをスタブして savePayslip の呼び出しを捕捉
   const saved = [];
@@ -332,7 +334,10 @@ T('個別「確認済」で当月スナップショットが保存される(確�
      「確認を付けた時にスナップショットが保存されるか」なので、県は選んだ状態にしてから押す。 */
   if (!emp.pref) emp.pref = 'tokyo';
   ok(!cb.checked, '初期は未確認');
-  cb.click(); // 確認ON → 確定前に saveMonthlyPayslips が走るはず
+  cb.click(); // 確認ON → 確かめの返事の後に saveMonthlyPayslips が走るはず
+  ok(!cb.checked, '確かめの返事までは箱を付けない');
+  for (let i = 0; i < 40 && doc.querySelector('.kt-ooi'); i++) await new Promise((r) => setTimeout(r, 25));
+  ok(!doc.querySelector('.kt-ooi'), '確かめの覆いが外れる');
   ok(saved.some(s => s.eid === emp.id && s.ym === '2026-06'), '確定した従業員の当月slipが保存された(' + saved.map(s => s.eid).join(',') + ')');
   ok(A.state.confirmed['2026-06'] && A.state.confirmed['2026-06'][emp.id], '確定フラグも立つ');
 });

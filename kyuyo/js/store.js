@@ -853,6 +853,30 @@
     /* ★ロード側 newer-wins が「自分が送った会社UAか」を見る為の read-only 口（2026-10-07 棚(d)）
        ＝保存側の _jibunGaOkuttaKa(会社専用・字形は Date.parse 正規化・uidごと・上限8)をそのまま読む。判じは変えない。 */
     Store.isOwnCompanyUA = function(ua){ try{ return _jibunGaOkuttaKa(ua); }catch(e){ return false; } };
+    /* ★この 画面が 最新か を 読むだけで 確かめる 口★（2027-01-01 KAKUTEI-FURUI 決め2）＝★何も 書かない・控えも 動かさない★。
+       確定の 前に 画面が 1回 呼ぶ。baseCoUA＝端末の 同期の 印（「一度も 同期して いない」の 判じに だけ 使う）。
+       返り＝{ k:'saishin' } ／ { k:'chigau' } ／ { k:'fumei', naze:'login'|'yomi'|'hiraki'|'tsushin' }。10秒の 切れは 画面が 持つ。 */
+    Store.saishinKa = function(baseCoUA){
+      var fumei = function(naze){ return { k:'fumei', naze:naze }; };
+      var mae = saveHold ? saveHold.then(function(){ return null; }, function(){ return null; }) : Promise.resolve(null);
+      return mae.then(function(){ return sb.auth.getUser(); }).then(function(gr){
+        var uid = gr && gr.data && gr.data.user && gr.data.user.id;
+        if(!uid){
+          if(gr && gr.error && String(gr.error.name||'') !== 'AuthSessionMissingError') return fumei('tsushin');
+          return (lastCompanyUpdatedAt == null && baseCoUA == null) ? { k:'saishin' } : fumei('login');
+        }
+        if(_yomiOchitaUid && (_yomiOchitaUid === '*' || _yomiOchitaUid === uid)) return fumei('yomi');
+        if(_kuchiChigau(uid)) return fumei(_kakuKuchi ? 'login' : 'hiraki');
+        return sb.from('pay_companies').select('updated_at').eq('account_id',uid).maybeSingle().then(function(cur){
+          if(!cur || cur.error) return fumei('tsushin');
+          var ua = (cur.data && cur.data.updated_at) || null;
+          if(ua === lastCompanyUpdatedAt) return { k:'saishin' };   /* 控えと 同じ／倉庫に 会社が 無く 控えも 無い */
+          /* ★控えが 無いのに 会社が 在る／控えが 在るのに 会社が 無い＝違う★（自分が 送った 値を 信じるのは 一度 読んだ 後だけ＝realSave の 門と 同じ） */
+          if(ua == null || lastCompanyUpdatedAt == null) return { k:'chigau' };
+          return _jibunGaOkuttaKa(ua) ? { k:'saishin' } : { k:'chigau' };
+        });
+      }).catch(function(e){ console.error('★最新かの 確かめが 落ちました★', e); return fumei('tsushin'); });
+    };
 
     Store.cloudLoadState = function(onUid){   /* onUid＝★この 読み込み 自身の 口★を 受ける（読み込みが 落ちても 呼ぶ・taiketsu N2） */
       /* ★口（getUser）が 通信で 落ちた 時も「読めなかった」★（2026-10-14 taiketsu）

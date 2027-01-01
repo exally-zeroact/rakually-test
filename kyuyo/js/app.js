@@ -6412,7 +6412,14 @@
            ★今★ … ★先に 確定を 立て、その人 1人だけ 名指しで 書く★
              ＝★`confirmed:true` で 倉庫に 届く★／★他の 人の 確定済みの 月には 触らない★
            ★Web明細への 公開は これまで どおり「今月を確定」だけ★（★1人の 確認では 公開しない★） */
-        setConfirm(emc.id, true); try{ saveMonthlyPayslips(false, emc.id); }catch(_){} renderInput(); persistSave(); return; }
+        /* ★歯止め★＝「今月を確定」と 同じ（倉庫を 読めて いない 間は 確定しない） */
+        if(soukoMachi()||soukoNG()){ e.target.checked=false; kakuteiTometa(soukoNG()?'yomi':'tsushin'); return; }
+        /* ★画面が 最新かを 確かめてから 付ける★（KAKUTEI-FURUI）＝返事まで 箱は 付けない */
+        e.target.checked=false;
+        var _ecId=emc.id;
+        kakuteiTashikame(state.month, _ecId, function(){
+          setConfirm(_ecId, true); try{ saveMonthlyPayslips(false, _ecId); }catch(_){} renderInput(); persistSave(); });
+        return; }
       if(e.target.dataset.reviewonly!=null){ state._reviewOnly=e.target.checked; state._inputPage=0; renderInput(); return; }
       var ipg=e.target.closest('[data-ipage]'); if(ipg){ state._inputPage=(+state._inputPage||0)+(+ipg.dataset.ipage); renderInput(); var top=$('#input-list .in-pager')||$('#input-list'); if(top&&top.scrollIntoView) try{ top.scrollIntoView({block:'start'}); }catch(_){ } return; }
       var ivw=e.target.closest('[data-ivw]'); if(ivw){ state.inputView=ivw.dataset.ivw==='table'?'table':'card'; renderInput(); return; }
@@ -6462,8 +6469,10 @@
         if(_yh.length){ uiAlert(_yh.length+'名の 金額が 読めないので、今月は まだ 確定していません（'+_yh.slice(0,5).map(function(x){ return x.name||'名前なし'; }).join('・')+(_yh.length>5?' ほか':'')+'）。\n'+PW().yomenaiText(yomenaiOf(_yh[0]))); return; } }
       /* ★確定＝その場で従業員に公開される。月ごとに取り消す道が無いので、確認を1枚 挟む。
          「取り消せる」と誤解させない＝取り消せないことを、そのまま書く。 */
-      if(cmb){ uiConfirm(CONFIRM_MONTH_MSG).then(function(ok){
+      if(cmb){ var _kmYm=state.month; uiConfirm(CONFIRM_MONTH_MSG).then(function(ok){
           if(!ok) return;
+          /* ★画面が 最新かを 確かめてから 確定の 処理を 走らせる★（KAKUTEI-FURUI） */
+          kakuteiTashikame(_kmYm, null, function(){
           state.employees.forEach(function(emp){ if(isActiveInMonth(emp,state.month)) setConfirm(emp.id,true); });
           /* ★★★保存を ★待ってから★ 札を 出す＝★札は 1枚★★★★（2026-09-28・指示役1）
              ★前は こう だった★ … `try{ saveMonthlyPayslips(true); }catch(_){}` の 直後に 公開して 札を 出す。
@@ -6490,6 +6499,7 @@
           var _shimai = function(){ _saveFailDamaru--; };
           (_kakuteiP && typeof _kakuteiP.then === 'function' ? _kakuteiP : Promise.resolve())
             .then(_tsugi, _tsugi).then(_shimai, _shimai);
+          });
         }); return; }
       var fs=e.target.closest('[data-fillsche]');
       if(fs){ var sd=fs.dataset.fillsche;
@@ -7362,6 +7372,7 @@
   try{ if(window.Store&&Store.setMaeKakiFn) Store.setMaeKakiFn(_maeKakiUke); else console.error('★送る 時刻を 写しに 書く 口が ありません★'); }
   catch(e){ console.error('★送る 時刻を 写しに 書く 口が 付きませんでした★', e); }
   function persistSave(){
+    if(_ooi) return _ooiNoMaHozon();   /* ★確定の 前の 確かめの 間は 倉庫へ 送らない★（KAKUTEI-FURUI 決め4） */
     var snap=snapshot(), lsOk=true, _kumoP=null, _koNo=_henshuNo;   /* ★この 保存が 運ぶ 編集の 番号★（store は 送る 直前に 取り直す＝これより 新しい 事は 在っても 古い 事は 無い） */
     lsOk=_utsushiKaku(snap);
     var d=new Date(), hhmm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
@@ -7476,7 +7487,97 @@
     /* ★雲が 在れば その 返事／無ければ ★手元に 書けたか★を 返す★ */
     return _kumoP || Promise.resolve({ ok:!!lsOk, reason: lsOk ? null : 'local' });
   }
-  function persistSaveDebounced(){ _henshuNo++; _syncMeta.dirty=true; _inKakenai=!_saveSyncMeta(); if(_inKakenai){ _kakenaiNo=_henshuNo; state._savedAt=null; hozonFuda('ng', IN_KAKENAI_JI); }   /* ★小さな 字（#save-status）にも 古い「自動保存済」を 残さない★ */ if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(persistSave, 500); }   /* ★編集の度に dirty=true を同期書き＝離脱で取りこぼしても次回ロードで消失を止める（棚d）★ */
+  function _misoushinTateru(){ _henshuNo++; _syncMeta.dirty=true; _inKakenai=!_saveSyncMeta(); if(_inKakenai){ _kakenaiNo=_henshuNo; state._savedAt=null; hozonFuda('ng', IN_KAKENAI_JI); }   /* ★小さな 字（#save-status）にも 古い「自動保存済」を 残さない★ */ }
+  function persistSaveDebounced(){ _misoushinTateru(); if(_saveT)clearTimeout(_saveT); _saveT=setTimeout(persistSave, 500); }   /* ★編集の度に dirty=true を同期書き＝離脱で取りこぼしても次回ロードで消失を止める（棚d）★ */
+  /* ═══ ★古い 画面の まま 月給を 確定させない★（2027-01-01 KAKUTEI-FURUI v9）═══
+     順＝月と 人を 控える→欄を 確定（blur）→対象者と 額を 控える→覆い→★読むだけの 確かめ★→覆いを 外す→（最新なら 同じ 拍で）確定の 処理→溜めた 保存。
+     ★確定の 処理が 先・溜めた 保存が 後★＝逆だと、落ちた 取り消しの 控えが 残る 人の 下書きが 確定の 行を 倒す（30人×8回で 6回・測った）。 */
+  var KAKUTEI_MACHI_MS=10000;
+  var _ooi=null;   /* 覆いが 出て いる 間だけ { el, inert:[], ato:溜めた 保存の 約束 } */
+  function _ooiTomeru(ev){   /* ★板の 間は 窓の 外の click・input・keydown を 先取りで 止める★（inert の 無い 古い iPhone も 打てない） */
+    var t=ev.target; if(t && t.closest && t.closest('.ui-modal-ov')) return;
+    ev.stopImmediatePropagation(); if(ev.cancelable) ev.preventDefault();
+  }
+  function _ooiDasu(){
+    var el=document.createElement('div'); el.className='kt-ooi'; el.setAttribute('role','status');
+    var ji=document.createElement('div'); ji.className='kt-ooi-ji'; ji.textContent='確かめています'; el.appendChild(ji);
+    _ooi={ el:el, inert:[], ato:null };
+    ['click','input','keydown'].forEach(function(n){ window.addEventListener(n, _ooiTomeru, true); });
+    [].slice.call(document.body.children).forEach(function(c){
+      if(c.classList.contains('ui-modal-ov') || c.id==='app-toast' || c.hasAttribute('inert')) return;
+      c.setAttribute('inert',''); _ooi.inert.push(c); });
+    document.body.appendChild(el);
+  }
+  /* ★覆いを 外す★（門も 開く）。返り＝覆いの 間に 溜まった 保存（無ければ null） */
+  function _ooiHazusu(){
+    var o=_ooi; _ooi=null; if(!o) return null;
+    ['click','input','keydown'].forEach(function(n){ window.removeEventListener(n, _ooiTomeru, true); });
+    o.inert.forEach(function(c){ c.removeAttribute('inert'); });
+    if(o.el.parentNode) o.el.parentNode.removeChild(o.el);
+    return o.ato;
+  }
+  /* ★覆いの 間の 保存★＝端末の 写しと 未送信の 印だけ。返り＝覆いの 後に 1回 送った 結果の 約束（削除の 道が then で 待つ） */
+  function _ooiNoMaHozon(){
+    _misoushinTateru(); _utsushiKaku(snapshot());
+    if(!_ooi.ato){ var a={}; a.p=new Promise(function(ok){ a.ok=ok; }); _ooi.ato=a; }
+    return _ooi.ato.p;
+  }
+  function _tameOkuru(ato){
+    if(!ato) return;
+    try{ ato.ok(persistSave()); }
+    catch(e){ console.error('★覆いの 後の 保存が その場で 転びました★', e); ato.ok({ ok:false, reason:(e&&e.message)||'throw' }); }
+  }
+  /* ★対象者と 額の 控え★＝compute の 結果 全体（合計だけだと 控除だけ 動いた 時を 素通りする） */
+  function _kakuteiHikae(ym, hitoriId){
+    return JSON.stringify(state.employees.filter(function(e){ return isActiveInMonth(e,ym) && (!hitoriId || e.id===hitoriId); })
+      .map(function(e){ var r; try{ r=compute(e); }catch(x){ r='転'+((x&&x.message)||x); } return [e.id, r]; }));
+  }
+  /* ★確定の 処理の 直前の 見直し★＝月・人・県・読めない 金額・額 が 押した 時の まま か */
+  function _kakuteiOnaji(ym, hitoriId, hikae){
+    if(state.month!==ym) return false;
+    if(hitoriId){
+      var em=state.employees.filter(function(e){ return e.id===hitoriId; })[0];
+      if(!em || !isActiveInMonth(em,ym) || !String(em.pref||'').trim() || yomenaiOf(em).length) return false;
+    } else if(PW().prefStats(activeEmployees(), ctxOf()).missingCount || yomenaiTsukiHito().length) return false;
+    return _kakuteiHikae(ym, hitoriId)===hikae;
+  }
+  function _kakuteiSaishin(){
+    if(window.Store && Store.saishinKa) return Store.saishinKa(_syncMeta.baseCoUA);
+    return (window.Store && Store.mode==='supabase') ? { k:'fumei', naze:'hiraki' } : { k:'saishin' };   /* ★クラウドなのに 確かめの 口が 無い＝最新と 言わない★／端末だけ＝比べる 相手が 無い */
+  }
+  var KAKUTEI_TOME_JI={
+    chigau:'別の画面か端末で変更されています。画面を読み込み直してから、もう一度確定してください。まだ保存できていない入力と、台帳から取り込んだ内容は消えるので、入れ直してください',
+    login:'ログインし直してください',
+    yomi:'「もう一度 読み込む」を押してください',
+    hiraki:'画面を開き直してください',
+    tsushin:'通信を確かめて、もう一度押してください',
+    kawatta:'画面が変わりました。額を見て、もう一度押してください' };
+  function kakuteiTometa(naze){ return uiAlert('まだ確定していません。\n'+(KAKUTEI_TOME_JI[naze]||KAKUTEI_TOME_JI.tsushin)); }
+  /* ym・hitoriId＝押した 拍の 月と 人（今月の 確定は null）／hon＝今までの 確定の 処理 */
+  function kakuteiTashikame(ym, hitoriId, hon){
+    if(_ooi) return;
+    var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();   /* ★打ちかけの 欄を 確定してから 額を 控える★ */
+    var hikae=null, tm=null, tashi, cfMochi=!state._conflictHako;   /* cfMochi＝競合の 窓の 印を この 道が 立てたか */
+    if(cfMochi) state._conflictHako=true;   /* ★待つ 間と 止めた 窓の 間に 競合の 窓を 重ねない★ */
+    var kireta=new Promise(function(ok){ tm=setTimeout(function(){ ok({ k:'fumei', naze:'tsushin' }); }, KAKUTEI_MACHI_MS); });
+    try{ hikae=_kakuteiHikae(ym, hitoriId); _ooiDasu(); tashi=Promise.resolve(_kakuteiSaishin()); }catch(e){ tashi=Promise.reject(e); }
+    Promise.race([ tashi, kireta ])
+      .catch(function(e){ console.error('★確定の 前の 確かめが 転びました★', e); return { k:'fumei', naze:'tsushin' }; })
+      .then(function(r){
+        clearTimeout(tm);
+        var naze='tsushin', ato=null;
+        try{ naze = r.k==='saishin' ? (_kakuteiOnaji(ym, hitoriId, hikae) ? null : 'kawatta') : (r.k==='chigau' ? 'chigau' : r.naze); }
+        catch(e){ naze='tsushin'; console.error('★確定の 前の 見直しが 転びました★', e); }
+        finally{ ato=_ooiHazusu(); }   /* ★どの 終わり方でも 必ず 外す★ */
+        if(cfMochi && naze!=='chigau') state._conflictHako=false;
+        try{ if(!naze){ _misoushinTateru(); hon(); } }
+        finally{ _tameOkuru(ato); }   /* ★確定の 処理より 後★ */
+        if(!naze) return;
+        renderInput();
+        kakuteiTometa(naze).then(function(){ if(cfMochi) state._conflictHako=false; });
+      })
+      .catch(function(e){ console.error('★確定の 処理が 転びました★', e); });
+  }
   // 旧テンプレ名→新テンプレ名(実体準拠)への移行。保存済みstate.preferを吸収
   var PREFER_MIGRATE={cols:'col2_1',cols2:'col2_2',cols3:'col2_3',vstack:'col1_1',vstack2:'col1_2',strips:'col1_3'};
   function migPrefer(p){ return PREFER_MIGRATE[p]||p||'col2_1'; }
