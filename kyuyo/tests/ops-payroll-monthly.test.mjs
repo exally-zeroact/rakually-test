@@ -78,6 +78,19 @@ T('社保 適用拡大の実数: 週20h未満/月88,000円未満/学生 は加�
   ok(!req({ hourly: '1000', weeklyScheduledH: '20' }), '月88,000円未満(1000×20×52/12=86,667)→非該当');
   ok(!req({ hourly: '1300', weeklyScheduledH: '25', honninKinrou: true }), '学生→除外');
 });
+T('W88-7 賃金要件の撤廃で 動くのは 知らせだけ: 2026-09／2026-10 の 支給・控除・差引（手の数）', function () {
+  const co = Object.assign({}, CO, { holidays: [0, 6], shakaTokutei: true });
+  const b = { base: '80000', weeklyScheduledH: '25', apply: { health: false, pension: false } };
+  // 雇用保険＝支給×5/1000・所得税0（課税 105,000円未満）・社保なし
+  [[{}, 80000, 400, 79600], [{ base: '88000' }, 88000, 440, 87560], [{ minWageReduce: '10' }, 80000, 400, 79600],
+    [{ weeklyScheduledH: '32', minWageReduce: '10' }, 80000, 400, 79600], [{ honninKinrou: true }, 80000, 400, 79600],
+    [{ weeklyScheduledH: '19' }, 80000, 400, 79600]].forEach(([o, shikyu, kojo, net]) => {
+    ['2026-09', '2026-10'].forEach((ym) => {
+      const p = one(Object.assign({}, b, o), ym, co), m = ym + ' ' + JSON.stringify(o);
+      eq(p.shikyuTotal, shikyu, m + ' 支給'); eq(p.kojoTotal, kojo, m + ' 控除'); eq(p.net, net, m + ' 差引');
+    });
+  });
+});
 T('特定適用事業所トグルOFF(小さい会社)では適用拡大の警告を一切出さない', function () {
   const r = run({ payType: '時給', hourly: '1300', weeklyScheduledH: '25', apply: { health: false, pension: false }, workedH: '100', workedM: '0' });
   ok(!r.warnings.some(x => x.code === 'SHAHO_KANYU_REQUIRED'), '誤警告ゼロ');

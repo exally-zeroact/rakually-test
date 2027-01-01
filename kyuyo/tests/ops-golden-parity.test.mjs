@@ -81,7 +81,7 @@ function codesOf(text) {
   if (/年720時間を超えています/.test(text)) c.add('OT36_YEAR720');
   if (/月45時間を超えた月が年\d+回/.test(text)) c.add('OT36_COUNT6');
   if (/をオフにしています。短時間労働者などの適用除外/.test(text)) c.add('SHAHO_OFF_ELIGIBLE');
-  if (/社会保険（健康保険・厚生年金）の加入対象の可能性/.test(text)) c.add('SHAHO_KANYU_REQUIRED');
+  if (/社会保険（(健康保険・厚生年金|健康保険|厚生年金)）の加入対象の可能性/.test(text)) c.add('SHAHO_KANYU_REQUIRED');
   if (/控除なしの報酬明細/.test(text)) c.add('CONTRACTOR_DISGUISED');
   if (/丙は給与形態＝日給が前提です/.test(text)) c.add('HEI_NOT_DAILY');
   if (/休業手当が未入力/.test(text)) c.add('KYUGYO_TEATE_MISSING');

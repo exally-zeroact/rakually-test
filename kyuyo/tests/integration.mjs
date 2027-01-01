@@ -388,11 +388,95 @@ T('★② 学生は除外: 特定適用ON+週25h+高月収でも勤労学生な�
   const w = A.shahoKanyuWarn(empShaho({ weeklyScheduledH: '25', hourly: '2000', honninKinrou: true }));
   eq(w, '', '学生→適用拡大は出さない');
 });
-T('② 月88,000円未満は適用拡大を出さない(特定適用ON・週20h・低時給)', function () {
+T('② 月88,000円未満: 2026-09 は適用拡大を出さない／2026-10 から出す(特定適用ON・週20h・低時給)', function () {
+  const maeM = A.state.month;
   A.state.company.shakaTokutei = true; A.state.company.holidays = [0, 6];
-  // 時給1000×週20h×52/12 ≈ 86,666 < 88,000
-  const w = A.shahoKanyuWarn(empShaho({ weeklyScheduledH: '20', hourly: '1000' }));
-  eq(w, '', '月88,000円未満→出さない(概算約86,666)');
+  try {
+    // 時給1000×週20h×52/12 ≈ 86,667 < 88,000
+    A.state.month = '2026-09';
+    eq(A.shahoKanyuWarn(empShaho({ weeklyScheduledH: '20', hourly: '1000' })), '', '2026-09＝賃金要件あり→出さない');
+    A.state.month = '2026-10';
+    ok(/加入対象の可能性/.test(A.shahoKanyuWarn(empShaho({ weeklyScheduledH: '20', hourly: '1000' }))), '★2026-10＝賃金要件なし→出す');
+  } finally { A.state.month = maeM; }
+});
+
+/* ── 賃金要件(月88,000円)の撤廃 2026-10〜（WAGE88K・番号は 定めの 試験の 番号）。期待は手の数 ── */
+function w88(month, over, co) { // 週25h・月給80,000円・社保なし・特定適用の会社（正社員 週40h）
+  const mae = { m: A.state.month, c: A.state.company };
+  A.state.company = Object.assign({}, mae.c, { dailyWorkH: '8', dailyWorkM: '0', holidays: [0, 6], shakaTokutei: true }, co || {});
+  A.state.month = month;
+  try {
+    return A.shahoKanyuWarn(Object.assign(A.defEmp('八万'), { payType: '月給', base: '80000', shikyu: [], weeklyScheduledH: '25',
+      honninKinrou: false, birthYmd: '', minWageReduce: '', apply: { health: false, pension: false } }, over || {}));
+  } finally { A.state.month = mae.m; A.state.company = mae.c; }
+}
+const ari = (w, m) => ok(/加入対象の可能性/.test(w), m + '＝在るはず: ' + JSON.stringify(w));
+const nashi = (w, m) => eq(w, '', m + '＝無いはず');
+const teate = (v) => [{ label: '職務手当', value: v }];
+
+T('W88-1 月80,000円: 2026-09 無し／2026-10 在り／2027-01 在り', function () {
+  nashi(w88('2026-09'), '09'); ari(w88('2026-10'), '10'); ari(w88('2027-01'), '2027-01');
+});
+T('W88-2 月88,000円: 09・10 とも在り（87,999円は 09 だけ無し）', function () {
+  ari(w88('2026-09', { base: '88000' }), '09'); ari(w88('2026-10', { base: '88000' }), '10');
+  nashi(w88('2026-09', { base: '87999' }), '09 87,999'); ari(w88('2026-10', { base: '87999' }), '10 87,999');
+});
+T('W88-3 減額特例 率10 の10月: 80,000円・87,999円 無し／88,000円 在り。率が 空・0・字 は 在り', function () {
+  nashi(w88('2026-10', { minWageReduce: '10' }), '80,000'); nashi(w88('2026-10', { minWageReduce: '10', base: '87999' }), '87,999');
+  ari(w88('2026-10', { minWageReduce: '10', base: '88000' }), '88,000');
+  ['', '0', 'あり'].forEach((r) => ari(w88('2026-10', { minWageReduce: r }), '率「' + r + '」'));
+  nashi(w88('2026-09', { minWageReduce: '10' }), '09 80,000'); ari(w88('2026-09', { minWageReduce: '10', base: '88000' }), '09 88,000');
+});
+T('W88-4 週32h(3/4以上)・80,000円・率10: 09・10 とも在り', function () {
+  ['2026-09', '2026-10'].forEach((m) => ari(w88(m, { weeklyScheduledH: '32', minWageReduce: '10' }), m));
+});
+T('W88-5 学生／週19h／50人以下 は 10月も無し（週20h は 在り）', function () {
+  nashi(w88('2026-10', { honninKinrou: true }), '学生'); nashi(w88('2026-10', { weeklyScheduledH: '19' }), '週19h');
+  nashi(w88('2026-10', {}, { shakaTokutei: false }), '50人以下'); ari(w88('2026-10', { weeklyScheduledH: '20' }), '週20h');
+});
+T('W88-6 会社設定の字: 2026-09 は 88,000 在り／2026-10 は 無し', function () {
+  const host = win.document.getElementById('rule-host'), maeM = A.state.month, maeO = A.state._ruleOpen;
+  const kaku = (m) => { // 会社設定を その月で 描き直させて 字を 読む
+    A.state.month = m; host.innerHTML = '<span data-rule-toggle="w88"></span>';
+    host.firstChild.dispatchEvent(new win.Event('click', { bubbles: true })); return host.textContent;
+  };
+  try {
+    const a = kaku('2026-09'), b = kaku('2026-10');
+    ok(a.indexOf('週20時間以上・月88,000円以上・学生でない・2か月超の雇用見込み') >= 0, '09: ' + a.slice(0, 120));
+    ok(b.indexOf('週20時間以上・学生でない・2か月超の雇用見込み') >= 0 && !/88,000/.test(b), '10: ' + b.slice(0, 120));
+  } finally { A.state.month = maeM; A.state._ruleOpen = maeO; }
+});
+T('W88-9 減額特例 率10 の10月: 形ごと（歩合・カスタム・額が読めない形は 出す）', function () {
+  ['10', '１０'].forEach((r) => {
+    const w = (o) => w88('2026-10', Object.assign({ minWageReduce: r, base: '', hourly: '' }, o));
+    ari(w({ payType: '歩合', commissionAmt: '200000' }), '歩合20万円');
+    ari(w({ payType: '歩合', commissionAmt: '200000', shikyu: teate('10000') }), '歩合＋手当1万円');
+    ari(w({ payType: '歩合', commissionAmt: '200000', base: '80000' }), '歩合で古い base 8万円');
+    ari(w({ payType: 'カスタム', shikyu: teate('10000') }), 'カスタム＋手当1万円');
+    ari(w({ payType: '時給', shikyu: teate('10000') }), '時給の単価が空＋手当');
+    ari(w({ payType: '日給', base: '3000', dailyWorkH: '0', dailyWorkM: '0', shikyu: teate('10000') }), '日給の所定時間0＋手当');
+    ari(w({ payType: '月給', shikyu: teate('10000') }), '月給の基本給が空＋手当');
+    ari(w({ payType: '時給', hourly: '1000', weeklyScheduledH: '20', shikyu: teate('10000') }), '時給1,000円×20h＋手当1万円＝96,667円');
+    nashi(w({ payType: '時給', hourly: '1000', weeklyScheduledH: '20' }), '時給1,000円×20h＝86,667円');
+    nashi(w({ payType: '月給', base: '80000', shikyu: teate('5000') }), '月給80,000円＋手当5,000円');
+    nashi(w({ payType: '日給', base: '3000', dailyWorkH: '8', dailyWorkM: '0' }), '日給3,000円×月13.5日＝40,625円');
+    ari(w({ payType: '日給', base: '3000', dailyWorkH: '8', dailyWorkM: '0', shikyu: teate('50000') }), '日給＋手当5万円＝90,625円');
+  });
+});
+T('W88-10 年齢と 保険の名: 足りない 物だけを 書く・両方なら 字は 前と 同じ', function () {
+  const AP = (h, p) => ({ health: h, pension: p });
+  ['2026-09', '2026-10'].forEach((m) => {
+    nashi(w88(m, { birthYmd: '1950-01-01', base: '100000' }), m + ' 76歳・両方切');
+    nashi(w88(m, { birthYmd: '1954-01-01', base: '100000', apply: AP(true, false) }), m + ' 72歳・健保入・厚年切');
+  });
+  const k = w88('2026-10', { birthYmd: '1954-01-01' });
+  ok(k.indexOf('社会保険（健康保険）の加入対象の可能性') >= 0 && k.indexOf('健保をオフにしています') >= 0 && k.indexOf('厚') < 0, '72歳・両方切: ' + k);
+  const p = w88('2026-10', { birthYmd: '1986-01-01', apply: AP(true, false) });
+  ok(p.indexOf('社会保険（厚生年金）の加入対象の可能性') >= 0 && p.indexOf('厚年をオフにしています') >= 0 && p.indexOf('健') < 0, '40歳・厚年切: ' + p);
+  const atama = '<div class="cr-warn" style="margin:6px 2px 0">⚠ この方は<b>社会保険（健康保険・厚生年金）の加入対象の可能性</b>があります（適用拡大（';
+  const shippo = '学生でない・2か月超の見込み／特定適用事業所））。健保・厚年をオフにしています。最終判断は会社・年金事務所でご確認ください。</div>';
+  eq(w88('2026-09', { birthYmd: '1986-01-01', base: '88000' }), atama + '週20時間以上・月88,000円以上・' + shippo, '40歳・両方切 2026-09（直す前の 全文）');
+  eq(w88('2026-10', { birthYmd: '1986-01-01', base: '88000' }), atama + '週20時間以上・' + shippo, '40歳・両方切 2026-10');
 });
 T('② 週所定 未入力なら判定しない(誤警告防止)', function () {
   A.state.company.shakaTokutei = true;

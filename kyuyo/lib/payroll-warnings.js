@@ -242,17 +242,30 @@
     if (e.payType === '日給') { var co = C(ctx); var dwh = num((e.dailyWorkH !== '' && e.dailyWorkH != null) ? e.dailyWorkH : co.dailyWorkH) + num((e.dailyWorkM !== '' && e.dailyWorkM != null) ? e.dailyWorkM : co.dailyWorkM) / 60; var days = (dwh > 0 && wk > 0) ? (wk / dwh * 52 / 12) : 0; return Math.round(num(e.base) * days); }
     return num(e.base) + (minWageTeate ? num(minWageTeate(e)) : 0); // 月給/役員/歩合/カスタム=基本給+最賃算入手当
   }
+  /* 減額特例で外れる人か（厚年 附則4条の6・健保 附則8条の3の2）。率が入っている＝許可を受けた人として扱う。
+     月額が出せる 月給・時給・日給 だけ。ほかの形と 額が空の人は 外さない＝知らせを出す。 */
+  function tokureiHazureru(e, ctx) {
+    if (!(num(e.minWageReduce) > 0)) return false;
+    var gaku = shoteiMonthlyWage(e, ctx);
+    if (e.payType === '月給') { if (!(num(e.base) > 0)) return false; }   // 手当は shoteiMonthlyWage に入っている
+    else if (e.payType === '時給') { if (!(num(e.hourly) > 0)) return false; gaku += minWageTeate(e); }
+    else if (e.payType === '日給') { if (!(num(e.base) > 0 && gaku > 0)) return false; gaku += minWageTeate(e); } // 1日の所定時間が0なら gaku=0
+    else return false;
+    return gaku < SK().WAGE_88K;
+  }
   // ②社保 加入判定の黄警告(短時間労働者)。lib/shaho-kanyu.js。役員/業務委託/休職・既に社保オンは対象外。誤警告ゼロ最優先。
   function shahoKanyuWarn(e, ctx) {
     var sk = SK(); if (!sk) return '';
     if (!e || e.employmentType === 'contractor' || e.payType === '役員' || (e.workStatus && e.workStatus !== 'normal')) return '';
     var wk = num(e.weeklyScheduledH); if (wk <= 0) return ''; // 週所定未入力=判定材料なし(誤警告しない)
-    var ap = e.apply || {}, alreadyOn = (ap.health !== false) && (ap.pension !== false); // 既に健保・厚年オン=加入済み→注意不要
-    if (alreadyOn) return '';
+    var pc = PC(), ap = e.apply || {}, off = [], ryaku = []; // 切ってあり、かつ年齢で対象の物だけ（shahoOffWarn と同じ）
+    if (ap.health === false && (!(pc && pc.isHealthTarget) || pc.isHealthTarget(e.birthYmd, YM(ctx)))) { off.push('健康保険'); ryaku.push('健保'); }
+    if (ap.pension === false && (!(pc && pc.isPensionTarget) || pc.isPensionTarget(e.birthYmd, YM(ctx)))) { off.push('厚生年金'); ryaku.push('厚年'); }
+    if (!off.length) return '';
     var r = sk.judge({ weeklyH: wk, fullTimeWeeklyH: fullTimeWeeklyH(ctx), monthlyShoteiWage: shoteiMonthlyWage(e, ctx),
-      isStudent: !!e.honninKinrou, tokuteiTekiyo: !!C(ctx).shakaTokutei, ym: YM(ctx) });
+      isStudent: !!e.honninKinrou, tokuteiTekiyo: !!C(ctx).shakaTokutei, tokureiHazureru: tokureiHazureru(e, ctx), ym: YM(ctx) });
     if (!r.required) return '';
-    return '<div class="cr-warn" style="margin:6px 2px 0">⚠ この方は<b>社会保険（健康保険・厚生年金）の加入対象の可能性</b>があります（' + esc(r.reasons.join('／')) + '）。健保・厚年をオフにしています。最終判断は会社・年金事務所でご確認ください。</div>';
+    return '<div class="cr-warn" style="margin:6px 2px 0">⚠ この方は<b>社会保険（' + off.join('・') + '）の加入対象の可能性</b>があります（' + esc(r.reasons.join('／')) + '）。' + ryaku.join('・') + 'をオフにしています。最終判断は会社・年金事務所でご確認ください。</div>';
   }
 
   // ── ⑦ 法定データの鮮度（silent-wrong防止・会社/月スコープ） ──

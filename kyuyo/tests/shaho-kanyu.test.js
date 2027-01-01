@@ -54,23 +54,28 @@ T('3/4該当時: kakudaiはfalse(3/4で既に加入=適用拡大の判定に回�
 });
 
 /* ══ ★賃金要件(88,000円)の撤廃 — 境界を実物で測る★ ══════════════════════
- * 【2026-08-08 再照合】年金機構は「令和8年10月に撤廃予定」のまま／施行期日を含む政令案はパブコメ済
- *   (公示2026-05-22・締切2026-06-20・施行予定日 令和8年10月1日)。しかし
- *   ★e-Gov法令データの厚年法【2026-10-01施行版】に第12条5号ロ(八万八千円)がまだ残っている＝未確定★
- *   だから切替点は null のまま。確かめ直す道具: scripts/check-wage88k-removal.mjs
- * ★ここでは「今」と「切り替えた後」の両方を、撤廃点を渡して★実際の判定で★測る。
- *   切り替えは1行だが、その1行の効き方を先に固定しておく（当日に慌てて確かめるのでは遅い）。 */
-T('★賃金要件[今]: 撤廃点nullなので、どの月でも課す(撤廃予定の2026-10でも)', function () {
-  eq(SK.WAGE_88K_REMOVED_YM, null, '★切替点はまだ入れていない(未確定の将来法を先取りしない)');
-  ['2026-09', '2026-10', '2026-11', '2030-01'].forEach(function (ym) {
-    eq(SK.wageReqActive(ym), true, ym + ' は課す');
+ * 額の要件（厚年法12条1項5号ロ・健保法3条1項9号）は 2026-10-01 施行の版で無くなった（e-Gov・2027-01-01 確認）。
+ *   見張り: scripts/check-wage88k-removal.mjs */
+T('★賃金要件[切替点]: 2026-10 から課さない（2026-09 までは課す）', function () {
+  eq(SK.WAGE_88K_REMOVED_YM, '2026-10', '★切替点');
+  [['2025-10', true], ['2026-09', true], ['2026-10', false], ['2026-11', false], ['2030-01', false]].forEach(function (x) {
+    eq(SK.wageReqActive(x[0]), x[1], x[0]);
   });
+  ['', null, undefined, '2026', '2026-1', 'こわれた'].forEach(function (x) { eq(SK.wageReqActive(x), true, '空・壊れた月は課す: ' + x); });
 });
-T('★賃金要件[今]: 87,999円は非該当 / 88,000円ちょうどは該当(等号を含む)', function () {
-  var base = { weeklyH: 25, fullTimeWeeklyH: 40, tokuteiTekiyo: true, ym: '2026-10' };
-  eq(SK.judge(Object.assign({}, base, { monthlyShoteiWage: 87999 })).kakudai, false, '87,999→入らない');
-  eq(SK.judge(Object.assign({}, base, { monthlyShoteiWage: 88000 })).kakudai, true, '★88,000ちょうど→入る');
-  eq(SK.judge(Object.assign({}, base, { monthlyShoteiWage: 88001 })).kakudai, true, '88,001→入る');
+T('★賃金要件[2026-09]: 87,999円は非該当 / 88,000円ちょうどは該当　[2026-10]: どちらも該当', function () {
+  var j = function (ym, w) { return SK.judge({ weeklyH: 25, fullTimeWeeklyH: 40, tokuteiTekiyo: true, ym: ym, monthlyShoteiWage: w }).kakudai; };
+  eq(j('2026-09', 87999), false, '87,999→入らない');
+  eq(j('2026-09', 88000), true, '★88,000ちょうど→入る');
+  eq(j('2026-10', 87999), true, '★10月は 87,999 でも入る');
+  eq(j('2026-10', 88000), true);
+});
+T('★減額特例で外れる人: 2026-10 以後の適用拡大だけで効く（2026-09・3/4基準は不変）', function () {
+  var j = function (o) { return SK.judge(Object.assign({ weeklyH: 25, fullTimeWeeklyH: 40, tokuteiTekiyo: true, monthlyShoteiWage: 88000, tokureiHazureru: true }, o)).required; };
+  eq(j({ ym: '2026-10' }), false, '★10月→入らない');
+  eq(j({ ym: '2026-10', tokureiHazureru: false }), true, '外れない人→入る');
+  eq(j({ ym: '2026-09' }), true, '9月は見ない');
+  eq(j({ ym: '2026-10', weeklyH: 32 }), true, '3/4以上は見ない');
 });
 T('★賃金要件[撤廃後]: 撤廃月の【前月/当月/翌月】で判定が変わる(等号=当月から課さない)', function () {
   var CUT = '2026-10';
