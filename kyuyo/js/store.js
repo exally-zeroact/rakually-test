@@ -1187,13 +1187,14 @@
   function kirokuAru(k){ return (k.getsuji+k.shoyo+k.gensen+k.nencho)>0; }
   Store.kirokuAru = kirokuAru;
   /* ★ログイン・口・会社の 行が 読めるか★（kirokuOf と kesuHito が 共用）＝uid を 返す／だめなら 投げる */
+  var naze_=function(e, naze){ e.naze=naze; return e; };   /* 投げに 訳を 付ける（login・yomi・hiraki・tsushin＝saishinKa と 同じ 分け）。無い 物は 受け手が tsushin と 読む */
   var kaisha=function(machi){   /* machi＝問い合わせ 1本ごとの 待ち方（getPayslipsTashika だけが 渡す・無ければ 前と 同じ） */
     var m=(typeof machi==='function') ? machi : function(p){ return p; };
-    if(_yomiOchitaUid) return Promise.reject(new Error('クラウドを 読み込めて いない'));
+    if(_yomiOchitaUid) return Promise.reject(naze_(new Error('クラウドを 読み込めて いない'),'yomi'));
     return m(sb.auth.getUser()).then(function(r){
       var uid=r&&r.data&&r.data.user&&r.data.user.id;
-      if(!uid) throw new Error('ログインを 確かめられない');
-      if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
+      if(!uid) throw naze_(new Error('ログインを 確かめられない'), (r&&r.error&&String(r.error.name||'')!=='AuthSessionMissingError')?'tsushin':'login');
+      if(_kuchiChigau(uid)) throw naze_(_kuchiMadaErr('明細'), _kakuKuchi?'login':'hiraki');
       return m(sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle()).then(function(c){
         if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
         return uid;
@@ -1368,7 +1369,7 @@
     };
     return kaisha(kirokuMachi).then(function(uid){
       return peji(0).then(function(){ return kaisha(kirokuMachi); }).then(function(uid2){
-        if(uid2!==uid) throw new Error('ログインが 替わった');
+        if(uid2!==uid) throw naze_(new Error('ログインが 替わった'), _kakuKuchi?'login':'hiraki');
         return out;
       });
     });

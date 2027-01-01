@@ -448,6 +448,12 @@ jobs:
       - name: ★賞与の 読みが 終わる 瞬間＝打ちかけが 残る・押しかけの 1回では 出ない・作り途中の 下絵は 焼かない・280〜440幅で 見切れ0（実ブラウザ Chromium のタッチとマウス・本物の変換中・指を離す前の読み終わり・外への 通信なし）★
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/yomi-kara-2a-ui.mjs chromium && node kyuyo/tests/yomi-kara-2a-ui.mjs chromium --waza
+      - name: ★賞与の 確定と 公開は 倉庫を 読み直し、画面と 同じ 額の 時だけ 進む＝打った まま・2度 押し・覆い・1人選び・280〜440幅と 横向きで 見切れ0（実ブラウザ webkit・外への 通信なし）★
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/yomi-kara-2d1a-ui.mjs webkit && node kyuyo/tests/yomi-kara-2d1a-ui.mjs webkit --waza
+      - name: ★賞与の 確定と 公開は 倉庫を 読み直し、画面と 同じ 額の 時だけ 進む＝打った まま・2度 押し・覆い・1人選び・280〜440幅と 横向きで 見切れ0（実ブラウザ chromium・外への 通信なし）★
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/yomi-kara-2d1a-ui.mjs chromium && node kyuyo/tests/yomi-kara-2d1a-ui.mjs chromium --waza
       # ★11-06 押しD★ 倉庫の 源泉徴収票の 外の 字体の 返事が 来ないと 従業員の 画面が 真っ白で「読み込み中」の まま 止まった（iPhone の 話＝ここで webkit を 測る）
       #   毎回の CI（ci.yml test-4）には ブラウザが 無い＝未測定で 緑＝★ここが 本当の 測り★（taiketsu 11-06 止1）
       - name: ★Web明細の 紙が 外の物の 返事待ちで「読み込み中」の まま 止まらない（実ブラウザ webkit・返事を 一切 返さない 形）★

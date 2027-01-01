@@ -2855,25 +2855,34 @@
   function byK(){ byMiru(); return _by.k; }
   function byOk(){ return byK()==='ok'; }
   function byBan(){ byMiru(); return _by.ban+':'+_by.k; }    /* 番号＝読みの 番号と 状態 */
+  function byNendo(ym){ var y=+ym.slice(0,4), m=+ym.slice(5,7); return (m>=4?y:y-1)+'-04'; }   /* 年度の 始めの 月 */
+  /* 倉庫の 行（前月と 年度の 始めの 早い方〜支給月）。読めなければ 投げる */
+  function bySouko(ym){ var pm=prevYmOf(ym), fy=byNendo(ym); return Store.getPayslipsTashika(pm<fy?pm:fy, ym); }
+  /* ★行 → 前月の 給与と 年度累計の 表★＝画面の 読みと 押した時の 門が 同じ 物を 使う（_by に 触らない） */
+  function byHyou(rows, ym){
+    var h={ prev:{}, ytd:{} }, pm=prevYmOf(ym), fyStart=byNendo(ym);
+    (rows||[]).forEach(function(r){ var d=r&&r.data; if(!d) return;
+      if(d.kind!=='bonus'){ if(r.ym===pm && d.kazei!=null) h.prev[r.employee_id]=num(d.kazei); }   /* 源泉の 率の 基準＝前月の「給与」だけ */
+      else if(String(r.ym)>=fyStart && String(r.ym)<ym && d.hyojun!=null) h.ytd[r.employee_id]=(h.ytd[r.employee_id]||0)+num(d.hyojun); });
+    return h;
+  }
   /* 読み 1本。返り＝読み終わり（成否とも）の 約束。★未読の 時だけ 始まる★（描いても 打っても 増えない） */
   function bonusYomu(){
     byMiru(); var mono=_by; if(mono.k!=='mi') return mono.p||Promise.resolve();
     if(soukoMachi()) return Promise.resolve();   /* 倉庫の 答え待ち＝終わりに reloadCloud が 描いて 始まる */
     if(!(window.Store&&Store.getPayslipsTashika)){ mono.k='ng'; return Promise.resolve(); }
-    var ym=bonusYmOf(), pm=prevYmOf(ym), y=+ym.slice(0,4), m=+ym.slice(5,7), fyStart=(m>=4?y:y-1)+'-04';
+    var ym=bonusYmOf();
     mono.k='yomi';
     var owari=function(k, rows){
       if(_by!==mono) return;                     /* ★前の 読みの 返事は 使わない★ */
       if(mono.kagi!==byKagi()) byMidoku();
       else {
-        (rows||[]).forEach(function(r){ var d=r&&r.data; if(!d) return;
-          if(d.kind!=='bonus'){ if(r.ym===pm && d.kazei!=null) mono.prev[r.employee_id]=num(d.kazei); }   /* 源泉の 率の 基準＝前月の「給与」だけ */
-          else if(String(r.ym)>=fyStart && String(r.ym)<ym && d.hyojun!=null) mono.ytd[r.employee_id]=(mono.ytd[r.employee_id]||0)+num(d.hyojun); });
+        var h=byHyou(rows, ym); mono.prev=h.prev; mono.ytd=h.ytd;
         mono.k=k;
       }
       bonusEgaku();
     };
-    return (mono.p=Promise.resolve().then(function(){ return Store.getPayslipsTashika(pm<fyStart?pm:fyStart, ym).catch(function(e){ console.error('★前月の給与・年度の賞与を 読めません★', e); throw e; }); })
+    return (mono.p=Promise.resolve().then(function(){ return bySouko(ym).catch(function(e){ console.error('★前月の給与・年度の賞与を 読めません★', e); throw e; }); })
       .then(function(rows){ owari('ok', rows); }, function(){ owari('ng'); })
       .catch(function(e){ console.error('★賞与の 画面を 描き直せません★', e); }));
   }
@@ -2883,7 +2892,8 @@
   function byKazei(e){ var en=bonusEntry(e); return num(en.amount)+en.addShikyu.reduce(function(a,it){ return a+(it.hikazei?0:num(it.value)); },0); }
   function byKara(v){ return v==null||v===''; }
   /* ★未定の 人★＝読めて いないのに、前月か 累計を 手で 入れて いない（業務委託は 控除が 無い＝未定に ならない） */
-  function yomiMitei(e){ if(byOk() || e.employmentType==='contractor' || !(byKazei(e)>0)) return false; var en=bonusEntry(e); return byKara(en.prevAfter)||byKara(en.ytd); }
+  function byIru(e){ if(e.employmentType==='contractor' || !(byKazei(e)>0)) return false; var en=bonusEntry(e); return byKara(en.prevAfter)||byKara(en.ytd); }   /* 倉庫の 読みが 額に 要る 人 */
+  function yomiMitei(e){ return !byOk() && byIru(e); }
   function byZaiseki(){ var ym=bonusYmOf(); return state.employees.filter(function(e){ return isActiveInMonth(e,ym); }); }
   function byMiteiHito(){ return byOk()?[]:byZaiseki().filter(yomiMitei); }
   var BY_YOMI='前月の給与と今年度の賞与を読み込んでいます', BY_NG='前月の給与か今年度の賞与を読めないので、賞与を計算できません。';
@@ -2947,9 +2957,9 @@
   }
   function bonusEntry(e){ var b=state.bonus||(state.bonus={payYm:'',payDay:'',byEmp:{}}); if(!b.byEmp)b.byEmp={}; if(!b.byEmp[e.id])b.byEmp[e.id]={amount:'',prevAfter:'',ytd:''};
     var en=b.byEmp[e.id]; if(!en.addShikyu)en.addShikyu=[]; if(!en.addKojo)en.addKojo=[]; return en; } // addShikyu=追加支給[{label,value,hikazei}]・addKojo=任意控除[{label,value}]
-  function computeBonus(e){
+  function computeBonus(e, hyou){   /* hyou＝読み直した 表 {prev,ytd}（門だけが 渡す・無ければ 今の _by） */
     var SZl=SZ(), ym=bonusYmOf(), en=bonusEntry(e);
-    var bonus=num(en.amount), yomeru=byOk(), prevMap=yomeru?_by.prev:{};
+    var bonus=num(en.amount), yomeru=!!hyou||byOk(), prevMap=hyou?hyou.prev:(yomeru?_by.prev:{});
     // 追加支給: 課税分は賞与額に合算して社保/源泉の基準に(賞与性の支給=標準賞与額に含む)。非課税分は表示のみ(手取りには加算)。任意控除は手取りから差引。
     var addShikyu=(en.addShikyu||[]).map(function(it){ return { label:it.label, value:num(it.value), hikazei:!!it.hikazei }; });
     var addKojo=(en.addKojo||[]).map(function(it){ return { label:it.label, value:num(it.value) }; });
@@ -2962,7 +2972,7 @@
     var prevAfter=manualPrev?num(en.prevAfter):(histPrev?prevMap[e.id]:null);
     var hasKaigo=(window.PayrollCalc&&PayrollCalc.isKaigoTarget)?PayrollCalc.isKaigoTarget(e.birthYmd,ym):false;
     // 健保573万上限用の既往賞与累計(標準賞与額)。手入力があれば優先、無ければ当年度(4-3月)の保存済み賞与から自動集計。
-    var ytdMap=yomeru?_by.ytd:{}; var manualYtd=(en.ytd!=null&&en.ytd!==''); var ytdVal=manualYtd?num(en.ytd):num(ytdMap[e.id]);
+    var ytdMap=hyou?hyou.ytd:(yomeru?_by.ytd:{}); var manualYtd=(en.ytd!=null&&en.ytd!==''); var ytdVal=manualYtd?num(en.ytd):num(ytdMap[e.id]);
     var si=SZl?SZl.calcBonusSI({ bonus:base, healthRate:prefRate(e.pref,ym), kaigoRate:kaigoRateOf(ym), hasKaigo:hasKaigo, employRate:employRateOf((state.company||{}).gyoshu, employYearOfYm(ym)), ytdKenpoBonus:ytdVal }):{total:0,health:0,pension:0,kaigo:0,employ:0,hyojun:0,kenpoBase:0,koseiBase:0};
     // 産休/育休の賞与社保免除(産休=賞与月末が産休中/育休=連続1か月超)。日付未設定=従来(workStatusで全免除)。雇用保険は実支払×率で残す。
     var bonusExempt=false;
@@ -3016,7 +3026,7 @@
     var taxAmt=(noPrev||_contractor)?0:(tax.tax||0);
     /* ★前月の給与・年度の賞与累計を 倉庫から 読めて いない＝未定★（YOMI-KARA-2A 決め5）＝前月か累計に 依る 額だけ NaN（0円と 言わない）。
        標準賞与額・厚年の上限・総支給は 読みに 依らない＝数の まま（賞与支払届は 出る）。noPrev（前月の行が 無い）は 読めた時だけ 言える。 */
-    var mitei=yomiMitei(e), net=totalGross-si.total-taxAmt-addKojoTotal;
+    var mitei=!hyou&&yomiMitei(e), net=totalGross-si.total-taxAmt-addKojoTotal;
     var kaigoMi=mitei&&si.kaigo>0;   /* 介護の 行が 在る 人＝「—」の 行も 出す */
     if(mitei){ si=Object.assign({}, si, { health:NaN, kaigo:NaN, pension:NaN, employ:NaN, total:NaN, kenpoBase:NaN }); taxAmt=NaN; net=NaN; noPrev=false; taxMitei=false; }
     var prevMi=!yomeru&&!manualPrev, ytdMi=!yomeru&&!manualYtd;
@@ -3148,6 +3158,7 @@
     host.innerHTML=bonusStaleWarn()+bonusPayDayEmptyWarn()+bonusItemSuggestHTML()+head+(cards||'<p class="hint">対象の従業員がいません。</p>')+byJiHTML()+footer;
     tasumae.forEach(function(t){ $$('[data-'+t.s+']',host).forEach(function(x){ if(x.dataset[t.s]===t.id) x.value=t.v; }); });
     mieru();
+    bmEgaita('input');
   }
   /* ═══ ★賞与の「確定済み／未確定」を 倉庫の 行から 出す★（2027-01-01 BONUS-MIERU v6）═══
      言うのは「その 時刻に 倉庫に 行が 在ったか」だけ（送った・落ちたの 見立ては 人ごとには 言わない）。
@@ -3235,6 +3246,57 @@
   // 賞与を pay_payslips に kind='bonus' で保存(年末調整の年集計・賃金台帳が拾う)。賞与額0は保存しない。
   //  ★定時決定/前月比は賞与を除外して集計する(取得側フィルタ)ので、この保存は法令上の月額報酬に混入しない。
   //  返り＝各人の保存の約束（失敗も決着）を束ねた約束。送った人が0なら直ぐ決着。
+  /* ═══ ★賞与の［確定］［Web公開］＝倉庫を 読み直し、画面に 最後に 描いた 額と 同じ 時だけ 進む★（2027-01-02 YOMI-KARA-2D-1a v4）═══
+     開いた 後に 別の 端末で 前月の 給与や 前の 賞与が 直ると、古い 税・社保の まま 確定・公開が 出ていた。
+     比べる物は 1つ＝在籍の 全員の 計算の 結果を 字に した物。 */
+  var _bmEgaita=null;   /* 最後に 描いた 額。書くのは renderBonus の 終わりと、印刷の 画面が 出ている 時の doPreview だけ（input では 書かない） */
+  function bmKekka(hyou){ return JSON.stringify(byZaiseki().map(function(e){ var c=computeBonus(e, hyou), s=c.si||{};
+    return [e.id, c.totalGross, s.health, s.kaigo, s.pension, s.employ, c.taxAmt, c.net, !!c.noPrev, !!c.taxMitei, !!c.szMissing]; })); }
+  function bmShirushi(){ return byKagi()+'|'+((state.bonus||{}).payDay||'')+'|'+byBan(); }   /* 口・支給月・支給日・読みの 番号 */
+  function bmEgaita(gamen){ _bmEgaita={ gamen:gamen, shirushi:bmShirushi(), ji:bmKekka() }; }
+  function bmMama(E, gamen){ return !!E && E.gamen===gamen && (gamen!=='print'||state.printMode==='bonus') && E.shirushi===bmShirushi() && E.ji===bmKekka(); }
+  function bmMiteiJi(n){ return '源泉所得税・社会保険が まだ 決まっていない人が '+n+'名 います。\n\n'; }
+  var BM_KAWATTA='画面が変わりました。額を見て、もう一度押してください',
+      BM_NAOTTA='前月の給与か今年度の賞与が変わっていたので、計算し直しました。額を見て、もう一度押してください';
+  /* 止める＝描き直して 字を 出す。★公開は 全員に 出る★ので、1人を 選んで いたら 全員に 戻して 見せる。返り＝窓が 閉じた 約束 */
+  function bmTomeru(naze, gamen, hyou){
+    if(naze!=='kawatta' && naze!=='naotta') return uiAlert('まだ出していません。\n'+(KAKUTEI_TOME_JI[naze]||KAKUTEI_TOME_JI.tsushin));
+    if(naze==='naotta') _by={ k:'ok', kagi:byKagi(), ban:_by.ban+1, prev:hyou.prev, ytd:hyou.ytd }; else byMiru();
+    if(gamen==='print'){ state._printEmpId=null; var sel=$('#p-emp'); if(sel) sel.value='__all'; }
+    bonusEgaku(true);
+    return uiAlert(naze==='naotta'?BM_NAOTTA:BM_KAWATTA);
+  }
+  /* E＝★押した 拍の 一番 初め★に 取った _bmEgaita（欄を 外すと change→renderBonus が 書き替える・窓の 間に 法定率の 返事が 描き直す） */
+  function bonusTashikame(E, gamen, dasu){
+    if(_ooi) return;
+    var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();
+    if(!bonusYomeru(gamen)) return;
+    var mitei=byZaiseki().filter(function(e){ if(!(byKazei(e)>0)) return false; try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
+    if(mitei.length){   /* ★公開も 止める★＝源泉0円の 明細が 従業員に 届いて いた */
+      if(gamen==='print') uiAlert('まだ公開していません。\n'+bmMiteiJi(mitei.length)+'賞与の入力画面の 案内に従って 直してから、もう一度 公開してください。','公開できません');
+      else uiAlert(bmMiteiJi(mitei.length)+BM_KAKUTEI_ATO,'確定できません');
+      return;
+    }
+    if(!bmMama(E, gamen)){ bmTomeru('kawatta', gamen); return; }
+    if(!byZaiseki().some(byIru)){ dasu(); return; }   /* 倉庫の 読みに 依る 人が 居ない */
+    var ym=bonusYmOf(), cf=!state._conflictHako, hyou=null, naze='tsushin', ato=null, p;
+    var orosu=function(){ if(cf){ cf=false; state._conflictHako=false; } };   /* ★自分が 立てた 時だけ 下ろす★ */
+    if(cf) state._conflictHako=true;
+    try{ _ooiDasu(); p=Promise.resolve(bySouko(ym)); }catch(e){ p=Promise.reject(e); }
+    p.then(function(rows){ hyou=byHyou(rows, ym); })
+      .catch(function(e){ naze=(e&&e.naze)||'tsushin'; console.error('★賞与を 出す 前の 読み直しが できません★', e); })
+      .then(function(){
+        try{ if(hyou) naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)!==E.ji?'naotta':null); }
+        catch(e){ naze='tsushin'; console.error('★賞与を 出す 前の 比べが 転びました★', e); }
+        finally{ ato=_ooiHazusu(); }   /* ★どの 終わり方でも 必ず 外す★ */
+        try{ if(!naze){ orosu(); if(bonusYomeru(gamen)) dasu(); } }
+        finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */
+        if(naze) return bmTomeru(naze, gamen, hyou);
+      })
+      .catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); })
+      .then(orosu);
+  }
+  var BM_KAKUTEI_ATO='0円のまま 賞与を 確定すると 年末調整と 賃金台帳が 狂うため、確定しません。\n各行の 案内に従って 直してから もう一度 確定してください。';
   function saveBonusPayslips(){
     var yaku=[];
     if(!(window.Store&&Store.savePayslip)) return Promise.resolve(yaku); var ym=bonusYmOf(); if(!ym) return Promise.resolve(yaku);
@@ -3245,7 +3307,7 @@
        0社保0税の 賞与が 年調・賃金台帳に 混入するので ★保存しない★（司さん原則＝計算できないなら 止めて警告）。 */
     var _machi=state.employees.filter(function(e){ return isActiveInMonth(e,ym) && num(bonusEntry(e).amount)>0; })
       .filter(function(e){ try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
-    if(_machi.length){ uiAlert('源泉所得税・社会保険が まだ 決まっていない人が '+_machi.length+'名 います。\n\n0円のまま 賞与を 確定すると 年末調整と 賃金台帳が 狂うため、確定しません。\n各行の 案内に従って 直してから もう一度 確定してください。','確定できません'); return Promise.resolve(yaku); }
+    if(_machi.length){ uiAlert(bmMiteiJi(_machi.length)+BM_KAKUTEI_ATO,'確定できません'); return Promise.resolve(yaku); }
     state.employees.filter(function(e){ return isActiveInMonth(e,ym); }).forEach(function(e){
       var en=bonusEntry(e); if(num(en.amount)<=0) return;
       try{ var c=computeBonus(e); var si=c.si||{};
@@ -5704,6 +5766,7 @@
       fitFrameToPages(frp, 794, 1123); return; // 全期間×全員のページを表示
     }
     var people=isBonus?buildBonusPeople(emps):buildPeople(emps);
+    if(isBonus && byAiteru('scr-print')) bmEgaita('print');   /* 出て いない 時（台帳の 取り込みの 返事）は 書かない */
     state._printPeopleN=people.length;
     var doc=isBonus?{month:bonusMonthLabel(),kind:'bonus'}:{month:monthLabel()};
     // ★1人だけの時は必ず1人用・縦向き(全幅)で。会社の複数人テンプレ(例:col1_3=3人横)のままだと1人が横幅の1/3しか
@@ -6006,12 +6069,12 @@
     function bxParse(v, arr){ if(!v)return null; var p=String(v).split(':'); var e=bonusById(p[0]); if(!e)return null; return { en:bonusEntry(e), idx:+p[1], arr:bonusEntry(e)[arr] }; }
     if(inScr){
       inScr.addEventListener('click',function(ev){
-        if(ev.target.closest('[data-confirm-bonus]')){ if(!bonusYomeru('input')) return;   /* ★賞与の 門（YOMI-KARA-2A 決め7）★ */
+        if(ev.target.closest('[data-confirm-bonus]')){ bonusTashikame(_bmEgaita, 'input', function(){   /* ★賞与の 門（2A 決め7・2D-1a）★＝倉庫を 読み直して 画面と 同じ 時だけ */
           if(soukoMachi()||soukoNG()){ toast('クラウドに つながらないので、賞与は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return; }   /* ★歯止め（灰色だけで 守らない）★ */
           bonusOkuru(); persistSave();
           publishMeisaiNow(true,{silent:true}).then(function(n){ toast('賞与を確定しました（年調・台帳に反映'+(n?'・従業員のWeb明細に公開）':'）')); },
             /* ★確定は出来たが 公開は出来なかった★を はっきり分けて言う（黙って同じ文にしない） */
-            function(){ toast('賞与を確定しました（年調・台帳に反映）。従業員のWeb明細には公開できていません'); }); return; }
+            function(){ toast('賞与を確定しました（年調・台帳に反映）。従業員のWeb明細には公開できていません'); }); }); return; }
         if(ev.target.closest('[data-bmieru-mou]')){ if(soukoNG()) reloadCloud(); bmSusumu(); return; }   /* 確定済みの 字の［もう一度］ */
         if(ev.target.closest('[data-bonus-harau]')){ try{ downloadBonusHarau(); }catch(_){} return; } // 賞与支払届 Excel出力
         var addS=ev.target.closest('[data-bsadd]'); if(addS){ var es=bonusById(addS.dataset.bsadd); if(es){ var i1=inScr.querySelector('[data-bsaddl="'+addS.dataset.bsadd+'"]'); var l1=(i1&&i1.value||'').trim()||'特別賞与'; bonusEntry(es).addShikyu.push({label:l1,value:'',hikazei:false}); if(i1) i1.value=''; /* 足した 名前は 戻さない */ renderBonus(); } return; }
@@ -7076,14 +7139,15 @@
     // Web明細で公開(従業員向け配布・アクセスコード方式)
     /* ★押す前に必ず確認（取り消せないので）。押せない月はそもそも押させない。 */
     $('#b-webpub').addEventListener('click',function(){
-      if(state.printMode==='bonus' && !bonusYomeru('print')) return;   /* ★賞与の 門（YOMI-KARA-2A 決め7）★ */
+      var bon=state.printMode==='bonus', E=_bmEgaita;   /* ★押した 拍の 一番 初め★に 取る＝窓の 間に 描き直されても、見て いた 額と 比べる */
+      if(bon && !bonusYomeru('print')) return;   /* ★賞与の 門（YOMI-KARA-2A 決め7）★ */
       var g=webPubGate();
       if(!g.enabled){ uiAlert('この月はまだ確定していません（'+g.short+'）。入力タブで確認してから公開してください。'); return; }
       uiConfirm(PUBLISH_MSG).then(function(ok){ if(!ok) return;
-        if(state.printMode==='bonus' && !bonusYomeru('print')) return;   /* ★窓が 出て いる 間に 読めなく なる 事が 在る★ */
-        markOutput();
-        /* 失敗は publishMeisaiNow が言う。ここで握り潰さない（未処理の失敗も残さない） */
-        publishMeisaiNow(state.printMode==='bonus').catch(function(){ /* 言い終わっている */ }); });
+        var dasu=function(){ markOutput();
+          /* 失敗は publishMeisaiNow が言う。ここで握り潰さない（未処理の失敗も残さない） */
+          publishMeisaiNow(bon).catch(function(){ /* 言い終わっている */ }); };
+        if(bon) bonusTashikame(E, 'print', dasu); else dasu(); });   /* ★賞与は 倉庫を 読み直して 画面と 同じ 時だけ（2D-1a）★ */
     });
     $('#webmeisai-card').addEventListener('click',function(e){
       var cp=e.target.closest('.wm-copy'); if(cp){ try{ navigator.clipboard.writeText(cp.dataset.link); toast('コピーしました'); }catch(err){} return; }
