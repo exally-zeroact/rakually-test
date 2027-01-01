@@ -281,7 +281,7 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
   const code = readSrc('kyuyo/js/app.js');
   const take = (n) => { const r = fnRange(code, n); if (!r) { console.log('✗ ★' + n + ' が app.js に 無い★'); process.exit(1); } return code.slice(r[0], r[1] + 1); };
   const fns = [take('gensenCss'), take('nenPrintGensen')];
-  if (!WAZA) fns.push(take('nenTomeru'), take('nenDekinai'), take('nenNamae'));   /* 門は 本物を 通す（計算だけ 代わり） */
+  if (!WAZA) fns.push(take('nenTomeru'), take('nenDekinai'), take('nenNamae'), take('choNen'), take('choKesu'), take('choHajime'), take('choOnaji'), take('choYometa'), take('choMon'));   /* 門は 本物を 通す（計算だけ 代わり） */
   const pr = fnRange(code, 'pagesToPdf'); if (pr) fns.push(code.slice(pr[0], pr[1] + 1)); else if (!WAZA) T('(d) pagesToPdf が app.js に 在る', false);
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true });
   const win = dom.window, doc = win.document;
@@ -289,9 +289,9 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
   win.print = () => { printed++; };
   win.__ji = ji;
   const el = doc.createElement('script');
-  el.textContent = 'var state={}; var nenPdfBusy=false; function nenYear(){ return 2025; } var HAI_KARA_JI="所得が空"; function nenAggregate(){ return {}; } function nenStore(id){ return state._nenEmps[id]; } function nenCompute(a,n){ return n.kake ? null : {}; } function nenHaiKara(){ return false; } function nenGensenHTML(e){ return e.kake ? "" : "<div class=\\"gensen\\">"+e.name+"</div>"; }'
+  el.textContent = 'var state={}; var _choNo=0,_choGamen="",_choYomi=null,_stateKuchi=null; var nenPdfBusy=false; function nenYear(){ return 2025; } var HAI_KARA_JI="所得が空"; function nenAggregate(){ return {}; } function nenStore(id){ return state._nenEmps[id]; } function nenCompute(a,n){ return n.kake ? null : {}; } function nenHaiKara(){ return false; } function nenGensenHTML(e){ return e.kake ? "" : "<div class=\\"gensen\\">"+e.name+"</div>"; }'
     + 'function uiAlert(m){ window.__ji.push(m); } function toast(){} ' + fns.join('\n')
-    + '\nwindow.__nen=function(emps){ emps.forEach(function(e,i){ e.id=i; }); state._nenEmps=emps; nenPrintGensen(); };'
+    + '\nwindow.__nen=function(emps){ if(typeof choHajime==="function") choYometa(choHajime("nen"), []); emps.forEach(function(e,i){ e.id=i; }); state._nenEmps=emps; nenPrintGensen(); };'
     + '\nwindow.__p2p=(typeof pagesToPdf==="function")?pagesToPdf:null;';
   doc.body.appendChild(el);
   /* 直す前は 新しい窓に 書いて onload で print＝書かれた字に window.print が 在れば 逃げたと 数える */

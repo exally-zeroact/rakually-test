@@ -324,7 +324,7 @@ await TM('個別「確認済」で当月スナップショットが保存され�
   const q = s => doc.querySelector(s);
   // Storeをスタブして savePayslip の呼び出しを捕捉
   const saved = [];
-  win.Store = { savePayslip: (ym, eid, data) => { saved.push({ ym, eid, data }); }, getPayslipsByYm: () => Promise.resolve([]) };
+  win.Store = { savePayslip: (ym, eid, data) => { saved.push({ ym, eid, data }); }, getPayslipsByYm: () => Promise.resolve([]), getPayslipsTashika: () => Promise.resolve([]) };
   A.state.month = '2026-06';
   A.state.confirmed = {}; // 未確定に戻す
   q('.bn[data-scr="scr-input"]').click();
@@ -359,7 +359,7 @@ T('キーボードa11y: div/bトグルがfocus可能(tabindex/role)＋Enterで�
 T('台帳/年調の確定ゲート: 下書き保存はconfirmed=false・確定でtrue・confirmedRecsが下書きを除外', function () {
   const q = s => doc.querySelector(s);
   const saved = [];
-  win.Store = { savePayslip: (ym, eid, data) => { saved.push({ ym, eid, data }); }, getPayslipsByYm: () => Promise.resolve([]) };
+  win.Store = { savePayslip: (ym, eid, data) => { saved.push({ ym, eid, data }); }, getPayslipsByYm: () => Promise.resolve([]), getPayslipsTashika: () => Promise.resolve([]) };
   A.state.month = '2026-06'; A.state.confirmed = {};
   const emp = A.state.employees[0];
   // 未確定のまま自動保存(下書き) → confirmed=false
@@ -391,7 +391,7 @@ await (async () => {
     { ym: '2026-03', employee_id: 'E1', data: { kind: 'bonus', hyojun: 9000000 } }, // 前年度(3月)=除外
     { ym: '2026-07', employee_id: 'E1', data: { kind: 'monthly', kazei: 250000 } } // 月次=除外
   ];
-  win.Store = { getPayslipsByYm: (from, to) => Promise.resolve(saved.filter(r => r.ym >= from && r.ym <= to)), savePayslip: () => {} };
+  win.Store = { getPayslipsByYm: (from, to) => Promise.resolve(saved.filter(r => r.ym >= from && r.ym <= to)), getPayslipsTashika: (from, to) => Promise.resolve(saved.filter(r => r.ym >= from && r.ym <= to)), savePayslip: () => {} };
   A.state.bonus = { payYm: '2026-12', byEmp: {} }; A.state._bonusYtdYm = null; A.state.inputMode = 'monthly';
   await A.loadBonusYtd();
   await new Promise(r => setTimeout(r, 20));
@@ -723,11 +723,18 @@ T('給与支払報告書: 市区町村抽出＋源泉徴収票と同じ集計で
   ok(goukei && goukei[1] === 1 && goukei[4] === 3600000, '総括表 合計行');
 });
 /* ★住宅ローン控除の 表示＝計算と 同じ 値★（2026-11-06 叩きの 止め1＝全角で 入れると 源泉徴収票・報告書が 0・Excel は 負や 小数が そのまま） */
+/* ★行は 本物の 道（読み口 → renderNenView）で 入れる★（2027-01-02 YOMI-KARA-1＝読めた 印が 無いと Excel は 出ない） */
+const jutakuHito = A.defEmp('住宅 太郎'); jutakuHito.address = '東京都新宿区西新宿2-8-1'; jutakuHito.birthYmd = '1990-04-01';
+{
+  const e = jutakuHito, recs = [], moto = A.state.employees, motoYomi = win.Store.getPayslipsTashika;
+  for (let m = 1; m <= 12; m++) recs.push({ ym: '2026-' + ('0' + m).slice(-2), employee_id: e.id, data: { shikyuTotal: 500000, tax: 8000, si: { health: 25000, pension: 45000, employ: 3000 }, kind: 'monthly', confirmed: true } });
+  A.state.month = '2026-06'; A.state.nencho = {}; A.state.employees = [e]; win.Store.getPayslipsTashika = () => Promise.resolve(recs);
+  A.renderNenView(); await new Promise(r => setTimeout(r, 30));
+  A.state.employees = moto; win.Store.getPayslipsTashika = motoYomi;
+}
 T('年調 住宅ローン控除: 全角・負・小数でも 源泉徴収票・報告書が 計算と 同じ 値（Excel は 同じ nenLoanKojo）', function () {
-  A.state.month = '2026-06';
-  const e = A.defEmp('住宅 太郎'); e.address = '東京都新宿区西新宿2-8-1'; e.birthYmd = '1990-04-01';
-  A.state._nenEmps = [e]; A.state.nencho = {}; A.state._nenRecs = [];
-  for (let m = 1; m <= 12; m++) A.state._nenRecs.push({ ym: '2026-' + ('0' + m).slice(-2), employee_id: e.id, data: { shikyuTotal: 500000, tax: 8000, si: { health: 25000, pension: 45000, employ: 3000 }, kind: 'monthly', confirmed: true } });
+  const e = jutakuHito;
+  ok(A.state._nenRecs && A.state._nenRecs.length === 12 && A.state._nenEmps.length === 1, '年調の 画面が 12行を 読めて いない');
   [['８３７４１', 83741], ['-50000', 0], ['83741.43', 83741]].forEach(function (c) {
     A.nenStore(e.id).jutakuLoan = c[0];
     const rows = A.gyoyoRows(A.state._nenRecs, 2026, A.state._nenEmps);

@@ -47,13 +47,13 @@ if (!A || !A.renderChoView || !A.state || !A.defEmp) { console.log('✗ ★app.j
 
 console.log('\n[rousai-fuda-live] 労災の札が 率入力で その場で 変わる' + (WAZA ? '  ★★札更新を外した回★★' : ''));
 
-/* 倉庫は スタブ（労働保険の描画は Store.getPayslipsByYm を読む・ネットは使わない）
+/* 倉庫は スタブ（労働保険の描画は Store.getPayslipsTashika を読む・ネットは使わない）
    ＝賃金のある レコードを 返す＝「保険料の概算」の箱（労災の札＋率入力）が 出る（空だと 箱が 出ない）。 */
 const FY = 2026;   /* 労働保険年度（4月〜翌3月）＝state.month 2026-07 の年度 */
 const recs = [];
 for (let i = 0; i < 12; i++) { const mm = 4 + i, yy = mm > 12 ? FY + 1 : FY; const ym = yy + '-' + ('0' + (mm > 12 ? mm - 12 : mm)).slice(-2);
   recs.push({ ym: ym, employee_id: 'a', data: { shikyuTotal: 300000, net: 240000, confirmed: true, kind: 'monthly' } }); }
-win.Store = { getPayslipsByYm: () => Promise.resolve(recs) };
+win.Store = { getPayslipsByYm: () => Promise.resolve(recs), getPayslipsTashika: () => Promise.resolve(recs) };
 A.state.company = Object.assign(A.defCompany ? A.defCompany() : {}, { rousaiShurui: '__te__', rousaiRate: '' });
 A.state.employees = [Object.assign(A.defEmp(), { id: 'a' })];
 A.state.month = '2026-07';

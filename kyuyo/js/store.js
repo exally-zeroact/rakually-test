@@ -1187,13 +1187,14 @@
   function kirokuAru(k){ return (k.getsuji+k.shoyo+k.gensen+k.nencho)>0; }
   Store.kirokuAru = kirokuAru;
   /* ★ログイン・口・会社の 行が 読めるか★（kirokuOf と kesuHito が 共用）＝uid を 返す／だめなら 投げる */
-  var kaisha=function(){
+  var kaisha=function(machi){   /* machi＝問い合わせ 1本ごとの 待ち方（getPayslipsTashika だけが 渡す・無ければ 前と 同じ） */
+    var m=(typeof machi==='function') ? machi : function(p){ return p; };
     if(_yomiOchitaUid) return Promise.reject(new Error('クラウドを 読み込めて いない'));
-    return sb.auth.getUser().then(function(r){
+    return m(sb.auth.getUser()).then(function(r){
       var uid=r&&r.data&&r.data.user&&r.data.user.id;
       if(!uid) throw new Error('ログインを 確かめられない');
       if(_kuchiChigau(uid)) throw _kuchiMadaErr('明細');
-      return sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle().then(function(c){
+      return m(sb.from('pay_companies').select('account_id').eq('account_id',uid).maybeSingle()).then(function(c){
         if(!c || c.error || !c.data) throw new Error('会社の 行を 読めない'+(c&&c.error?'（'+c.error.message+'）':''));
         return uid;
       });
@@ -1329,6 +1330,32 @@
     }
     return Promise.resolve(psAll().filter(function(x){ return x.ym>=ymFrom && x.ym<=ymTo; })
       .map(function(x){ return { ym:x.ym, employee_id:x.employee_id, data:x.data }; }));
+  };
+
+  /* ★★読めた 時だけ 返す 読み口★★（2027-01-02 YOMI-KARA-1）＝年末調整・帳票・定時決定が 使う。
+     ★穴★ 上の getPayslipsByYm は 失敗を 空（0行）に する＝源泉徴収票が 0円で 出た。こちらは 投げる。本当の 0行だけ []。
+     会社の 行 → 全部の 頁 → 会社の 行（ログイン切れの 読みは error 無しの 0件で 返る・途中で 口が 替わる）。待つ 上限は 問い合わせ 1本ごと。 */
+  Store.getPayslipsTashika = function(ymFrom, ymTo){
+    if(!hasSupa) return Store.getPayslipsByYm(ymFrom, ymTo).catch(function(e){ console.error('★端末の 明細を 読めません★', e); throw e; });
+    var out=[], mita={}, kazu=0, size=1000;
+    var peji=function(from){
+      return kirokuMachi(sb.from('pay_payslips').select('id,ym,employee_id,data',{count:'exact'}).gte('ym',ymFrom).lte('ym',ymTo)
+        .order('ym',{ascending:true}).order('id',{ascending:true}).range(from, from+size-1)).then(function(r){
+        if(!r || r.error) throw new Error('明細を 読めない：'+((r&&r.error&&r.error.message)||'返らない'));
+        if(!Array.isArray(r.data) || typeof r.count!=='number') throw new Error('明細を 読めない：件数が 無い');
+        r.data.forEach(function(x){ if(!mita[x.id]){ mita[x.id]=1; kazu++; out.push({ ym:x.ym, employee_id:x.employee_id, data:x.data }); } });
+        var tsugi=from+r.data.length;
+        if(r.data.length && tsugi<r.count) return peji(tsugi);
+        if(kazu!==r.count) throw new Error('明細を 読めない：件数が 合わない');
+        return out;
+      });
+    };
+    return kaisha(kirokuMachi).then(function(uid){
+      return peji(0).then(function(){ return kaisha(kirokuMachi); }).then(function(uid2){
+        if(uid2!==uid) throw new Error('ログインが 替わった');
+        return out;
+      });
+    });
   };
 
   // ── K4: Exally台帳(pay_ledger)を期間で読む。二度手間ゼロの源。RLSで自分のアカウント分のみ・削除済み(deleted_at)は除く ──

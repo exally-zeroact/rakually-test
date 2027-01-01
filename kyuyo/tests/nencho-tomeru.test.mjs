@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 const T = (n, ok, m) => { if (ok) { pass++; console.log('  ✓ ' + n); } else { fail++; console.log('  ✗ ' + n + ' — ' + (m === undefined ? '' : JSON.stringify(m))); } };
 const tick = (ms = 15) => new Promise(r => setTimeout(r, ms));
 const EXITS = ['nxlsx', 'ngensen', 'ngensenweb', 'ngyoyo', 'nenreflectall'];
-const GATES = { nxlsx: 'function nenDownloadXlsx(){\n    if(nenTomeru()) return;', ngensen: 'if(nenPdfBusy) return;\n    if(nenTomeru()) return;', ngensenweb: 'function nenPublishGensen(){\n    if(nenTomeru()) return;', ngyoyo: 'function downloadGyoyoHoukoku(){\n    if(nenTomeru()) return;', nenreflectall: '        if(nenTomeru()) return;\n        var rM=' };
+const GATES = { nxlsx: 'function nenDownloadXlsx(){\n    if(!choMon(\'nen\')) return;\n    if(nenTomeru()) return;', ngensen: 'if(nenPdfBusy) return;\n    if(!choMon(\'nen\')) return;\n    if(nenTomeru()) return;', ngensenweb: 'function nenPublishGensen(){\n    var yomi=choMon(\'nen\'); if(!yomi) return;\n    if(nenTomeru()) return;', ngyoyo: 'function downloadGyoyoHoukoku(){\n    if(!choMon(\'nen\')) return;\n    if(nenTomeru()) return;', nenreflectall: '        if(nenTomeru()) return;\n        var rM=' };
 
 function boot(patch) {
   const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), { runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true });
@@ -19,7 +19,7 @@ function boot(patch) {
   for (const src of srcs) { let code = fs.readFileSync(path.join(ROOT, src), 'utf8').replace(/\r\n/g, '\n'); if (patch) code = patch(src, code); const el = doc.createElement('script'); el.textContent = code; doc.body.appendChild(el); }
   const A = win.__PAYSLIP_TEST; if (!A || !A.renderNenView) { console.log('✗ ★renderNenView が露出していない＝空振り★'); process.exit(1); }
   const made = { xlsx: 0, pdf: 0, web: [] };
-  win.Store = Object.assign(win.Store || {}, { getPayslipsByYm: async () => [], listNenchoDecl: async () => boot.decls, listMeisaiPub: async () => [], publishMeisai: async (x) => { made.web.push(x); } });
+  win.Store = Object.assign(win.Store || {}, { getPayslipsByYm: async () => [], getPayslipsTashika: async () => [], listNenchoDecl: async () => boot.decls, listMeisaiPub: async () => [], publishMeisai: async (x) => { made.web.push(x); } });
   const X = win.PayslipXlsx = win.PayslipXlsx || {}; for (const k of Object.keys(X)) if (typeof X[k] === 'function') X[k] = () => { made.xlsx++; return new win.Blob(['x']); };
   win.PayslipXlsx = new win.Proxy(X, { get: (t, k) => k in t ? t[k] : () => { made.xlsx++; return new win.Blob(['x']); } });
   win.html2canvas = async () => { made.pdf++; return { width: 794, height: 600, toDataURL: () => 'data:image/jpeg;base64,xx' }; };

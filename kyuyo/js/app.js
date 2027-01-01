@@ -3136,7 +3136,7 @@
 
   /* ---------- 一覧 / 集計 ---------- */
   // 一覧/集計タブの「表示中サブビュー」を再描画(月変更・タブ再表示で集計/帳票/年末調整も追従=stale防止)
-  function renderListActive(){ var v=state.listView||'list'; if(v==='sum')renderSumView(); else if(v==='cho')renderChoView(); else if(v==='nen')renderNenView(); else renderListView(); }
+  function renderListActive(){ choKesu(''); var v=state.listView||'list'; if(v==='sum')renderSumView(); else if(v==='cho')renderChoView(); else if(v==='nen')renderNenView(); else renderListView(); }
   function renderListView(){
     var host=$('#view-list'); if(!host) return; loadPrev(); loadOtHistory();
     host.innerHTML=statutoryStaleWarn()+kariWarn()+state.employees.filter(function(e){return isActiveInMonth(e,state.month);}).map(function(e){
@@ -3268,10 +3268,33 @@
       + '過去の月を読み込めませんでした。ログインし直すと出ます。'
       + '</p></div>';
   }
-  function renderChinginDaicho(sub){ var host=$('#view-cho'); var year=parseInt(String(state.month||'').slice(0,4),10)||2026;
-    if(!(window.Store&&Store.getPayslipsByYm)){ host.innerHTML=noStoreHTML(sub); return; }
-    Store.getPayslipsByYm(year+'-01', year+'-12').then(function(recs){ recs=confirmedRecs(recs).filter(function(r){return r.data.kind!=='bonus';}); host.innerHTML=sub+kariWarn()+chinginDaichoHTML(CD().buildLedger(recs, year, state.employees), year); }) // 賃金台帳(月次)は賞与除外
-      .catch(function(){ host.innerHTML=sub+'<div class="card"><p class="hint">読込に失敗しました。</p></div>'; }); }
+  /* ★★給与の 行を 読めた 時だけ 描く・出す★★（2027-01-02 YOMI-KARA-1）＝帳票 5つと 年末調整
+     _choNo＝読みの 番号（画面を 描くたびに 進む）／_choGamen＝今の 画面／_choYomi＝読めた 印 {no,kuchi,gamen,nen,rows}（1つだけ・無い＝読めて いない）。
+     返事は 番号・口・画面・年が 控えと 同じ 時だけ 使う（遅れて 着いた 前の 年の 行を 描かない）。出口は choMon を 通る。読めた 0行は 印が 在る＝今まで 通り。 */
+  var _choNo=0, _choGamen='', _choYomi=null;
+  function choNen(gamen){ return gamen==='roudou' ? roudouFYof() : nenYear(); }
+  function choKesu(gamen){ _choNo++; _choGamen=gamen; _choYomi=null;
+    state._nenRecs=null; state._nenEmps=null; state._santeiRows=null; state._gekkakuRows=null; state._roudouSum=null; state._choshoRows=null; }
+  function choHajime(gamen){ choKesu(gamen); return { no:_choNo, kuchi:_stateKuchi, gamen:gamen, nen:choNen(gamen) }; }
+  function choOnaji(h){ return !!h && h.no===_choNo && h.kuchi===_stateKuchi && h.gamen===_choGamen && h.nen===choNen(h.gamen); }
+  function choYometa(h, rows){ h.rows=rows; _choYomi=h; }
+  /* ★出口の 門★＝通れば 印を 返す。mae＝確認の 窓の 前の 印（窓の 間に 読み直したら 通さない） */
+  function choMon(gamen, mae){
+    if(_choYomi && _choYomi.gamen===gamen && choOnaji(_choYomi) && (!mae || mae===_choYomi)) return _choYomi;
+    uiAlert('給与の記録を読めていないので出せません。もう一度 読み込んでください。'); return null;
+  }
+  function yomenaiHTML(){ return '<div class="card"><p class="hint" style="margin:0 0 8px">給与の記録を読めません。</p><button class="btn-ghost" data-choyomi="1">もう一度</button></div>'; }
+  function choYomiNaosu(){ if(soukoNG()){ reloadCloud(); soukoRedraw(); return; } if(_choGamen==='nen') renderNenView(); else renderChoView(); }
+  function choKaku(gamen, sub, kara, made, kaku){ var host=$('#view-cho'), h=choHajime(gamen);
+    if(!(window.Store&&Store.getPayslipsTashika)){ host.innerHTML=noStoreHTML(sub); return; }
+    Store.getPayslipsTashika(kara, made).catch(function(e){ console.error('★給与の 記録を 読めません★', e); return null; }).then(function(recs){
+      if(!choOnaji(h)) return;
+      if(!recs){ host.innerHTML=sub+yomenaiHTML(); return; }
+      choYometa(h, recs); host.innerHTML=sub+kaku(confirmedRecs(recs));
+    }).catch(function(e){ console.error('★帳票を 描けません★', e); if(!choOnaji(h)) return; choKesu(gamen); host.innerHTML=sub+'<div class="card"><p class="hint">読込に失敗しました。</p></div>'; });
+  }
+  function renderChinginDaicho(sub){ var year=nenYear();
+    choKaku('daicho', sub, year+'-01', year+'-12', function(recs){ recs=recs.filter(function(r){return r.data.kind!=='bonus';}); return kariWarn()+chinginDaichoHTML(CD().buildLedger(recs, year, state.employees), year); }); } // 賃金台帳(月次)は賞与除外
   function choSub(v){ return '<div class="seg" style="margin-bottom:10px;flex-wrap:wrap">'
     +'<button class="seg-b'+(v==='shakai'?' on':'')+'" data-cho="shakai">社保一覧</button>'
     +'<button class="seg-b'+(v==='dept'?' on':'')+'" data-cho="dept">部署別</button>'
@@ -3468,11 +3491,9 @@
             :(toori.length?'CSVを作る（'+toori.length+'人・SHFD0006.CSV）':'出せる人が いません'))+'</button></div>';
       })()+'</div>';
   }
-  function renderSantei(sub){ var host=$('#view-cho'); var year=parseInt(String(state.month||'').slice(0,4),10)||2026;
-    if(!(window.Store&&Store.getPayslipsByYm)){ host.innerHTML=noStoreHTML(sub); return; }
-    Store.getPayslipsByYm(year+'-04', year+'-06').then(function(recs){ recs=confirmedRecs(recs).filter(function(r){return r.data.kind!=='bonus';});
-      state._santeiRows=santeiRows(recs, year, state.employees); host.innerHTML=sub+todokedeIchiranHTML()+santeiHTML(state._santeiRows, year); })
-      .catch(function(){ host.innerHTML=sub+'<div class="card"><p class="hint">読込に失敗しました。</p></div>'; }); }
+  function renderSantei(sub){ var year=nenYear();
+    choKaku('santei', sub, year+'-04', year+'-06', function(recs){ recs=recs.filter(function(r){return r.data.kind!=='bonus';});
+      state._santeiRows=santeiRows(recs, year, state.employees); return todokedeIchiranHTML()+santeiHTML(state._santeiRows, year); }); }
   // 月額変更届(被保険者報酬月額変更届): 固定的賃金が変わった人を、変動月からの確定明細3か月で随時改定判定→該当者を届に。
   //  出典=日本年金機構(随時改定・被保険者報酬月額変更届)。要件=①固定的賃金の変動 ②変動月から継続3か月すべて支払基礎日数17日(短時間11日)以上 ③従前と2等級以上差。適用=変動月の4か月目。
   //  ★変動月・従前の標準報酬・固定給変動の有無は従業員設定(随時改定)から、実際の報酬は確定明細から。マイナンバー不使用(整理番号は従業員マスタの hokenshaNo)。
@@ -3539,11 +3560,9 @@
     }).join('');
     return note+'<div class="card"><div class="card-h">月額変更届（随時改定）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+gekkakuCsvBox(rows);
   }
-  function renderGekkaku(sub){ var host=$('#view-cho'); var year=parseInt(String(state.month||'').slice(0,4),10)||2026;
-    if(!(window.Store&&Store.getPayslipsByYm)){ host.innerHTML=noStoreHTML(sub); return; }
-    Store.getPayslipsByYm((year-1)+'-01', year+'-12').then(function(recs){ recs=confirmedRecs(recs); // 変動月は各人バラバラ=前年〜当年を広めに取得
-      state._gekkakuRows=gekkakuRows(recs, state.employees); host.innerHTML=sub+todokedeIchiranHTML()+gekkakuHTML(state._gekkakuRows); })
-      .catch(function(){ host.innerHTML=sub+'<div class="card"><p class="hint">読込に失敗しました。</p></div>'; }); }
+  function renderGekkaku(sub){ var year=nenYear();
+    choKaku('gekkaku', sub, (year-1)+'-01', year+'-12', function(recs){ // 変動月は各人バラバラ=前年〜当年を広めに取得
+      state._gekkakuRows=gekkakuRows(recs, state.employees); return todokedeIchiranHTML()+gekkakuHTML(state._gekkakuRows); }); }
   // 労働保険 年度更新(算定基礎賃金集計表): 労働保険年度(4月〜翌3月)の確定明細から、労災対象(全労働者・役員除く)と
   //  雇用保険対象(被保険者)の賃金総額を月別集計→年度計→保険料(雇用保険=全体率で自動・労災=業種別率を会社入力)。
   //  出典=労働保険料徴収法。★雇用保険 全体率は koyo-hoken.js(厚労省照合済)★。マイナンバー不使用。
@@ -3770,11 +3789,9 @@
             +'</div><p class="hint" style="margin:8px 0 0">労災率が 申告書の 率と 違う 時は 労働局へ ご確認ください。</p></div>';
     return note+'<div class="card"><div class="card-h">労働保険 算定基礎賃金集計表（'+fy+'年度）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+ryoBox;
   }
-  function renderRoudou(sub){ var host=$('#view-cho'); var fy=roudouFYof();
-    if(!(window.Store&&Store.getPayslipsByYm)){ host.innerHTML=noStoreHTML(sub); return; }
-    Store.getPayslipsByYm(fy+'-04', (fy+1)+'-03').then(function(recs){ recs=confirmedRecs(recs);
-      state._roudouSum=roudouSummary(recs, fy, state.employees); host.innerHTML=sub+roudouHTML(state._roudouSum, fy); })
-      .catch(function(){ host.innerHTML=sub+'<div class="card"><p class="hint">読込に失敗しました。</p></div>'; }); }
+  function renderRoudou(sub){ var fy=roudouFYof();
+    choKaku('roudou', sub, fy+'-04', (fy+1)+'-03', function(recs){
+      state._roudouSum=roudouSummary(recs, fy, state.employees); return roudouHTML(state._roudouSum, fy); }); }
   // 資格取得届・喪失届(健康保険・厚生年金保険 被保険者資格取得届/喪失届): 入社日=資格取得日、退職日翌日=資格喪失日。
   //  取得は標準報酬(取得時見込み=shahoBase)、喪失は喪失日＋理由(退職)。出典=日本年金機構。★マイナンバー不使用(基礎年金番号・整理番号は 従業員マスタの kisoNenkin / hokenshaNo)★。
   function ymdPlus1(ymd){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd||'')); if(!m) return ''; // 資格喪失日=退職日の翌日(暦日繰上げ・月末/年末対応)
@@ -4089,7 +4106,7 @@
       +'<th style="text-align:left;padding:6px 8px">今</th>'
       +'</tr></thead><tbody>'+gyo+'</tbody></table></div>';
   }
-  function renderChoView(){ var host=$('#view-cho'); if(!host)return; var v=state.choView||'shakai'; var sub=choSub(v)
+  function renderChoView(){ var host=$('#view-cho'); if(!host)return; var v=state.choView||'shakai'; choKesu(v); var sub=choSub(v)
     +'<div class="card" style="padding:12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px;flex:1">退職金の税金</b><button class="btn-ghost" data-taishoku-calc="1" style="white-space:nowrap">退職金を計算</button></div>';
     if(v==='dept') host.innerHTML=sub+deptSummaryHTML();
     else if(v==='daicho'){ host.innerHTML=sub+'<div class="card"><div class="card-h">賃金台帳</div><p class="hint">読込中…</p></div>'; renderChinginDaicho(sub); }
@@ -4150,11 +4167,10 @@
   function renderChosho(sub){ var host=$('#view-cho'); if(!host)return; var _SC=SC();
     var year=parseInt(String(state.month||'').slice(0,4),10)||2026;
     if(!_SC){ host.innerHTML=sub+'<div class="card"><div class="card-h">支払調書</div><p class="hint">ライブラリ未ロード</p></div>'; return; }
-    Store.getPayslipsByYm(year+'-01', year+'-12').then(function(recs){
-      recs=confirmedRecs(recs).filter(function(r){ return r.data.kind!=='bonus'; });
+    choKaku('chosho', sub, year+'-01', year+'-12', function(recs){
+      recs=recs.filter(function(r){ return r.data.kind!=='bonus'; });
       state._choshoRows=_SC.choshoRows(choshoPeople(recs));
-      host.innerHTML=sub+choshoHTML(state._choshoRows, year); })
-      .catch(function(){ host.innerHTML=noStoreHTML(sub); }); }
+      return choshoHTML(state._choshoRows, year); }); }
   function choshoHTML(rows, year){
     var targets=rows.filter(function(r){ return r.target; }), others=rows.filter(function(r){ return !r.target; });
     var h='<div class="card"><div class="card-h">支払調書（報酬・料金等） '+year+'年<span class="help-i" data-help="houshu">💡</span></div>'
@@ -4178,6 +4194,7 @@
   function downloadChoXlsx(kind){ if(!window.PayslipXlsx) return; var co=(state.company||{}).name, mlabel=monthLabel().replace(/ /g,'');
     /* ★{aoa,cols} を ほどいて 渡す★（2026-09-07 実測＝そのまま 渡していて ★アプリが 固まっていた★）
        shakaiListAOA / deptSummaryAOA は ★表と 列幅を 一緒に 返す★。 */
+    if((kind==='chosho'||kind==='santei'||kind==='gekkaku'||kind==='roudou') && !choMon(kind)) return;   /* ★給与の 行を 読む 4つだけ★（社保一覧・部署別・資格は 読まない＝門の 外／台帳は 下で 自分で 読む） */
     if(kind==='shakai'){ var shk=PayslipXlsx.shakaiListAOA(shakaiRows(),{company:co,monthLabel:mlabel});
       PayslipXlsx.downloadSheets([{name:'社保一覧', aoa:shk.aoa, cols:shk.cols}], {filename:'社保一覧_'+state.month+'.xlsx'}); return; }
     if(kind==='chosho'){ var cyr=parseInt(String(state.month||'').slice(0,4),10)||2026; var crows=(state._choshoRows||[]).filter(function(r){return r.target;});
@@ -4186,8 +4203,10 @@
     if(kind==='dept'){ var g=CD().deptGroups(deptRows());
       var dpt=PayslipXlsx.deptSummaryAOA(g,{company:co,monthLabel:mlabel});
       PayslipXlsx.downloadSheets([{name:'部署別集計', aoa:dpt.aoa, cols:dpt.cols}], {filename:'部署別集計_'+state.month+'.xlsx'}); return; }
-    if(kind==='daicho'){ var year=parseInt(String(state.month||'').slice(0,4),10)||2026;
-      Store.getPayslipsByYm(year+'-01',year+'-12').catch(function(e){ toast('過去の月を読み込めませんでした（' + ((e&&e.message)||'つながりません') + '）。Excelは作りません。'); throw e; }).then(function(recs){ recs=confirmedRecs(recs).filter(function(r){return r.data.kind!=='bonus';}); var L=CD().buildLedger(recs,year,state.employees); // 賃金台帳(月次)は賞与除外
+    if(kind==='daicho'){ var year=nenYear(), dKuchi=_stateKuchi;
+      Store.getPayslipsTashika(year+'-01',year+'-12').catch(function(e){ toast('過去の月を読み込めませんでした（' + ((e&&e.message)||'つながりません') + '）。Excelは作りません。'); return null; }).then(function(recs){
+        if(!recs || _stateKuchi!==dKuchi || nenYear()!==year) return;   /* 読めない／待つ 間に 口か 年が 替わった＝作らない */
+        recs=confirmedRecs(recs).filter(function(r){return r.data.kind!=='bonus';}); var L=CD().buildLedger(recs,year,state.employees); // 賃金台帳(月次)は賞与除外
         var sheets=PayslipXlsx.chinginDaichoSheets(L, year, CD(), {company:co}); if(!sheets.length){ uiAlert('確定済みの月がありません。'); return; } PayslipXlsx.downloadSheets(sheets,{filename:'賃金台帳_'+year+'.xlsx'}); }); return; }
     if(kind==='santei'){ var yr=parseInt(String(state.month||'').slice(0,4),10)||2026; var rows=state._santeiRows||[]; var withData=rows.filter(function(x){return x.hasData;});
       if(!withData.length){ uiAlert('4〜6月の確定済み明細がありません。'); return; } PayslipXlsx.downloadSheets([{name:'算定基礎届', aoa:santeiAoa(withData, yr)}], {filename:'算定基礎届_'+yr+'.xlsx'}); return; }
@@ -4390,8 +4409,8 @@
     return head+emps.map(function(e){ return nenEmpHTML(e, recs); }).join('');
   }
   function renderNenView(){
-    var host=$('#view-nen'); if(!host)return; var year=nenYear();
-    if(!(window.Store&&Store.getPayslipsByYm&&Nen_())){ host.innerHTML='<div class="empty-cta"><div class="ec-emoji">📅</div><div class="ec-t">年末調整のデータがまだありません</div><div class="ec-s">各月の入力を「今月を確定」で記録すると、1〜12月分がここに自動集計されます。まずは入力タブで当月を確定してください。</div><button class="btn-primary ec-btn" data-scr="scr-input">入力タブへ</button></div>'; return; }
+    var host=$('#view-nen'); if(!host)return; var year=nenYear(), h=choHajime('nen');
+    if(!(window.Store&&Store.getPayslipsTashika&&Nen_())){ host.innerHTML='<div class="empty-cta"><div class="ec-emoji">📅</div><div class="ec-t">年末調整のデータがまだありません</div><div class="ec-s">各月の入力を「今月を確定」で記録すると、1〜12月分がここに自動集計されます。まずは入力タブで当月を確定してください。</div><button class="btn-primary ec-btn" data-scr="scr-input">入力タブへ</button></div>'; return; }
     host.innerHTML='<div class="card"><div class="card-h">年末調整 '+year+'年</div><p class="hint">読込中…</p></div>';
     /* ★読めなかったを「0件」と言わない★（2026-08-21）
        前は 読めなくても [] を返していたので
@@ -4405,7 +4424,11 @@
     var pubP = (Store.listMeisaiPub)
       ? Store.listMeisaiPub(rosterIds()).catch(function(){ _readFail.push('公開ずみの明細'); return null; })
       : Promise.resolve([]);
-    Promise.all([Store.getPayslipsByYm(year+'-01', year+'-12'), declP, pubP]).then(function(res){
+    var recsP = Store.getPayslipsTashika(year+'-01', year+'-12').catch(function(e){ console.error('★給与の 記録を 読めません★', e); return null; });
+    Promise.all([recsP, declP, pubP]).then(function(res){
+      if(!choOnaji(h)) return;
+      if(!res[0]){ host.innerHTML=yomenaiHTML(); return; }
+      choYometa(h, res[0]);
       /* ★null＝読めなかった／[]＝読めた上で0件★ を作り分ける（混ぜない） */
       var decls=res[1]||[], pubs=res[2]||[], recs=res[0];
       state._nenDecls={}; decls.forEach(function(d){ if(d&&d.employeeId) state._nenDecls[d.employeeId]=d; }); // 従業員のWeb申告(employeeId→{decl,submittedAt,updatedAt})
@@ -4413,10 +4436,11 @@
       host.innerHTML=nenViewHTML(confirmedRecs(recs), year); nenTotal();
       /* ★読めなかった物が在れば 言う★（0件と混ぜない） */
       if(_readFail.length) toast(_readFail.join('と')+'を読み込めませんでした。0件ではありません（もう一度 開き直してください）。');
-    }).catch(function(){ host.innerHTML='<div class="card"><p class="hint">読込に失敗しました。</p></div>'; });
+    }).catch(function(e){ console.error('★年末調整を 描けません★', e); if(!choOnaji(h)) return; choKesu('nen'); host.innerHTML='<div class="card"><p class="hint">読込に失敗しました。</p></div>'; });
   }
   // 年末調整一覧(源泉徴収簿)のExcel出力。年調ビューが描画済み(state._nenEmps/_nenRecs)前提。
   function nenDownloadXlsx(){
+    if(!choMon('nen')) return;
     if(nenTomeru()) return;
     if(!(window.PayslipXlsx&&Nen_())) return; var year=nenYear();
     var aoa=[ ['令和'+(year-2018)+'年分 年末調整一覧（源泉徴収簿）'], [(state.company||{}).name||''], [],
@@ -4473,6 +4497,7 @@
     return aoa;
   }
   function downloadGyoyoHoukoku(){
+    if(!choMon('nen')) return;
     if(nenTomeru()) return;
     if(!(window.PayslipXlsx&&Nen_())) return; var year=nenYear();
     var rows=gyoyoRows(state._nenRecs, year, state._nenEmps||[]);
@@ -4555,6 +4580,7 @@
   var nenPdfBusy=false;
   function nenPrintGensen(){
     if(nenPdfBusy) return;
+    if(!choMon('nen')) return;
     if(nenTomeru()) return;
     var year=nenYear(); var emps=state._nenEmps||[];
     if(!emps.length){ uiAlert('対象の従業員がいません。'); return; }
@@ -4599,11 +4625,13 @@
   }
   // 源泉徴収票を従業員へWeb交付(明細と同じpay_meisai_docsにkind=gensenで公開・電子交付同意ゲートは明細と共通)
   function nenPublishGensen(){
+    var yomi=choMon('nen'); if(!yomi) return;
     if(nenTomeru()) return;
     var year=nenYear(); var emps=state._nenEmps||[];
     if(!emps.length){ uiAlert('対象の従業員がいません。'); return; }
     if(!(window.Store&&Store.publishMeisai)) return;
     uiConfirm(emps.length+'名の源泉徴収票を、従業員のWeb明細で交付します（電磁的方法・所得税法226条等）。\n・従業員はログイン＋電子交付の同意後に閲覧・PDF保存/印刷できます\n・本人交付用のためマイナンバーは記載されません\n・書面（紙）を希望する従業員には、別途書面で交付してください\nよろしいですか？').then(function(ok){ if(!ok) return;
+      if(!choMon('nen', yomi)) return;   /* 確認の間に 読み直し・年替わり・口替わりが 在れば 出さない */
       if(nenTomeru(emps)) return;   /* 確認の間に 値が変わった時も 空の票を 出さない */
       var items=emps.map(function(e){ return { employeeId:e.id, name:e.name, ym:year+'-12', kind:'gensen', data:{ gensenHtml:nenGensenDoc(e, year), person:{ name:e.name }, year:year } }; });
       Store.publishMeisai(items).then(function(){ toast(emps.length+'名の源泉徴収票をWeb交付しました'); })
@@ -5635,6 +5663,7 @@
         return;
       }
       if(e.target.closest('#b-gekkaku-csv')){
+        if(!choMon('gekkaku')) return;
         var gr=(state._gekkakuRows||[]).filter(function(x){return x.hasData;});
         if(!gr.length||!window.TodokedeCsv){ uiAlert('随時改定の 対象者が いません。'); return; }
         var gi=gr.filter(function(x){ return TodokedeCsv.dasuKaGekkaku(gekkakuCsvInput(x)); });
@@ -5666,6 +5695,7 @@
         return;
       }
       if(e.target.closest('#b-santei-csv')){
+        if(!choMon('santei')) return;
         var yr2=parseInt(String(state.month||'').slice(0,4),10)||2026;
         var rw=(state._santeiRows||[]).filter(function(x){return x.hasData;});
         if(!rw.length||!window.TodokedeCsv){ uiAlert('4〜6月の確定済み明細がありません。'); return; }
@@ -6572,15 +6602,17 @@
     // 年末調整ビュー: 入力(申告)ハンドラ
     var vnen=$('#view-nen'); if(vnen) vnen.addEventListener('input',function(e){ var f=e.target.closest('[data-nf]'); if(!f)return; if(f.tagName==='SELECT'||f.type==='checkbox')return; /* checkbox/selectはchangeに任せ二重発火を防ぐ */ nenSetField(f.dataset.eid, f.dataset.nf, f.value); nenRefreshEmp(f.dataset.eid); });
     if(vnen) vnen.addEventListener('change',function(e){ var f=e.target.closest('[data-nf]'); if(!f)return; if(f.tagName==='SELECT'||f.type==='checkbox'){ nenSetField(f.dataset.eid, f.dataset.nf, f.type==='checkbox'?f.checked:f.value); nenRefreshEmp(f.dataset.eid); } });
-    if(vnen) vnen.addEventListener('click',function(e){ var t=e.target.closest('[data-ntoggle]'); if(t){ var b=$('#nen-detail-'+t.dataset.ntoggle); if(b){ var op=b.style.display==='none'; b.style.display=op?'':'none'; t.textContent=op?'閉じる ▲':'年調の申告入力 ▾'; } return; }
+    if(vnen) vnen.addEventListener('click',function(e){ if(e.target.closest('[data-choyomi]')){ choYomiNaosu(); return; } var t=e.target.closest('[data-ntoggle]'); if(t){ var b=$('#nen-detail-'+t.dataset.ntoggle); if(b){ var op=b.style.display==='none'; b.style.display=op?'':'none'; t.textContent=op?'閉じる ▲':'年調の申告入力 ▾'; } return; }
       if(e.target.closest('[data-nenreflectall]')){ // 過不足を対象月の給与明細に反映(各人の過不足を凍結してe.nenchoAdjに保存)
+        if(!choMon('nen')) return;
         if(nenTomeru()) return;
         var rM=state.month, did=0; (state._nenEmps||[]).forEach(function(em){ var c=nenCompute(nenAggregate(state._nenRecs,em.id), nenStore(em.id)); if(c && c.res.kabusoku!==0){ em.nenchoAdj={ ym:rM, amount:c.res.kabusoku }; did++; } });
         if(did){ renderNenView(); } else uiAlert('反映する人がいません'); return; }
-      if(e.target.closest('[data-nenreflectclear]')){ var cM=state.month, cn=0; (state._nenEmps||[]).forEach(function(em){ if(em.nenchoAdj && em.nenchoAdj.ym===cM){ em.nenchoAdj=null; cn++; } });
+      if(e.target.closest('[data-nenreflectclear]')){ if(!choMon('nen')) return; var cM=state.month, cn=0; (state._nenEmps||[]).forEach(function(em){ if(em.nenchoAdj && em.nenchoAdj.ym===cM){ em.nenchoAdj=null; cn++; } });
         if(cn){ renderNenView(); } return; }
-      if(e.target.closest('[data-nendecl-import-all]')){ var ndAll=NDcl(); if(!ndAll) return;
+      if(e.target.closest('[data-nendecl-import-all]')){ var ndAll=NDcl(); if(!ndAll) return; var iYomi=choMon('nen'); if(!iYomi) return;
         uiConfirm('提出された本人のWeb申告を、対象の従業員にまとめて取り込みます。\n各人の申告入力欄は本人の申告内容で置き換わります（手入力していた分は上書きされます）。よろしいですか？').then(function(ok){ if(!ok) return;
+          if(!choMon('nen', iYomi)) return;
           var did=0; (state._nenEmps||[]).forEach(function(em){ var dc=(state._nenDecls||{})[em.id]; if(dc&&dc.decl){ ndAll.applyToNencho(nenStore(em.id), dc.decl); did++; } });
           if(did){ renderNenView(); } });
         return; } // 提出分を全員まとめて取り込む(一括=上書きになるため確認)
@@ -6601,6 +6633,7 @@
       var gy=e.target.closest('[data-ngyoyo]'); if(gy){ downloadGyoyoHoukoku(); return; } });
     // 帳票のサブ切替(賃金台帳/社保一覧/部署別)＋Excel
     var vcho=$('#view-cho'); if(vcho) vcho.addEventListener('click',function(e){
+      if(e.target.closest('[data-choyomi]')){ choYomiNaosu(); return; }
       var st=e.target.closest('[data-cho]'); if(st){ state.choView=st.dataset.cho; renderChoView(); return; }
       var dl=e.target.closest('[data-choxlsx]'); if(dl){ downloadChoXlsx(dl.dataset.choxlsx); return; } });
     if(vcho) vcho.addEventListener('input',function(e){ var zg=e.target.closest('[data-zennendo-gaisan]'); if(!zg)return;
@@ -7224,9 +7257,12 @@
   }
   // 定時決定: 当年の4・5・6月の履歴から 総支給+支払基礎日数 を自動セット(無い月は空欄=手入力)
   function autoFillTeijiMonths(emp, cb){
-    if(!(window.Store&&Store.getPayslipsByYm&&window.PayrollCalc)){ if(cb)cb(); return; }
-    var yms=PayrollCalc.getTeijiYms(state.month);
-    Store.getPayslipsByYm(yms[0],yms[2]).then(function(rows){
+    if(!(window.Store&&Store.getPayslipsTashika&&window.PayrollCalc)){ if(cb)cb(); return; }
+    var yms=PayrollCalc.getTeijiYms(state.month), tKuchi=_stateKuchi, id=emp.id;
+    Store.getPayslipsTashika(yms[0],yms[2]).catch(function(e){ console.error('★4〜6月の 給与を 読めません★', e); return null; }).then(function(rows){
+      if(_stateKuchi!==tKuchi || PayrollCalc.getTeijiYms(state.month)[0]!==yms[0]) return;   /* 待つ 間に 口か 年が 替わった＝書かない */
+      emp=(state.employees||[]).filter(function(x){ return x && x.id===id; })[0]; if(!emp) return;   /* もう 居ない 人には 書かない（読み直しで 入れ物が 替わって いれば 今の 人へ） */
+      if(!rows){ toast('4〜6月の給与を読めません。標準報酬は変えていません。'); if(cb)cb(); return; }
       var mine=(rows||[]).filter(function(r){ return r.employee_id===emp.id && (!r.data||r.data.kind!=='bonus'); }); // 定時決定(標準報酬月額)は賞与を除外(法令)
       if(!emp.shaho) emp.shaho={}; emp.shaho.mode='teiji';
       emp.shaho.months=yms.map(function(ym){ var row=mine.find(function(r){return r.ym===ym;}); var d=row&&row.data;
@@ -7636,6 +7672,7 @@
       } else if(mochi==null && _utsushiKara()){
         _tanaKaraModosu(uid);   /* ★写しが 空（前の 人が 棚へ 移して 何も 書かずに 閉じた）＝この 口の 棚が 在れば 戻す★（A→B→A） */
       }
+      if(_stateKuchi!==uid) choKesu('');   /* ★口が 替わった＝前の 口の 読みの 印と 行を 捨てる★（この 後 必ず 描き直す） */
       _stateKuchi=uid;
       if(window.Store&&Store.setKakuKuchi) Store.setKakuKuchi(uid);
     }catch(e){ console.error('★口の 合わせが 落ちました＝この ページは クラウドに 書きません★', e); }

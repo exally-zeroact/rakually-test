@@ -959,6 +959,8 @@ jobs:
         run: node kyuyo/tests/emp-kesu-meisai.test.mjs && node kyuyo/tests/emp-kesu-meisai.test.mjs --self-test
       - name: ★確定した記録（給与・賞与・源泉・年末調整の申告）が在る人は削除で消えない／読めない時も消さない（DAICHO-KIE 12-25）
         run: node kyuyo/tests/daicho-kie.test.mjs && node kyuyo/tests/daicho-kie.test.mjs --self-test
+      - name: ★給与の記録を読めない時は 年末調整・帳票・定時決定から何も出さない（0円の源泉徴収票を作らない・YOMI-KARA-1 2027-01-02）
+        run: node kyuyo/tests/yomi-kara.test.mjs && node kyuyo/tests/yomi-kara.test.mjs --self-test
       - name: ★人の行が倉庫から消えた事を読んで確かめてから明細を消す／戻した人は写しと倉庫にも戻す（KESHI-KARA 12-25）
         run: node kyuyo/tests/keshi-kara.test.mjs && node kyuyo/tests/keshi-kara.test.mjs --self-test
       - name: ★客に出る紙は全部「中身を見る実ブラウザ試験」を持つ（09-19＝手で引いて2回外した／名前の形で引く・置き場を1つしか見ない）
