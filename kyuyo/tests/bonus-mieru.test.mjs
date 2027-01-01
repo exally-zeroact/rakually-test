@@ -291,6 +291,11 @@ const B = {
     T('M19 30秒の 前に 押し直す＝新しい 30秒だけ（呼び出しは 1つ）', n1 === 1 && n2 === 1 && a === atama(Y7, 0, 1) + KITENAI, [n1, n2, a]);
     g.kaku(); await sleep(60); const b = g.atama(); T('M19 30秒の 後に 押し直す＝旗を 下ろして また「確かめています」', b === MACHI && g.fuda('p1') === '' && g.tk.kazu(30000) === 1, [b, g.fuda('p1'), g.tk.kazu(30000)]); shimeru(g);
   },
+  async M20() {   /* ITAKU-RITSU：業務委託は 税額表を 引かない＝率が 無い */
+    const g = await hiraku(makeKuchi([hito('p1'), hito('e', { employmentType: 'employee' })], { p1: 300000, e: 200000 }, [gyou('e', 220000, { kind: 'monthly', ym: Y6, data: { kazei: 220000 } })]));
+    const gyo = [...g.win.document.querySelectorAll('.calc-line')].map((x) => x.textContent.trim()).filter((x) => x.startsWith('源泉所得税'));
+    T('M20 業務委託＝率を 書かず ¥0・従業員＝率の 数が 出る', gyo.length === 2 && gyo.filter((x) => x === '源泉所得税¥0').length === 1 && gyo.filter((x) => /^源泉所得税（率 [\d.]+%）¥[\d,]+$/.test(x)).length === 1 && !/undefined|NaN/.test([...g.win.document.querySelectorAll('.calc-line')].map((x) => x.textContent).join()), gyo); shimeru(g);
+  },
 };
 
 const APP = 'js/app.js', STO = SRCS.map((x) => x[0]).find((x) => /store\.js$/.test(x)), KOWASHI = [
@@ -313,6 +318,7 @@ const APP = 'js/app.js', STO = SRCS.map((x) => x[0]).find((x) => /store\.js$/.te
   ['kind', 'M7', { f: STO, a: ".eq('ym',ym).eq('data->>kind','bonus')", b: ".eq('ym',ym)" }],
   ['件数', 'M3', { f: STO, a: "if(r.count!==r.data.length) throw new Error('賞与の 行の 件数が 合わない');", b: '' }],
   ['失敗の 字', 'M3', { f: APP, a: "else if(_bmKekka.k==='ng') ji=NG;", b: "else if(_bmKekka.k==='ng') ji='';" }],
+  ['率が 無い人にも 率を 書く', 'M20', { f: APP, a: "(c.tax.rate==null?'':'（率 '", b: "(false?'':'（率 '" }],
   ['confirmed:false の 行を 除かない', 'M2', { f: STO, a: "rows:r.data.filter(function(x){ return String(x.data&&x.data.confirmed)!=='false'; })", b: 'rows:r.data' }],
 ];
 if (process.argv.includes('--waza')) {

@@ -3056,7 +3056,7 @@
       else if(c.noPrev){ taxLine='<div class="calc-line"><span>源泉所得税</span><span class="v">前月給与の入力待ち</span></div>'; }
       else if(c.tax.special && c.tax.specialComputed){ taxLine='<div class="calc-line"><span>源泉所得税（特例・月額表）</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; warn='<div class="hint" style="margin:6px 0;color:#3D6B53"><b>月額表</b>で計算（前月の給与なし、または10倍超・'+(c.tax.months||6)+'か月で按分）。<span class="help-i" data-help="bonusPrev">💡</span></div>'; }
       else if(c.tax.special){ taxLine='<div class="calc-line"><span>源泉所得税</span><span class="v">月額表で要計算</span></div>'; warn='<div class="cr-warn" style="margin:6px 0">⚠ この賞与は<b>特例</b>です（前月に給与がない、または賞与が前月給与（社保後）の<b>10倍超</b>）。税額表が読み込めなかったため、源泉所得税は月額表で確認してください。<span class="help-i" data-help="bonusPrev">💡</span></div>'; }
-      else { taxLine='<div class="calc-line"><span>源泉所得税（率 '+c.tax.rate+'%'+(c.tax.otsu?'・乙欄':'')+'）</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; }
+      else { taxLine='<div class="calc-line"><span>源泉所得税'+(c.tax.rate==null?'':'（率 '+c.tax.rate+'%'+(c.tax.otsu?'・乙欄':'')+'）')+'</span><span class="v">'+yen(c.taxAmt)+'</span></div>'; }
       // 追加支給/任意控除の編集UI(月次と同じ自由度)。data-bs*/bk*=賞与の追加項目
       var sItems=(en.addShikyu||[]).map(function(it,idx){ return '<div class="bx-row">'
         +'<input class="finput bx-lbl" data-bsl="'+e.id+':'+idx+'" list="dl-bonus-shikyu" value="'+attr(it.label)+'" placeholder="項目名">'
