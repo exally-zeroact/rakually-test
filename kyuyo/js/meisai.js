@@ -364,7 +364,7 @@
   // ★軽く★ 形式はラベルに（桁数・ハイフン・カナ）、例はplaceholderに。長い補足は先頭のleadに集約=各項目下の注記は置かない(スマホで濃くならない)。
   var PROFILE_FIELDS=[
     { k:'zip', label:'郵便番号（ハイフンあり）', ph:'150-0001' },
-    { k:'address', label:'住所', ph:'東京都渋谷区〇〇1-2-3 〇〇マンション101' },
+    { k:'address', label:'住所', ph:'東京都渋谷区1-2-3' },
     { k:'furiBankName', label:'銀行名', ph:'みずほ銀行' },
     { k:'furiBankNo', label:'銀行コード（4桁）', ph:'0001', num:true, max:4 },
     { k:'furiBranchName', label:'支店名', ph:'本店' },
