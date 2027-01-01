@@ -439,6 +439,9 @@ jobs:
       - name: ★給与の記録を読めない時の 字と［もう一度］＝6画面×幅280〜440と横向きで 見切れず 押せる（webkit）★
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/yomi-kara-haba.mjs webkit && node kyuyo/tests/yomi-kara-haba.mjs webkit --waza
+      - name: ★賞与の「確定済み／未確定」の 字＝280〜440幅と 横向きで 見切れ0・打ちかけの 欄が 残る（実ブラウザ webkit・外への 通信なし）★
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/bonus-mieru-ui.mjs webkit && node kyuyo/tests/bonus-mieru-ui.mjs webkit --waza
       # ★11-06 押しD★ 倉庫の 源泉徴収票の 外の 字体の 返事が 来ないと 従業員の 画面が 真っ白で「読み込み中」の まま 止まった（iPhone の 話＝ここで webkit を 測る）
       #   毎回の CI（ci.yml test-4）には ブラウザが 無い＝未測定で 緑＝★ここが 本当の 測り★（taiketsu 11-06 止1）
       - name: ★Web明細の 紙が 外の物の 返事待ちで「読み込み中」の まま 止まらない（実ブラウザ webkit・返事を 一切 返さない 形）★

@@ -1258,6 +1258,22 @@
     return kirokuMachi(yomu).catch(dame);
   };
 
+  /* ★その月の 確定済みの 賞与の 行を 倉庫から 読む★（2027-01-01 BONUS-MIERU 決め1）＝★読むだけ★。返り＝{uid, rows:[{employee_id,data}]}／読めなければ 必ず 投げる。
+     前と 後に 口と 会社の 行を 確かめる（ログイン切れの 0件を「無い」と 言わない）。confirmed の 欄の 無い 古い 行は 確定扱い（app.js の confirmedRecs と 同じ）。 */
+  Store.bonusKakuteiOf = function(ym){
+    if(!hasSupa) return Promise.reject(new Error('クラウドが 無い'));
+    return kirokuMachi(kaisha().then(function(uid){
+      return fetchAllQ(function(a,b){ return sb.from('pay_payslips').select('employee_id,data',{count:'exact'}).eq('ym',ym).eq('data->>kind','bonus').order('id').range(a,b); }).then(function(r){
+        if(r.error) throw new Error('賞与の 行を 読めない：'+(r.error.message||''));
+        if(r.count!==r.data.length) throw new Error('賞与の 行の 件数が 合わない');
+        return kaisha().then(function(uid2){
+          if(uid2!==uid) throw new Error('ログインが 替わった');
+          return { uid:uid, rows:r.data.filter(function(x){ return String(x.data&&x.data.confirmed)!=='false'; }) };
+        });
+      });
+    }));
+  };
+
   /* ★★人を 消したら「その人の Web明細の 鍵」も 消す★★（2026-09-18）
      ★なぜ 要るか（実測）★
        `Store.unpublishMeisai` は ★行を 消さず 認証情報だけ 空に する★

@@ -1120,6 +1120,8 @@ jobs:
         run: node kyuyo/tests/kakutei-hazure.test.mjs
       - name: ★古い 画面の まま 月給を 確定させない（確定の 前に 倉庫を 読んで 確かめる・2画面と 偽の 倉庫1つ・壊し11）
         run: node kyuyo/tests/kakutei-furui.test.mjs && node kyuyo/tests/kakutei-furui.test.mjs --waza
+      - name: ★賞与の「確定済み／未確定」は 倉庫の 行から 出す（読めない 時に「未確定」と 言わない・本物の app.js と 偽の 倉庫・壊しで 赤）
+        run: node kyuyo/tests/bonus-mieru.test.mjs && node kyuyo/tests/bonus-mieru.test.mjs --waza
       - name: ★明細を 書く 関数の 流す 道具の 門番★
         run: node tests/nagasu-meisai-kaku.test.mjs
       # ★『今 足した 人』の 札を 選ぶ 決め（2026-09-28）
