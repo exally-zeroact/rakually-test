@@ -206,6 +206,25 @@ T('入力→氏名/基本給を入力すると手取りが再計算される(配
   ok(netEl() !== before, '割増入力で手取りが再計算された(' + before + '→' + netEl() + ')');
 });
 
+/* ★税・社保の決まりの字は 説明消しでも 残す★（2027-01-01・SETSUMEI-KESHI で消えて 本番前に戻した） */
+T('税・社保の決まりの字: 51人以上（月で変わる）・納付の目安・従業員の画面', function () {
+  const q = s => doc.querySelector(s), S = A.state, moto = S.month;
+  try {
+    for (const [m, n] of [['2026-12', 51], ['2027-10', 36]]) {
+      S.month = m;
+      q('.bn[data-scr="scr-settings"]').click(); q('#set-seg .seg-b[data-set="emp"]').click(); q('#set-seg .seg-b[data-set="company"]').click();
+      const t = q('#scr-settings').textContent;
+      ok(t.includes('常時' + n + '人以上') && t.includes((n - 1) + '人以下はチェック不要'), m + ' の人数が ' + n + '／' + (n - 1));
+      ok(/パートも週20時間以上[^。]*で社保の対象/.test(t), m + ' パートの条件が出る');
+    }
+  } finally { S.month = moto; }
+  q('.bn[data-scr="scr-list"]').click(); q('.seg-b[data-view="sum"]').click();
+  const s = q('#scr-list').textContent;
+  ['税務署へ・原則翌月10日', '市区町村へ・翌月10日', '会社負担は労働保険で年度精算'].forEach(w => ok(s.includes(w), '納付の目安に「' + w + '」'));
+  const me = fs.readFileSync(new URL('../meisai.html', import.meta.url), 'utf8');
+  ['控除証明書の金額を入力。分からない項目は空欄のままで大丈夫です。', '分かる所まで入れて保存できます。'].forEach(w => ok(me.includes(w), '従業員の画面に「' + w + '」'));
+});
+
 T('退職金の計算モーダル: 帳票→退職金を計算→入力→結果表示・例外0', function () {
   const q = s => doc.querySelector(s);
   q('.bn[data-scr="scr-list"]').click();
@@ -214,6 +233,7 @@ T('退職金の計算モーダル: 帳票→退職金を計算→入力→結果
   const before = errs.length;
   btn.click();
   ok(q('#ts-gross'), '退職金モーダルが開く');
+  ok(/退職所得・分離課税。金額は毎月の入力欄に入れない/.test(doc.body.textContent), '税の区分と 入れない所が出る');
   const set = (sel, v) => { const e = q(sel); if (e) { e.value = v; e.dispatchEvent(new win.Event('input', { bubbles: true })); } };
   // ★実数(手計算検証)★ 退職金2000万・勤続21年(2005-04-01→2026-03-31)。控除870万・課税退職所得565万。
   set('#ts-gross', '20000000'); set('#ts-join', '2005-04-01'); set('#ts-ret', '2026-03-31');

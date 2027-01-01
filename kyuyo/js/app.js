@@ -1039,7 +1039,7 @@
     var skReq=(window.ShahoKanyu?ShahoKanyu.kakudaiReqText(state.month).replace(/ \/ /g,'・'):'');
     h+='<div class="cr-item" style="border:1px solid #E4EFE9;border-radius:12px;padding:10px 12px;margin-bottom:10px">'
       +'<label class="cr-chk" style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#333333;cursor:pointer"><input type="checkbox" data-cf="shakaTokutei"'+(c.shakaTokutei?' checked':'')+'>社会保険 '+skN+'人以上（特定適用事業所）</label>'
-      +'<div class="ri-note" style="margin-top:5px">厚生年金の被保険者 常時'+skN+'人以上</div></div>';
+      +'<div class="ri-note" style="margin-top:5px">厚生年金の被保険者 <b>常時'+skN+'人以上</b>。パートも<b>'+esc(skReq)+'</b>で社保の対象。<b>'+(skN-1)+'人以下はチェック不要</b></div></div>';
     if(on.companyHol){
       var coh=(c.companyHolidays||[]);
       var cohRows=coh.map(function(d,di){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px"><input type="date" class="finput" data-coh="'+di+'" value="'+attr(d)+'" style="flex:1"><button class="b-del" data-coh-del="'+di+'" style="width:30px" aria-label="この休日を削除">×</button></div>'; }).join('');
@@ -2351,7 +2351,7 @@
     if(!TS){ uiAlert('退職所得モジュールが読み込まれていません'); return; }
     var nm=(emp&&emp.name)||'', jymd=(emp&&emp.joinYmd)||'', tymd=(emp&&emp.taishokuYmd)||'';
     var html=''
-      +'<div class="ri-note" style="margin:0 0 10px">毎月の給与には入れない</div>'
+      +'<div class="ri-note" style="margin:0 0 10px">退職所得・分離課税。金額は毎月の入力欄に入れない</div>'
       +'<div class="frow"><div class="flabel">氏名<span class="hint2">任意</span></div><input class="finput" id="ts-nm" value="'+attr(nm)+'"></div>'
       +'<div class="frow"><div class="flabel">退職金の額<span class="hint2">円</span></div><input class="finput num" id="ts-gross" inputmode="numeric" placeholder="例 20000000" value=""></div>'
       +'<div class="frow2"><div class="frow"><div class="flabel">入社日</div><input class="finput" id="ts-join" type="date" value="'+attr(jymd)+'"></div>'
@@ -3181,11 +3181,11 @@
         +'<tr class="total"><td>控除合計</td><td class="num">'+yen(t.k)+'</td></tr>'
         +'</tbody></table></div>'
       +'<div class="card"><div class="card-h">納付の目安（'+mlabel+'）</div>'
-        +kh('源泉所得税', t.tax)
-        +kh('住民税（特別徴収）', t.jumin)
+        +kh('源泉所得税 <span class="pay-sub">税務署へ・原則翌月10日</span>', t.tax)
+        +kh('住民税（特別徴収）<span class="pay-sub">市区町村へ・翌月10日</span>', t.jumin)
         +kh('社会保険 健保＋厚年＋介護 <span class="pay-sub">本人＋会社</span>', shakaiHonnin*2)
         +kh('　└ うち本人負担（給与天引き）', shakaiHonnin)
-        +kh('雇用保険 本人負担', t.employ)
+        +kh('雇用保険 本人負担 <span class="pay-sub">会社負担は労働保険で年度精算</span>', t.employ)
         +'<p class="hint" style="color:#92500A;margin-top:8px">目安（納入告知書が正）。子ども・子育て拠出金は会社のみ別途</p>'
       +'</div>';
   }
