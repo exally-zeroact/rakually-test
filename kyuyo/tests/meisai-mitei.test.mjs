@@ -13,7 +13,8 @@ import { createRequire } from 'node:module';
 const ME = fileURLToPath(import.meta.url), ROOT = path.join(path.dirname(ME), '..', '..');
 /* 壊し＝[名前, [元の 字, 替える 字]…]（どれも ちょうど 1か所 在る 事も 確かめる） */
 const KOWASU = [
-  ['印刷の 門を 外す', ["if(_zm.length) return { enabled:false", "if(false) return { enabled:false"]],
+  ['印刷の 門を 外す', ["if(_zm.length||_om.length) return { enabled:false", "if(false) return { enabled:false"]],
+  ['印刷で 計算できない 人を 見ない', ["_om=keisanOchiHito();", "_om=[];"]],
   ['Excel の 源泉の 門を 外す', ["var _zx=zeiMiteiHito(),", "var _zx=[],"]],
   ['Excel の 計算が 投げた 人の 門を 外す', ["_ox=keisanOchiHito();", "_ox=[];"]],
   ['選んだ 人だけを 見る', ["function zeiMiteiHito(){ return byZaiseki()", "function zeiMiteiHito(){ return printEmps($('#p-emp').value)"]],
@@ -130,7 +131,7 @@ TOMARU('⑦ 訳が 2つ', await osu([mk('B'), mk('C')], { B: NASHI, C: { amount:
     SZ.calcBonusTax = nageru; for (const x of hito) { try { A.computeBonus(x); nage.push(0); } catch (_) { nage.push(1); } } SZ.calcBonusTax = tax0;
     T('⑧b （作り物の 確かめ）B だけ 投げる', nage.join() === '0,1', nage.join());
     T('⑧b ' + na + '＝Excel 0件・名前と 計算の 字・「出した」の 印なし', r.x.length === 0 && !r.xo && r.xj.includes('計算できない人がいます') && r.xj.includes('試しB は ' + KO) && !r.xj.includes('試しA'), J(r));
-    T('⑧b ' + na + '＝PDF も 0枚', r.p.length === 0 && !r.po, J(r)); } }
+    T('⑧b ' + na + '＝PDF も 0枚・釦は 灰色で「1名の計算ができません」・名前と 計算の 字', r.p.length === 0 && !r.po && r.h && r.b.includes('1名の計算ができません') && (e === '__all' || (r.pj.includes('試しB は ' + KO) && !r.pj.includes('試しA'))), J(r));   /* 全員は 下絵も 転ぶので 窓は 出ない＝訳は 灰色の 釦の 字 */ } }
 /* ⑨ 月次の 明細は 賞与の 未定で 止めない */
 { const r = await osu([mk('B', { shukkin: '20' })], { B: NASHI }, null, { mode: 'monthly' }); T('⑨ 月次＝止めない・赤い 字も 出ない', !/源泉が未定/.test(r.b) && !/源泉/.test(r.pj + r.xj + r.aka.join('')) && r.p.length > 0, J(r)); }
 console.log('★おわり★ [meisai-mitei] ' + (fail ? '赤 ' + fail : '緑（' + pass + '本）')); process.exit(fail ? 1 : 0);

@@ -130,8 +130,8 @@ T('★④ 0件のときボタンを押せない＋理由が【ボタンの中】
 });
 
 T('★⑤ 0件で空のファイルを作らない（押せてしまった時の最後の砦）', () => {
-  const zg = (/function downloadZengin\(\)[\s\S]*?\n  \}/.exec(APP) || [''])[0];
-  const xl = (/function downloadFuriExcel\(\)[\s\S]*?\n  \}/.exec(APP) || [''])[0];
+  const zg = (/function downloadZengin\(sumi\)\{[\s\S]*?\n  \}/.exec(APP) || [''])[0];
+  const xl = (/function downloadFuriExcel\(sumi\)\{[\s\S]*?\n  \}/.exec(APP) || [''])[0];
   if (!zg || !xl) throw new Error('渡す処理を読めない＝この検査が空振り');
   if (!/if\s*\(\s*!\s*\w+\.length\s*\)/.test(zg)) throw new Error('全銀: 0件で止めていない（空ファイルが落ちる）');
   if (!/if\s*\(\s*!\s*\w+\.length\s*\)/.test(xl)) throw new Error('振込一覧Excel: 0件で止めていない（空ファイルが落ちる）');
@@ -171,7 +171,7 @@ T('★⑫ 委託者情報が空なら先に案内を出す（埋める順番を�
 });
 
 T('★⑧ 押した時、その会社の設定を lib に渡している（渡し忘れ＝銀行で弾かれる）', () => {
-  const zg = (/function downloadZengin\(\)[\s\S]*?\n  \}/.exec(APP) || [''])[0];
+  const zg = (/function downloadZengin\(sumi\)\{[\s\S]*?\n  \}/.exec(APP) || [''])[0];
   if (!zg) throw new Error('downloadZengin を読めない＝この検査が空振り');
   if (!/Zengin\.build\([^)]*,\s*\{[^}]*newline/.test(zg)) throw new Error('★Zengin.build に改行の設定を渡していない');
   if (!/furiNewline/.test(zg)) throw new Error('★会社の設定(furiNewline)を見ていない');

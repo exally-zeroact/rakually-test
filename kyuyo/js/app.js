@@ -3260,12 +3260,12 @@
   /* ═══ ★賞与の［確定］［Web公開］＝倉庫を 読み直し、画面に 最後に 描いた 額と 同じ 時だけ 進む★（2027-01-02 YOMI-KARA-2D-1a v4）═══
      開いた 後に 別の 端末で 前月の 給与や 前の 賞与が 直ると、古い 税・社保の まま 確定・公開が 出ていた。
      比べる物は 1つ＝在籍の 全員の 計算の 結果を 字に した物。 */
-  var _bmEgaita=null;   /* 最後に 描いた 額。書くのは renderBonus の 終わりと、印刷の 画面が 出ている 時の doPreview だけ（input では 書かない） */
-  function bmKekka(hyou){ return JSON.stringify(byZaiseki().map(function(e){ var c=computeBonus(e, hyou), s=c.si||{};
+  var _bmEgaita=null;   /* 最後に 描いた 額。書くのは renderBonus の 終わりと、印刷の 画面が 出ている 時の doPreview・振込の 画面が 出ている 時の renderFuri だけ（input では 書かない） */
+  function bmKekka(hyou){ return JSON.stringify(byZaiseki().map(function(e){ var c, s; try{ c=computeBonus(e, hyou); s=c.si||{}; }catch(_){ return [e.id,'ochi']; }   /* 計算が 投げた 人で 振込の 画面を 転ばせない */
     return [e.id, c.totalGross, s.health, s.kaigo, s.pension, s.employ, c.taxAmt, c.net, !!c.noPrev, !!c.taxMitei, !!c.szMissing]; })); }
   function bmShirushi(){ return byKagi()+'|'+((state.bonus||{}).payDay||'')+'|'+byBan(); }   /* 口・支給月・支給日・読みの 番号 */
   function bmEgaita(gamen){ _bmEgaita={ gamen:gamen, shirushi:bmShirushi(), ji:bmKekka() }; }
-  function bmMama(E, gamen){ return !!E && E.gamen===gamen && (gamen!=='print'||state.printMode==='bonus') && E.shirushi===bmShirushi() && E.ji===bmKekka(); }
+  function bmMama(E, gamen){ return !!E && E.gamen===gamen && (gamen==='input'||state.printMode==='bonus') && E.shirushi===bmShirushi() && E.ji===bmKekka(); }
   function bmMiteiJi(n){ return '源泉所得税・社会保険が まだ 決まっていない人が '+n+'名 います。\n\n'; }
   var BM_KAWATTA='画面が変わりました。額を見て、もう一度押してください',
       BM_NAOTTA='前月の給与か今年度の賞与が変わっていたので、計算し直しました。額を見て、もう一度押してください';
@@ -3274,7 +3274,7 @@
     if(naze!=='kawatta' && naze!=='naotta') return uiAlert('まだ出していません。\n'+(KAKUTEI_TOME_JI[naze]||KAKUTEI_TOME_JI.tsushin));
     if(naze==='naotta') _by={ k:'ok', kagi:byKagi(), ban:_by.ban+1, prev:hyou.prev, ytd:hyou.ytd }; else byMiru();
     if(gamen==='print'){ state._printEmpId=null; var sel=$('#p-emp'); if(sel) sel.value='__all'; }
-    bonusEgaku(true);
+    try{ bonusEgaku(true); }catch(e){ console.error('★止めた 後の 描き直しが 転びました★', e); return uiAlert('まだ出していません。\n'+KAKUTEI_TOME_JI.hiraki); }   /* ★黙って 止まらない★ */
     return uiAlert(naze==='naotta'?BM_NAOTTA:BM_KAWATTA);
   }
   /* E＝★押した 拍の 一番 初め★に 取った _bmEgaita（欄を 外すと change→renderBonus が 書き替える・窓の 間に 法定率の 返事が 描き直す） */
@@ -3282,7 +3282,8 @@
     if(_ooi) return;
     var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();
     if(!bonusYomeru(gamen)) return;
-    var mitei=byZaiseki().filter(function(e){ if(!(byKazei(e)>0)) return false; try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
+    /* ★振込の ファイルは ここを 見ない★＝呼ぶ 前に 名前入りの 字（furiZeiTomeru・furiKeisanOchiKaku）で 止めて いる */
+    var mitei=gamen==='furi'?[]:byZaiseki().filter(function(e){ if(!(byKazei(e)>0)) return false; try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
     if(mitei.length){   /* ★公開も 止める★＝源泉0円の 明細が 従業員に 届いて いた */
       if(gamen==='print') uiAlert('まだ公開していません。\n'+bmMiteiJi(mitei.length)+'賞与の入力画面の 案内に従って 直してから、もう一度 公開してください。','公開できません');
       else uiAlert(bmMiteiJi(mitei.length)+BM_KAKUTEI_ATO,'確定できません');
@@ -5194,7 +5195,7 @@
     /* ★㉔ 月の 金額が 読めない 人が 居たら 刷らせない★（0円の 明細を 渡させない・2026-11-09）＝枚数より 先に 見る */
     if(state.printMode!=='bonus'){ var _yn=yomenaiHito(actives).length; if(_yn) return { enabled:false, pages:pages||0, short:'金額が読めない'+_yn+'名' }; }
     else if(byMiteiHito().length) return { enabled:false, pages:pages||0, short:byMijika(), ji:byJi() };   /* 前月の給与・累計を 読めて いない（YOMI-KARA-2A） */
-    else { var _zm=zeiMiteiHito(); if(_zm.length) return { enabled:false, pages:pages||0, short:_zm.length+'名の源泉が未定', ji:meisaiTomeJi(_zm,[]), dai:ZEI_DAI }; }   /* ★源泉0円の 明細を 渡させない★（MEISAI-MITEI） */
+    else { var _zm=zeiMiteiHito(), _om=keisanOchiHito(); if(_zm.length||_om.length) return { enabled:false, pages:pages||0, short:_om.length?_om.length+'名の計算ができません':_zm.length+'名の源泉が未定', ji:meisaiTomeJi(_zm,_om), dai:_om.length?'計算できない人がいます':ZEI_DAI }; }   /* ★源泉0円の 明細を 渡させない★（MEISAI-MITEI） */
     if(pages>0) return { enabled:true, pages:pages, short:'' };
     if(!actives.length) return { enabled:false, pages:0, short:'対象者なし' };
     var isBonus=(state.printMode==='bonus');
@@ -5651,6 +5652,7 @@
       +'</div>';
     box.innerHTML=lead+committer+listHTML+(bonusF?byJiHTML():'')+btns+fold;
     selShowSync(box);
+    if(bonusF && byAiteru('scr-furikomi')) bmEgaita('furi');   /* ★いま 見せた 額★＝ファイルを 作る 前に 倉庫の 読み直しと 比べる（YOMI-KARA-2D-1b） */
   }
   // ★ファイルの渡し口は js/file-out.js の1本だけ。種類は拡張子から必ず決まる（octet-stream にしない）。
   //   iPhone では共有シートが出て「Excelで開く」が並ぶ。PC等は今までどおり落ちる。
@@ -5723,7 +5725,9 @@
     uiAlert(who+' は 給与の 計算が できませんでした。\n\n給料の 払い忘れを 防ぐため、この 振込ファイルは 作りません。\n入力を 見直して、全員 計算できるように してから もう一度 出してください。', '計算できない人がいます');
     /* ★onOk は 呼ばない＝ファイルは 作らない（司さん 2026-10-04「止めて警告するべき」）★ */
   }
-  function downloadZengin(){
+  /* ★賞与の ファイルを 作る 前に 倉庫を 読み直す★（2027-01-02 YOMI-KARA-2D-1b）＝開いた 後に 別の 端末で 前月の 給与や 前の 賞与が 直ると、
+     古い 手取りの まま 銀行へ 出る ファイルが 出来て いた。今の 確かめを 全部 通ってから 読み、同じ 額なら 同じ 口を 頭から もう一度（sumi）＝確かめも 人も 取り直して 作る。月次は 待たない。 */
+  function downloadZengin(sumi){ var E=_bmEgaita;   /* ★押した 拍の 一番 初め★ */
     if(furiMode()==='bonus' && !bonusYomeru('furi')) return;   /* ★賞与の 門（YOMI-KARA-2A 決め7）★ */
     if(typeof Zengin==='undefined'){ uiAlert('全銀モジュールが読み込まれていません'); return; }
     var c=state.company;
@@ -5761,9 +5765,9 @@
       toast('全銀ファイルを作成しました（'+r.count+'件・'+yen(r.total)
         +(r.newline===Zengin.NEWLINE_DEFAULT?'':'・行の終わり='+(FURI_NL_LABEL[r.newline]||r.newline))+'）');
     };
-    furiKeisanOchiKaku(mode, dasu);   /* ★計算できない人が1人でも居れば ファイルを作らず止める（⑧a・司さん2026-10-04）★ */
+    furiKeisanOchiKaku(mode, (mode==='bonus' && !sumi)?function(){ bonusTashikame(E,'furi',function(){ downloadZengin(true); }); }:dasu);   /* ★計算できない人が1人でも居れば ファイルを作らず止める（⑧a・司さん2026-10-04）★ */
   }
-  function downloadFuriExcel(){
+  function downloadFuriExcel(sumi){ var E=_bmEgaita;   /* ★押した 拍の 一番 初め★ */
     if(furiMode()==='bonus' && !bonusYomeru('furi')) return;   /* ★賞与の 門（YOMI-KARA-2A 決め7）★ */
     if(typeof PayslipXlsx==='undefined'||!PayslipXlsx.downloadSheets){ uiAlert('Excelモジュールが読み込まれていません'); return; }
     var tr=buildTransfers().filter(function(t){return t.amount>0;});
@@ -5776,7 +5780,7 @@
       aoa.push(['合計','','','','','','','', tr.reduce(function(a,t){return a+t.amount;},0)]);
       PayslipXlsx.downloadSheets([{ name:'振込一覧', aoa:aoa, cols:[{wch:14},{wch:16},{wch:12},{wch:10},{wch:12},{wch:10},{wch:6},{wch:12},{wch:12}] }], { filename:'振込一覧_'+state.month+'.xlsx' });
     };
-    furiKeisanOchiKaku(furiMode(), dasu);   /* ★計算できない人が1人でも居れば 作らず止める（⑧a・全銀と同じ）★ */
+    furiKeisanOchiKaku(furiMode(), (furiMode()==='bonus' && !sumi)?function(){ bonusTashikame(E,'furi',function(){ downloadFuriExcel(true); }); }:dasu);   /* ★計算できない人が1人でも居れば 作らず止める（⑧a・全銀と同じ）★ */
   }
   // プレビューiframeの高さを「ページ数×1ページ高」にする=複数人/複数期間が全員見える(1ページ固定で2人目以降が隠れる問題の修正)。
   //  ★PDF本体(b-print)は各.sheetを個別に焼くので不変=ここはプレビュー表示専用。dataset.pwは向き判定用に維持。

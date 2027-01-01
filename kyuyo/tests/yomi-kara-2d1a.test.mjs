@@ -205,9 +205,11 @@ async function zenbu(src, dake, bu) {
   await T('h 出す 処理・比べ・覆い・描き直しが 途中で 投げる＝覆いも 印も 残らず、溜めた 保存は 出る', O(), async (x) => {
     const D = DE.公開, sumi = (m) => eq([x.ooi(), x.d.querySelectorAll('[inert]').length, !!x.st._conflictHako], [false, 0, false], m);
     await aku(x, D); const pub = x.w.Store.publishMeisai; x.w.Store.publishMeisai = () => { throw new Error('その場で 転ぶ'); }; let h = x.nigiru(); await D.osu(x); await h.matsu(); let p = x.A.persistSave(); h.hanasu(); eq(await kaeri(p), '届いた', '出す 処理が 転ぶ'); await machi(10); sumi('出す 処理'); x.w.Store.publishMeisai = pub; await x.tojiru();
-    await aku(x, D); h = x.nigiru(); await D.osu(x); await h.matsu(); p = x.A.persistSave(); const SZ = x.w.eval('typeof ShoyoZei!=="undefined"?ShoyoZei:window.ShoyoZei'), si = SZ.calcBonusSI; SZ.calcBonusSI = () => { throw new Error('計算が 転ぶ'); }; h.hanasu(); await x.hazureta(); SZ.calcBonusSI = si; eq(await kaeri(p), '届いた', '比べが 転ぶ'); await tomatta(x, MADA + '\n' + TSUSHIN, '比べ'); sumi('比べ');
+    await aku(x, D); h = x.nigiru(); await D.osu(x); await h.matsu(); p = x.A.persistSave(); const SZ = x.w.eval('typeof ShoyoZei!=="undefined"?ShoyoZei:window.ShoyoZei'), si = SZ.calcBonusSI; SZ.calcBonusSI = () => { throw new Error('計算が 転ぶ'); }; h.hanasu(); await x.hazureta(); SZ.calcBonusSI = si; eq(await kaeri(p), '届いた', '計算が 転ぶ'); await tomatta(x, MADA + '\n' + HIRAKI, '計算'); sumi('計算');   /* 計算が 投げた 人は 印に なる＝額が 変わった 扱い → 描き直しも 転ぶ → 訳の 字 */
+    await aku(x, D); h = x.nigiru(); await D.osu(x); await h.matsu(); p = x.A.persistSave(); { const b = x.st.bonus, v = b.payDay; let n = 0; Object.defineProperty(b, 'payDay', { configurable: true, enumerable: true, get() { Object.defineProperty(b, 'payDay', { value: v, writable: true, configurable: true, enumerable: true }); n++; throw new Error('比べが 転ぶ'); } }); h.hanasu(); eq(await kaeri(p), '届いた', '比べが 転ぶ'); eq(n, 1, '1回だけ 転んだ'); } await tomatta(x, MADA + '\n' + TSUSHIN, '比べ'); sumi('比べ');
     await aku(x, D); const ap = x.d.body.appendChild; x.d.body.appendChild = function (e) { if (e.className === 'kt-ooi') throw new Error('覆いが 転ぶ'); return ap.call(this, e); }; await D.osu(x); await machi(20); delete x.d.body.appendChild; await tomatta(x, MADA + '\n' + TSUSHIN, '覆い'); sumi('覆い');
-    await aku(x, D); x.k.slips = [ps('2026-06', 'K', 300000)]; const R = x.w.eval('typeof Render!=="undefined"?Render:window.Render'), bu0 = R.build; h = x.nigiru(); await D.osu(x); await h.matsu(); p = x.A.persistSave(); R.build = () => { throw new Error('紙が 転ぶ'); }; h.hanasu(); eq(await kaeri(p), '届いた', '描き直しが 転ぶ'); await machi(20); R.build = bu0; sumi('描き直し'); eq(x.deta.web.length, 0);
+    await aku(x, D); h = x.nigiru(); await D.osu(x); await h.matsu(); let mado = 0; x.d.body.appendChild = function (e) { if (/ui-modal/.test(e.className)) { mado++; throw new Error('窓が 転ぶ'); } return ap.call(this, e); }; h.hanasu(ERR()); await x.matsu(() => mado, '窓の 転び'); await machi(20); delete x.d.body.appendChild; sumi('窓');
+    await aku(x, D); x.k.slips = [ps('2026-06', 'K', 300000)]; const R = x.w.eval('typeof Render!=="undefined"?Render:window.Render'), bu0 = R.build; h = x.nigiru(); await D.osu(x); await h.matsu(); p = x.A.persistSave(); R.build = () => { throw new Error('紙が 転ぶ'); }; h.hanasu(); eq(await kaeri(p), '届いた', '描き直しが 転ぶ'); await machi(20); R.build = bu0; await tomatta(x, MADA + '\n' + HIRAKI, '描き直し'); sumi('描き直し'); eq(x.deta.web.length, 0);
     await aku(x, D, '160,168'); await deru(x, D, '公開', [['K', '160,168']]); });
 
   /* ── i ページ分け・月次 ── */
@@ -261,13 +263,13 @@ const WAZA = [
   ['決め3 1問 15秒で 切らない', 's', "window.__KIROKU_MACHI_MS__ : 15000", "window.__KIROKU_MACHI_MS__ : 60000", /^e3 /],
   /* 決め4 */
   ['決め4 読めた 後に 今の 画面と 比べない', 'a', "naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)", 'naze=false?0:(bmKekka(hyou)', /^c 確定：/],
-  ['決め4 紙が 月給に 替わったのを 見ない', 'a', "(gamen!=='print'||state.printMode==='bonus') && ", '', /^c 公開：読みの 間に 紙/],
+  ['決め4 紙が 月給に 替わったのを 見ない', 'a', "(gamen==='input'||state.printMode==='bonus') && ", '', /^c 公開：読みの 間に 紙/],
   ['決め4 読み直した 表と 比べない', 'a', "(bmKekka(hyou)!==E.ji?'naotta':null)", 'null', /^b 公開：前月の 給与/],
   ['決め4 競合の 印を 下ろす 前に 出す', 'a', 'if(!naze){ orosu(); if(', 'if(!naze){ if(', /^a 確定/],
   ['決め4 出す 中の 倉庫の 歯止めを 外す', 'a', "if(soukoMachi()||soukoNG()){ toast('クラウドに つながらないので、賞与は", "if(false){ toast('クラウドに つながらないので、賞与は", /^f 読みが 要らない/],
   /* 決め5 */
   ['決め5 新しい 表を 入れない', 'a', "if(naze==='naotta') _by={ k:'ok', kagi:byKagi(), ban:_by.ban+1, prev:hyou.prev, ytd:hyou.ytd }; else byMiru();", 'byMiru();', /^b 確定：前月の 給与/],
-  ['決め5 止めた 時に 描き直さない', 'a', "sel.value='__all'; }\n    bonusEgaku(true);", "sel.value='__all'; }", /^b 確定：前月の 給与/],
+  ['決め5 止めた 時に 描き直さない', 'a', "sel.value='__all'; }\n    try{ bonusEgaku(true); }", "sel.value='__all'; }\n    try{ }", /^b 確定：前月の 給与/],
   ['決め5 読めない 訳を 見ない', 'a', "naze=(e&&e.naze)||'tsushin';", "naze='tsushin';", /^e2 確定/],
   ['決め5 空の 投げで 転ぶ', 'a', "naze=(e&&e.naze)||'tsushin';", "naze=e.naze||'tsushin';", /^e1 確定/],
   ['決め5 読み落ちの 訳', 's', "naze_(new Error('クラウドを 読み込めて いない'),'yomi')", "new Error('クラウドを 読み込めて いない')", /^e2 確定/],
@@ -276,6 +278,7 @@ const WAZA = [
   ['決め5 口違いを 開き直しと 言う', 's', "naze_(_kuchiMadaErr('明細'), _kakuKuchi?'login':'hiraki')", "naze_(_kuchiMadaErr('明細'), 'hiraki')", /^e2 確定/],
   ['決め5 口が 無いのを ログイン切れと 言う', 's', "naze_(_kuchiMadaErr('明細'), _kakuKuchi?'login':'hiraki')", "naze_(_kuchiMadaErr('明細'), 'login')", /^e2 確定/],
   ['決め5 途中で 替わった 人の 訳', 's', "naze_(new Error('ログインが 替わった'), _kakuKuchi?'login':'hiraki')", "new Error('ログインが 替わった')", /^e2 確定/],
+  ['決め5 描き直しが 転ぶと 黙って 止まる', 'a', "try{ bonusEgaku(true); }catch(e){ console.error('★止めた 後の 描き直しが 転びました★', e); return uiAlert('まだ出していません。\\n'+KAKUTEI_TOME_JI.hiraki); }", 'bonusEgaku(true);', /^h /],
   ['決め5 窓の 前に 競合の 印を 下ろす', 'a', 'if(naze) return bmTomeru(naze, gamen, hyou);', 'orosu(); if(naze) return bmTomeru(naze, gamen, hyou);', /^b 確定：前月の 給与/],
   ['決め5 転んだ 時に 競合の 印を 下ろさない', 'a', "      .catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); })\n      .then(orosu);", "      .then(orosu).catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); });", /^h 出す 処理/],
   /* 決め6 */
