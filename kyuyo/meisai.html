@@ -89,7 +89,7 @@ body{font-family:'Noto Sans JP',sans-serif;color:#333333;background:#F0FAF4;-web
 .nw-in .finput.num{min-width:128px;} /* 12,345,678 が切れない幅。欄の自動の幅（20字ぶん）は、質問の字と並ばない時だけここまで縮む */
 @media (max-width:319px){.nw-in .finput.num{width:128px;}} /* 280幅＝質問の字に場所を譲る */
 .nw-in .finput.tome,.nw-in .finput.tome:focus,.nw-in .finput.tome:focus-visible{border-color:#C0392B !important;outline-color:#C0392B !important;box-shadow:0 0 0 1px #C0392B !important;}
-.nw-in.tomein{flex-wrap:wrap;column-gap:0;} .nw-in.tomein .nw-unit{margin-left:4px;} /* 字も並びの1つ＝すき間が1つ増えて幅が広がるので、すき間は「円」の左だけに付ける */
+.nw-in.tomein{flex-wrap:wrap;column-gap:0;} .nw-in.tomein .nw-unit{margin-left:4px;} .nw-in.tomein .finput.num{flex:1 1 128px;} /* 字も並びの1つ＝すき間が1つ増えて幅が広がるので、すき間は「円」の左だけに付ける。欄は一番狭い幅で並べてから伸ばす＝元の幅で並べると、320幅で「円」が下に落ちる */
 .nw-tome{flex:0 0 auto;width:0;min-width:100%;color:#C0392B;font-size:13px;font-weight:700;line-height:1.5;}
 .nw-unit{font-size:11px;color:#7aa08c;}
 .nw-yn{display:inline-flex;border:1.5px solid #d4eae0;border-radius:9px;overflow:hidden;}
