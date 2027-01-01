@@ -179,10 +179,10 @@ async function zenbu(src, dake) {
     await T('g 定時決定：待つ 間に ' + n + '＝書かない', () => G(async (x) => { let hanasu; const p = new Promise((r) => { hanasu = r; }); x.k.slip = async (q) => { if (q.tashika) await p; return undefined; }; await teiji(x); await machi(20); await f(x); hanasu(); await machi(60); if (x.moto) x.st.employees.unshift(x.moto); eq(pays(x), '111,222,333'); }));
 
   /* ── h 触って いない 所 ── */
-  await T('h 残業履歴・前月比・賞与の 前月／累計は 前の 読み口の まま', () => G(async (x) => {
+  await T('h 残業履歴・前月比は 前の 読み口の まま・賞与の 前月／累計は 読めた時だけの 読み口を 1回（YOMI-KARA-2A）', () => G(async (x) => {
     const yonda = []; const B = x.w.Store.getPayslipsByYm; x.w.Store.getPayslipsByYm = (a, b) => { yonda.push(a + '〜' + b); return B(a, b); }; const n = x.k.tanomi;
-    ['_prevYm', '_otHistYm', '_bonusPrevYm', '_bonusYtdYm'].forEach((y) => { x.st[y] = null; }); x.osu('.bn[data-scr="scr-input"]'); x.st.bonus = { payYm: '2026-12', byEmp: {} }; x.osu('.imode[data-imode="bonus"]'); x.st._bonusYtdYm = null; await x.A.loadBonusYtd(); await machi(40);
-    ok(yonda.includes('2026-11〜2026-11') && yonda.includes('2026-04〜2026-12'), yonda.join(' ')); eq(x.k.tanomi, n, '新しい 読み口を 呼んだ'); eq(x.st._prev && x.st._prev.K, 99280); eq(x.st._bonusYtd, { K: 500000 }); },
+    ['_prevYm', '_otHistYm'].forEach((y) => { x.st[y] = null; }); x.osu('.bn[data-scr="scr-input"]'); x.st.bonus = { payYm: '2026-12', byEmp: {} }; x.osu('.imode[data-imode="bonus"]'); await x.A.bonusYomu(); await machi(40);
+    ok(yonda.includes('2026-11〜2026-11') && !yonda.includes('2026-04〜2026-12'), yonda.join(' ')); eq(x.k.tanomi, n + 1, '賞与の 読みの 回数'); eq(x.st._prev && x.st._prev.K, 99280); eq(x.A.byNakami().ytd, { K: 500000 }); },
   ZEN().concat([{ id: 'psb', ym: '2026-07', employee_id: 'K', data: { kind: 'bonus', confirmed: true, hyojun: 500000 } }])));
 
   /* ── k 門の 外の Excel ── */

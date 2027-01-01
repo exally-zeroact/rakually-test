@@ -56,7 +56,7 @@ async function okosu(appSrc){
     d.body.appendChild(el);
   }
   await new Promise(r=>setTimeout(r,600));
-  return w.__PAYSLIP_TEST;
+  return Object.assign(w.__PAYSLIP_TEST,{ mado:w });
 }
 const APP=ROOT+'/kyuyo/js/app.js';
 const MARK="else if(prevAfter==null && _zaisekiPrev) noPrev=true;";
@@ -71,6 +71,9 @@ async function hakaru(appSrc){
   /* ★実物の 形で 入れる★（bonusEntry が 見るのは state.bonus.byEmp）
      ＝私は 最初 rows に 入れていて ★賞与額 0 のまま 測っていた★ */
   S.bonus={ payYm:ym, payDay:'', byEmp:{ e1:{ amount:300000, prevAfter:'', ytd:'', addShikyu:[], addKojo:[] } } };
+  /* ★倉庫を 読めて 前月の 行が 0件★の 状態を 作る（読めて いない 間は 計算しない＝YOMI-KARA-2A） */
+  A.mado.Store={ getPayslipsTashika:()=>Promise.resolve([]) }; A.byMidoku(); await A.bonusYomu();
+  if(A.byNakami().k!=='ok') throw new Error('読めた状態に ならない');
   const yomu=()=>{const c=A.computeBonus(S.employees[0]);
     return {noPrev:c.noPrev,taxMitei:c.taxMitei,tax:c.taxAmt,special:!!(c.tax&&c.tax.special),
       sc:!!(c.tax&&c.tax.specialComputed),bonus:c.bonus,si:c.si&&c.si.total,net:c.net};};

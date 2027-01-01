@@ -150,6 +150,13 @@ T('高齢: 70歳以上は厚年0 / 75歳以上は健保0(資格喪失・kojo基�
   ok(kojo(y76, '厚生年金') === 0, '76歳は厚年も0');
 });
 
+/* ★賞与は 前月の給与と 年度の累計を 読めた時だけ 計算する★（YOMI-KARA-2A）＝先に「読めた」状態を 作る（rows＝倉庫の 明細の 行） */
+async function yonda(payYm, rows) {
+  A.state.bonus = { payYm, payDay: '', byEmp: {} }; win.Store.getPayslipsTashika = () => Promise.resolve(rows);
+  A.byMidoku(); await A.bonusYomu(); ok(A.byNakami().k === 'ok', '読めた状態に ならない');
+}
+await yonda('2026-06', []);
+
 // ── ⑧c 賞与も高齢ゲート: 71歳=賞与厚年0 / 76歳=賞与健保0 ──
 T('賞与の高齢ゲート: 71歳は賞与厚年0 / 76歳は賞与健保0', function () {
   const st = A.state; st.bonus = { payYm: '2026-06', payDay: '', byEmp: {} };
@@ -166,7 +173,7 @@ T('賞与の高齢ゲート: 71歳は賞与厚年0 / 76歳は賞与健保0', fun
 
 // ── ⑧d ★アプリ層 賞与の通し★: 課税/非課税分離・SI基準=標準賞与額・源泉・任意控除・手取りの合成(H1同型の配線を実数で固定) ──
 T('賞与 通し(アプリ層): 課税/非課税分離・SIは標準賞与額基準・源泉・任意控除・手取りの合成', function () {
-  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '', byEmp: {} }; A.state._bonusPrev = {}; A.state._bonusYtd = {};
+  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '', byEmp: {} };
   const e = emp({ payType: '月給', base: '400000', taxClass: 'ko', fuyou: '0' }); st.employees = [e]; // tokyo/36歳/甲/扶養0
   const en = A.bonusEntry(e);
   en.amount = '500000'; en.prevAfter = '255000';
@@ -191,7 +198,7 @@ T('賞与 通し(アプリ層): 課税/非課税分離・SIは標準賞与額基
   st.bonus = { payYm: '', payDay: '', byEmp: {} };
 });
 T('賞与(アプリ層): 前月給与が不明なら源泉0(手入力を促す)・手取り=賞与−社保', function () {
-  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '', byEmp: {} }; A.state._bonusPrev = {}; A.state._bonusYtd = {};
+  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '', byEmp: {} };
   const e = emp({ payType: '月給', base: '400000', taxClass: 'ko', fuyou: '0' }); st.employees = [e];
   const en = A.bonusEntry(e); en.amount = '500000'; en.prevAfter = ''; en.addShikyu = []; en.addKojo = [];
   const c = A.computeBonus(e);
@@ -202,7 +209,7 @@ T('賞与(アプリ層): 前月給与が不明なら源泉0(手入力を促す)�
 
 // ── ⑧g ★賞与支払届★: 当月賞与→賞与額(通貨)・標準賞与額(1000円未満切捨) を届に ──
 T('賞与支払届: 賞与額(通貨)＝社保対象賞与・標準賞与額＝1000円未満切捨', function () {
-  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '2026-06-10', byEmp: {} }; A.state._bonusPrev = {}; A.state._bonusYtd = {};
+  const st = A.state; st.bonus = { payYm: '2026-06', payDay: '2026-06-10', byEmp: {} };
   const e = emp({ payType: '月給', base: '400000', taxClass: 'ko', fuyou: '0' }); st.employees = [e];
   const en = A.bonusEntry(e); en.amount = '500500'; en.prevAfter = '255000'; en.addShikyu = []; en.addKojo = [];
   const rows = A.bonusHarauRows();
@@ -492,17 +499,17 @@ T('法定控除オフ(役員=雇用なし/非加入=健保厚年なし): siも0�
 });
 
 // ── 賞与の健保573万 年度累計(ytd)を自動集計値で上限適用・手入力は上書き ──
-T('賞与ytd自動: _bonusYtd(既往500万)で健保573万上限が効く・手入力で上書き', function () {
-  const e = emp({ name: 'ytd', payType: '月給', base: '300000', pref: 'tokyo' });
+await yonda('2026-12', [{ ym: '2026-07', employee_id: 'YTD1', data: { kind: 'bonus', hyojun: 5000000 } }]);   // 既往500万の 賞与の 行を 読んだ 状態
+T('賞与ytd自動: 既往500万で健保573万上限が効く・手入力で上書き', function () {
+  const e = emp({ id: 'YTD1', name: 'ytd', payType: '月給', base: '300000', pref: 'tokyo' });
   A.state.bonus = { payYm: '2026-12', byEmp: {} };
   const en = A.bonusEntry(e); en.amount = '2000000'; // 標準賞与額200万
-  A.state._bonusYtd = {}; A.state._bonusYtd[e.id] = 5000000; // 既往500万を自動集計済とする
   const c = A.computeBonus(e);
   ok(c.ytdAuto === true && c.ytdVal === 5000000, 'ytd自動が反映');
   ok(c.si.kenpoBase === 730000, '健保対象が573万上限で73万(' + c.si.kenpoBase + ')'); // min(200万, 573万-500万=73万)
   en.ytd = '0'; const c2 = A.computeBonus(e); // 手入力0で上書き
   ok(c2.ytdAuto === false && c2.si.kenpoBase === 2000000, '手入力0で上限未適用(' + c2.si.kenpoBase + ')');
-  en.ytd = ''; A.state._bonusYtd = {}; // 後片付け
+  en.ytd = ''; // 後片付け
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

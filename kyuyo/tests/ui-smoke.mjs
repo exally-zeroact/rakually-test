@@ -392,11 +392,11 @@ await (async () => {
     { ym: '2026-07', employee_id: 'E1', data: { kind: 'monthly', kazei: 250000 } } // 月次=除外
   ];
   win.Store = { getPayslipsByYm: (from, to) => Promise.resolve(saved.filter(r => r.ym >= from && r.ym <= to)), getPayslipsTashika: (from, to) => Promise.resolve(saved.filter(r => r.ym >= from && r.ym <= to)), savePayslip: () => {} };
-  A.state.bonus = { payYm: '2026-12', byEmp: {} }; A.state._bonusYtdYm = null; A.state.inputMode = 'monthly';
-  await A.loadBonusYtd();
+  A.state.bonus = { payYm: '2026-12', byEmp: {} }; A.state.inputMode = 'monthly';
+  A.byMidoku(); await A.bonusYomu();
   await new Promise(r => setTimeout(r, 20));
   T('賞与ytd自動集計: 当年度の当月より前の賞与(標準賞与額)だけ合計(前年度/月次/当月は除外)', function () {
-    ok(A.state._bonusYtd && A.state._bonusYtd.E1 === 5000000, '既往合計=3,000,000+2,000,000=5,000,000 (' + (A.state._bonusYtd && A.state._bonusYtd.E1) + ')');
+    const n = A.byNakami(); ok(n.k === 'ok' && n.ytd.E1 === 5000000, '既往合計=3,000,000+2,000,000=5,000,000 (' + n.k + '・' + n.ytd.E1 + ')');
   });
 })();
 
@@ -958,6 +958,8 @@ T('K1 雇用形態: 業務委託に切替=控除ゼロ+偽装請負警告・従�
   ok(!!q('#emp-list [data-dsub$=":shaho"]'), '社会保険サブセクションが戻る');
 });
 
+/* ★前月の給与・累計を 読めた 状態を 作ってから★（YOMI-KARA-2A） */
+A.state.bonus = { payYm: '2026-06', byEmp: {} }; await A.bonusYomu();
 T('K1 業務委託は賞与でも控除ゼロ(社保0・源泉0=支給が手取り)', function () {
   const e = A.state.employees[0];
   A.state.bonus = { payYm: '2026-06', byEmp: {} };
@@ -1120,7 +1122,7 @@ T('賞与の画面と印刷：支給日が空→黄色「賞与の支給日が�
 /* ★賞与の 印刷・Excel・人の 選びは 支給月（payYm）の 在籍で 選ぶ★（2026-11-06 止め5）
    前は 対象月（state.month）で 選んでいた＝対象月 2026-11・支給 2026-12 だと、12月入社の 人の 賞与の 紙が 出ず、
    11月退職の 人の 賞与の 紙が 出た（Web明細・振込・賞与の 画面は 前から 支給月）。 */
-T('賞与の印刷・Excel・人の選び：支給月の在籍で選ぶ（12月入社は出る・11月退職は出ない）・月次は対象月のまま', function () {
+await TM('賞与の印刷・Excel・人の選び：支給月の在籍で選ぶ（12月入社は出る・11月退職は出ない）・月次は対象月のまま', async function () {
   const q = s => doc.querySelector(s);
   const e0 = A.defEmp('支給月 入社'), e1 = A.defEmp('対象月 退職'); e0.base = '300000'; e1.base = '300000';
   e0.id = 'sk5-nyusha'; e1.id = 'sk5-taishoku'; // ★uid は 同じ ミリ秒だと 重なる（別の 件）＝試験では 分けて 置く★
@@ -1135,7 +1137,7 @@ T('賞与の印刷・Excel・人の選び：支給月の在籍で選ぶ（12月�
     A.state.bonus.byEmp[e0.id] = { amount: '300000', prevAfter: '', ytd: '', addShikyu: [], addKojo: [] };
     A.state.bonus.byEmp[e1.id] = { amount: '200000', prevAfter: '', ytd: '', addShikyu: [], addKojo: [] };
     win.PayslipXlsx = { download: function (people) { xl = people.map(p => p.name); } };
-    q('.bn[data-scr="scr-print"]').click(); q('.pmode[data-pmode="bonus"]').click();
+    q('.bn[data-scr="scr-print"]').click(); q('.pmode[data-pmode="bonus"]').click(); await A.bonusYomu();   // 前月の給与・累計を 読めた 状態（YOMI-KARA-2A）
     ok(opts().includes(e0.name) && !opts().includes(e1.name), '賞与の 人の 選びが 支給月の 在籍で ない＝' + opts().join('/'));
     ok(!q('#b-webpub').disabled, '賞与に 切り替えても「Web明細で公開」が 月次の 未確定の まま 押せない＝' + q('#b-webpub').textContent); // 差分 taiketsu 任意1＝切り替えで 描き直さない 同じ形
     ok(frame().includes(e0.name) && !frame().includes(e1.name), '賞与の 紙が 支給月の 在籍で ない（12月入社が 出る・11月退職が 出ない）');

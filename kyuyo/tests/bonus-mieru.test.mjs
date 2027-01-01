@@ -303,7 +303,7 @@ const APP = 'js/app.js', STO = SRCS.map((x) => x[0]).find((x) => /store\.js$/.te
   ['数を 引かない', 'M6', { f: APP, a: 'o.kazu--;', b: '' }],
   ['前の 30秒を 消さない', 'M19', { f: APP, a: 'o.kire=false; clearTimeout(o.tm);', b: 'o.kire=false;' }],
   ['③の reloadCloud', 'M10', { f: APP, a: 'if(soukoNG()) reloadCloud(); bmSusumu();', b: 'bmSusumu();' }],
-  ["'ok' の 後の 描き直し", 'M8', { f: APP, a: 'else if(_bo) renderBonus();', b: '' }],
+  ["'ok' の 後の 描き直し", 'M8', { f: APP, a: 'byOwari();                            /* applyCloudState', b: '/* applyCloudState' }],
   ['後の 口の 確かめ', 'M3', { f: STO, a: 'return kaisha().then(function(uid2){\n          if(uid2!==uid)', b: 'return Promise.resolve(uid).then(function(uid2){\n          if(uid2!==uid)' }],
   ['uid の 比べ', 'M3', { f: STO, a: "if(uid2!==uid) throw new Error('ログインが 替わった');\n          return { uid:uid, rows", b: 'return { uid:uid, rows' }],
   ['倉庫の ym', 'M4', { f: STO, a: ".eq('ym',ym).eq('data->>kind','bonus')", b: ".eq('data->>kind','bonus')" }],

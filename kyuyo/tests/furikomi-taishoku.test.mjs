@@ -139,7 +139,7 @@ for (const kakutei of [false, true]) {
 /* ── ⑤ 賞与＝退職日の 在る 人は 支給日に 在籍して いれば 入れる／前に 辞めた 人は 名指しで 止める
        （司さんの 決め 2026-10-23 案3。前は「金額が 入っていれば 一律 止める（司さんに 訊く）」） ── */
 A.state.month = '2026-07';
-const goBonus = (payDay) => {
+const goBonus = async (payDay) => {
   A.state.employees = [mk('ZAISEKI'),
     mk('MAE', { retired: true, taishokuYmd: '2026-07-05' }),    /* 支給日 07-10 の 前に 辞めた */
     mk('TOU', { retired: true, taishokuYmd: '2026-07-10' }),    /* 支給日 当日に 辞めた＝在籍 */
@@ -147,9 +147,10 @@ const goBonus = (payDay) => {
     mk('TAI0', { retired: true, taishokuYmd: '2026-07-31' })];  /* 金額 無し */
   A.state.confirmed = { '2026-07': { ZAISEKI: true, MAE: true, TOU: true, ATO: true, TAI0: true } };
   A.state.bonus = { payYm: '2026-07', payDay: payDay, byEmp: { ZAISEKI: { amount: '100000' }, MAE: { amount: '100000' }, TOU: { amount: '100000' }, ATO: { amount: '100000' }, TAI0: { amount: '' } } };
+  await A.bonusYomu();   /* ★前月の給与・累計を 読めた 状態を 作ってから★（YOMI-KARA-2A） */
   try { return A.buildTransfers('bonus'); } catch (e) { return e; }
 };
-let bo = goBonus('2026-07-10');
+let bo = await goBonus('2026-07-10');
 if (Array.isArray(bo)) {
   T('賞与の 振込に 在籍の 人が 居る（金額が 入っている＝空振りしない）', bo.some((t) => t.emp.id === 'ZAISEKI'), '一覧 ' + ids(bo));
   T('★賞与＝支給日より 前に 辞めた 人・金額の 無い 人は 振込に 入らない★', !bo.some((t) => ['MAE', 'TAI0'].includes(t.emp.id)), '一覧 ' + ids(bo));
@@ -162,7 +163,7 @@ if (Array.isArray(bo)) {
   }
 } else T('賞与の 振込が 作れる', false, String(bo && bo.message));
 /* 支給日が 年-月-日 で 読めない 時は 退職日の 在る 人は 全員 止める（黙って 払わない） */
-bo = goBonus('10');
+bo = await goBonus('10');
 if (Array.isArray(bo)) {
   T('★賞与＝支給日が 読めない 時は 退職日の 在る 人を 振込に 入れない★', !bo.some((t) => ['MAE', 'TOU', 'ATO', 'TAI0'].includes(t.emp.id)), '一覧 ' + ids(bo));
   if (!WAZA) T('★賞与＝支給日が 読めない 時は 金額の 入った 退職の 人を 全員 名指しで 止める★', tomeru('bonus') === 'ATO,MAE,TOU', tomeru('bonus'));
@@ -173,6 +174,7 @@ A.state.month = '2026-12';
 A.state.employees = [mk('ZAISEKI'), mk('KUICHI', { retired: true, retiredYmd: '2026-10', taishokuYmd: '2026-12-31' })];
 A.state.confirmed = {};
 A.state.bonus = { payYm: '2026-12', payDay: '2026-12-10', byEmp: { ZAISEKI: { amount: '100000' }, KUICHI: { amount: '100000' } } };
+await A.bonusYomu();
 bo = (() => { try { return A.buildTransfers('bonus'); } catch (e) { return e; } })();
 if (Array.isArray(bo)) {
   T('★賞与＝「退職にする」の 月の 後なのに 退職日が 先の 人は 振込に 入れない★', !bo.some((t) => t.emp.id === 'KUICHI') && bo.some((t) => t.emp.id === 'ZAISEKI'), '一覧 ' + ids(bo));
@@ -186,6 +188,7 @@ if (Array.isArray(bo)) {
    （taiketsu 10-24 K1＝「復帰させる」は 押した 月を 消さない。月次も 印の 無い 人に 押した 月を 見ない） */
 A.state.employees = [mk('ZAISEKI'), mk('FUKKI', { retired: false, retiredYmd: '2026-10', taishokuYmd: '2026-12-31' })];
 A.state.bonus = { payYm: '2026-12', payDay: '2026-12-10', byEmp: { ZAISEKI: { amount: '100000' }, FUKKI: { amount: '100000' } } };
+await A.bonusYomu();
 bo = (() => { try { return A.buildTransfers('bonus'); } catch (e) { return e; } })();
 if (Array.isArray(bo)) {
   if (!WAZA) {
@@ -197,6 +200,7 @@ A.state.month = '2026-12';
 A.state.employees = [mk('ZAISEKI'), mk('FUYU', { retired: true, taishokuYmd: '2026-12-05' })];
 A.state.confirmed = {};
 A.state.bonus = { payYm: '2026-12', payDay: '2026-07-10', byEmp: { ZAISEKI: { amount: '100000' }, FUYU: { amount: '100000' } } };
+await A.bonusYomu();
 bo = (() => { try { return A.buildTransfers('bonus'); } catch (e) { return e; } })();
 if (Array.isArray(bo)) {
   T('★賞与＝支給日が 支給月と 違う 月の 時は 退職日の 在る 人を 振込に 入れない★', !bo.some((t) => t.emp.id === 'FUYU'), '一覧 ' + ids(bo));
@@ -207,6 +211,7 @@ A.state.month = '2026-07';
 A.state.employees = [mk('ZAISEKI'), mk('NMAE', { taishokuYmd: '2026-07-05' }), mk('NTOU', { taishokuYmd: '2026-07-10' }), mk('NATO', { taishokuYmd: '2026-07-31' })];
 A.state.confirmed = {};
 A.state.bonus = { payYm: '2026-07', payDay: '2026-07-10', byEmp: { ZAISEKI: { amount: '100000' }, NMAE: { amount: '100000' }, NTOU: { amount: '100000' }, NATO: { amount: '100000' } } };
+await A.bonusYomu();
 bo = (() => { try { return A.buildTransfers('bonus'); } catch (e) { return e; } })();
 if (Array.isArray(bo)) {
   if (!WAZA) {
@@ -224,6 +229,7 @@ A.state.employees = [mk('ZAISEKI'), mk('OLD', { retired: true, retiredYmd: '2026
 A.state.confirmed = {};
 A.state.bonus = { payYm: '2026-12', payDay: '10', byEmp: { ZAISEKI: { amount: '100000' }, OLD: { amount: '200000' } } };
 let bo2 = null;
+await A.bonusYomu();
 try { bo2 = A.buildTransfers('bonus'); } catch (e) { bo2 = e; }
 if (Array.isArray(bo2)) {
   T('★ボタンだけの 退職者は 賞与の 振込に 入らない★', !bo2.some((t) => t.emp.id === 'OLD') && bo2.some((t) => t.emp.id === 'ZAISEKI'), '一覧 ' + ids(bo2));
@@ -269,7 +275,7 @@ if (!WAZA && A.renderFuri && A.downloadZengin && A.downloadFuriExcel) {
   A.state.employees = [mk('TAI', { retired: true, taishokuYmd: '2026-07-31', name: '試し 退職の人' })];
   A.state.confirmed = { '2026-07': { TAI: true } };
   A.state.bonus = { payYm: '2026-07', payDay: '10', byEmp: { TAI: { amount: '100000' } } };
-  A.renderFuri();
+  await A.bonusYomu(); A.renderFuri();   /* ★読めた 状態で 画面を 描いてから 押す★（YOMI-KARA-2A の 門は 名指しより 先） */
   const gamen = (doc.querySelector('#furi-box') || {}).textContent || '';
   T('★賞与・止める 人だけ＝画面が 名指しする（「金額を 入れた 人が いません」と 言わない）★', /試し 退職の人/.test(gamen) && !/金額を入れた人がいません/.test(gamen), gamen.slice(0, 120));
   const jz = naCheck('全銀', () => A.downloadZengin());

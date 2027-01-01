@@ -1352,7 +1352,7 @@
      ★穴★ 上の getPayslipsByYm は 失敗を 空（0行）に する＝源泉徴収票が 0円で 出た。こちらは 投げる。本当の 0行だけ []。
      会社の 行 → 全部の 頁 → 会社の 行（ログイン切れの 読みは error 無しの 0件で 返る・途中で 口が 替わる）。待つ 上限は 問い合わせ 1本ごと。 */
   Store.getPayslipsTashika = function(ymFrom, ymTo){
-    if(!hasSupa) return Store.getPayslipsByYm(ymFrom, ymTo).catch(function(e){ console.error('★端末の 明細を 読めません★', e); throw e; });
+    if(!hasSupa) return Store.getPayslipsByYm(ymFrom, ymTo).then(function(rows){ if(_lsBroken[PS_KEY]) throw new Error('この端末の 控えが 壊れて いる'); return rows; }).catch(function(e){ console.error('★端末の 明細を 読めません★', e); throw e; });
     var out=[], mita={}, kazu=0, size=1000;
     var peji=function(from){
       return kirokuMachi(sb.from('pay_payslips').select('id,ym,employee_id,data',{count:'exact'}).gte('ym',ymFrom).lte('ym',ymTo)

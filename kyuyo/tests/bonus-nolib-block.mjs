@@ -38,7 +38,7 @@ for (const src of srcs) {
     code = code.replace('!_contractor && (szMissing || noPrev || !!(tax.special && !tax.specialComputed))',
       '!_contractor && (noPrev || !!(tax.special && !tax.specialComputed))');
     /* 振込側も旧へ＝szMissing を keisanOchi にしない */
-    code = code.replace('if(bonus){ var _cb=computeBonus(e); net=_cb.net; if(_cb.szMissing) keisanOchi=true; } else { net=compute(e).net; }',
+    code = code.replace('if(bonus){ var _cb=computeBonus(e); net=_cb.net; yomiMi=_cb.yomiMitei; if(_cb.szMissing||yomiMi) keisanOchi=true; } else { net=compute(e).net; }',
       'net = bonus ? computeBonus(e).net : compute(e).net;');
   }
   const el = doc.createElement('script'); el.textContent = code; doc.body.appendChild(el);
@@ -59,6 +59,7 @@ A.state.employees = [e1];
 A.state.month = ym;
 A.state.bonus = { payYm: ym, payDay: '2026-12-10', byEmp: { b1: { amount: '500000', prevAfter: '280000', ytd: '' } } };
 
+await A.bonusYomu();   /* ★前月の給与・累計を 読めた 状態で 測る★（読めない 時の 止めは yomi-kara-2a.test.mjs） */
 const lib = win.ShoyoZei;
 if (!lib) { console.log('✗ ★shoyo-zei.js が 読めていない（この歯の前提が崩れる）★'); process.exit(1); }
 
