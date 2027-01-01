@@ -57,6 +57,7 @@ async function okosu(appSrc) {
     d.body.appendChild(el);
   }
   await new Promise((r) => setTimeout(r, 600));
+  w.Store = { getPayslipsTashika: () => Promise.resolve([]) };   /* ★前月の給与・累計を 読めた 状態を 作ってから 測る★（YOMI-KARA-2A） */
   return w.__PAYSLIP_TEST;
 }
 
@@ -74,17 +75,18 @@ async function hakaru(appSrc) {
   S.employees = [Object.assign(A.defEmp ? A.defEmp() : {},
     { id: 'e1', name: '試し 太郎', joinYmd: '2020-04-01', pref: '愛媛県', fuyou: 0, taxClass: 'ko', base: 250000 })];
   let zure;
-  const oku = (payYm, payDay) => {
+  const oku = async (payYm, payDay) => {
     S.bonus = { payYm: payYm, payDay: payDay, byEmp: { e1: { amount: 300000, prevAfter: 250000, ytd: '', addShikyu: [], addKojo: [] } } };
+    await A.bonusYomu();
     const p = A.buildBonusPeople(S.employees)[0];
     return { payDate: p && p.payDate, net: p && p.net, label: A.bonusMonthLabel() };
   };
   return {
-    hi:   oku('2026-09', '2026-12-10'),   /* 年-月-日 */
-    jiyu: oku('2026-09', '12月10日ごろ'),  /* 自由文 */
-    kara: oku('2026-09', ''),             /* 空（翌月払いの 会社・対象月と 同じ 月） */
-    karaZure: ((S.month = '2026-11'), (zure = oku('2028-01', '')), (S.month = '2026-09'), zure),   /* 空・★支給月と 対象月が ずれる★（実測した 形） */
-    kowa: oku('300000', '2026-12-10'),    /* ★壊れた 賞与支給月★（実際に 起きた 値） */
+    hi:   await oku('2026-09', '2026-12-10'),   /* 年-月-日 */
+    jiyu: await oku('2026-09', '12月10日ごろ'),  /* 自由文 */
+    kara: await oku('2026-09', ''),             /* 空（翌月払いの 会社・対象月と 同じ 月） */
+    karaZure: ((S.month = '2026-11'), (zure = await oku('2028-01', '')), (S.month = '2026-09'), zure),   /* 空・★支給月と 対象月が ずれる★（実測した 形） */
+    kowa: await oku('300000', '2026-12-10'),    /* ★壊れた 賞与支給月★（実際に 起きた 値） */
     tsuki: A.payDateStr(),
   };
 }

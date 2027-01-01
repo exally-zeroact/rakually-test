@@ -107,6 +107,7 @@ async function zenbu(store, app0, dake) {
       ok(Object.values({ ...x.w.localStorage }).some((v) => /"employees"/.test(v) && /甲野/.test(v) && /乙山/.test(v) && /丙田/.test(v)), '写しに 戻した 人が 居ない'); }));
   await T('案内の 通り（退職日＋退職にする）なら 未払いの 賞与が 振込から 落ちない', () => g(async (x) => {
     x.st.bonus = { payYm: '2026-12', payDay: '2026-12-28', byEmp: { K: { amount: '300000' }, O: { amount: '300000' } } };
+    await x.A.bonusYomu();   /* ★前月の給与・累計を 読めた 状態を 作ってから★（YOMI-KARA-2A） */
     const t = () => x.A.buildTransfers('bonus').filter((y) => y.amount > 0).map((y) => y.emp.id + y.amount); const mae = t(); eq(mae.length, 2);
     x.st.employees[0].taishokuYmd = '2026-12-31'; x.st.employees[0].retired = true; x.st.employees[0].retiredYm = '2026-12'; eq(t(), mae); }));
   return aka;

@@ -72,6 +72,7 @@ async function hiraku() {
     unpublishMonth: () => { kazu.unpub++; return Promise.resolve({ ok: true }); },
     unconfirmPayslip: () => { kazu.save++; return Promise.resolve(); },
     listMeisaiPub: () => Promise.resolve([]),
+    getPayslipsTashika: () => Promise.resolve([]),   /* ★前月の給与・累計を 読めた 状態★（YOMI-KARA-2A） */
   };
   const fuda = [];
   let mae = '';
@@ -93,7 +94,7 @@ for (const souko of ['ng', 'machi']) {
     A.state.month = '2026-08'; A.state.employees = [e1];
     /* ★源泉が 決まる 人にする★（前月の 給与＝社保を 引いた 後 を 入れる）＝taiketsu 10-14：源泉が 未定だと
        倉庫に 関係なく ボタンが 灰色に なり、守りを 外しても 緑の まま だった（空振り） */
-    const be = A.bonusEntry(e1); if (be) { be.amount = 500000; be.prevAfter = '230000'; }
+    const be = A.bonusEntry(e1); if (be) { be.amount = 500000; be.prevAfter = '230000'; be.ytd = '0'; }   /* ★累計も 手で 入れる★＝賞与の 読みの 門に 助けられず 倉庫の 守りだけを 測る（額は 空の 時と 同じ） */
     A.state.inputMode = 'bonus';
     const bnI = doc.querySelector('.bn[data-scr="scr-input"]'); if (bnI) osu(win, bnI);   /* ★入力の 画面を 開いてから 描く★（開いて いないと 賞与の 画面は 描かれない） */
     await sleep(150);
