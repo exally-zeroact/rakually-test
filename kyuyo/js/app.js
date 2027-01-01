@@ -2896,6 +2896,17 @@
   function yomiMitei(e){ return !byOk() && byIru(e); }
   function byZaiseki(){ var ym=bonusYmOf(); return state.employees.filter(function(e){ return isActiveInMonth(e,ym); }); }
   function byMiteiHito(){ return byOk()?[]:byZaiseki().filter(yomiMitei); }
+  /* ★賞与の 源泉所得税が 決まらない 人★（MEISAI-MITEI 2027-01-02）＝課税の 賞与が 在って taxMitei の 人（確定・公開の 門と 同じ 判じ）。
+     返り＝訳（''＝決まって いる／zengetsu＝前月の 給与が 無い／buhin＝計算の 部品・月額表が 無い）。 */
+  function zeiWake(e,c){ return (byKazei(e)>0 && c.taxMitei)?((c.noPrev && !c.szMissing) ? 'zengetsu' : 'buhin'):''; }
+  /* 分母は 選んだ人で なく 支給月の 在籍 全員（1人だけ 刷る 時も 同じ）。計算が 投げた 人は 入れない（keisanOchiHito が 見る） */
+  function zeiMiteiHito(){ return byZaiseki().map(function(e){ try{ return { emp:e, zeiMitei:zeiWake(e,computeBonus(e)) }; }catch(_){ return { emp:e, zeiMitei:'' }; } }).filter(function(t){ return t.zeiMitei; }); }
+  function keisanOchiHito(){ return byZaiseki().filter(function(e){ try{ computeBonus(e); return false; }catch(_){ return true; } }); }
+  /* 明細の 印刷・Excel を 止める 時の 窓の 字（字は 振込と 同じ furiZeiJi）。ochi＝計算が 投げた 人 */
+  function meisaiTomeJi(zei, ochi){ var n=ochi.map(function(e){ return e.name||'（名前なし）'; });
+    return furiZeiJi(zei).map(function(j){ return j.who+' は '+j.ji+'。'; })
+      .concat(n.length?[(n.length<=3?n.join('・'):(n.slice(0,3).join('・')+'ほか'+(n.length-3)+'名'))+' は 計算が できませんでした。入力を 見直してください。']:[]).join('\n\n')+'\n\nこの 明細は 作りません。'; }
+  var ZEI_DAI='源泉所得税が決まっていない人がいます';
   var BY_YOMI='前月の給与と今年度の賞与を読み込んでいます', BY_NG='前月の給与か今年度の賞与を読めないので、賞与を計算できません。';
   function byJi(){ return byK()==='ng'?BY_NG:BY_YOMI; }
   function byMijika(){ return byK()==='ng'?'読めません':'読み込み中です'; }
@@ -5089,10 +5100,12 @@
     var d=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
     return d?('令和'+(Number(d[1])-2018)+'年'+Number(d[2])+'月'+Number(d[3])+'日'):v; }
   function buildBonusPeople(emps){ return emps.map(function(e){ var c=computeBonus(e), mi=c.yomiMitei, gk=function(v){ return mi?'—':v; };   /* ★読めて いない 人の 額は 字の「—」★ */
+    /* ★源泉が 決まらない 人も「—」★（0円と 言わない・MEISAI-MITEI）＝源泉・控除計・手取り。社保は 部品が 無い 時だけ（前月が 無いだけの 人の 社保は 決まって いる） */
+    var zw=zeiWake(e,c), zk=function(v){ return zw?'—':gk(v); }, sk=function(v){ return (zw&&c.szMissing)?'—':gk(v); };
     var shikyu=[{label:'賞与',value:c.bonus}]; (c.addShikyu||[]).forEach(function(it){ shikyu.push({label:it.label||'追加支給',value:it.value}); }); // 賞与+追加支給
-    var kojo=[{label:'健康保険',value:gk(c.si.health)}]; if(c.kaigoMi||c.si.kaigo>0) kojo.push({label:'介護保険',value:gk(c.si.kaigo)}); kojo.push({label:'厚生年金',value:gk(c.si.pension)}); kojo.push({label:'雇用保険',value:gk(c.si.employ)}); kojo.push({label:'源泉所得税',value:gk(c.taxAmt)});
+    var kojo=[{label:'健康保険',value:sk(c.si.health)}]; if(c.kaigoMi||c.si.kaigo>0) kojo.push({label:'介護保険',value:sk(c.si.kaigo)}); kojo.push({label:'厚生年金',value:sk(c.si.pension)}); kojo.push({label:'雇用保険',value:sk(c.si.employ)}); kojo.push({label:'源泉所得税',value:zk(c.taxAmt)});
     (c.addKojo||[]).forEach(function(it){ kojo.push({label:it.label||'控除',value:it.value}); }); // 任意控除
-    return { name:e.name, company:state.company.name, payDate:bonusPayDateStr(), kintai:[], shikyu:shikyu, kojo:kojo, net:gk(c.net), shikyuTotal:c.totalGross, kojoTotal:gk(c.si.total+c.taxAmt+c.addKojoTotal) }; }); }
+    return { name:e.name, company:state.company.name, payDate:bonusPayDateStr(), kintai:[], shikyu:shikyu, kojo:kojo, net:zk(c.net), shikyuTotal:c.totalGross, kojoTotal:zk(c.si.total+c.taxAmt+c.addKojoTotal) }; }); }
   // 明細デザイン(レイアウト+色)＝設定タブに表示。自動は廃止(全員ページ分割で対応)
   // テンプレの種類(縦並び/2カラム/横ストリップ)。複数人は自動でページ分割
   var TPL_OPTS=[
@@ -5181,6 +5194,7 @@
     /* ★㉔ 月の 金額が 読めない 人が 居たら 刷らせない★（0円の 明細を 渡させない・2026-11-09）＝枚数より 先に 見る */
     if(state.printMode!=='bonus'){ var _yn=yomenaiHito(actives).length; if(_yn) return { enabled:false, pages:pages||0, short:'金額が読めない'+_yn+'名' }; }
     else if(byMiteiHito().length) return { enabled:false, pages:pages||0, short:byMijika(), ji:byJi() };   /* 前月の給与・累計を 読めて いない（YOMI-KARA-2A） */
+    else { var _zm=zeiMiteiHito(); if(_zm.length) return { enabled:false, pages:pages||0, short:_zm.length+'名の源泉が未定', ji:meisaiTomeJi(_zm,[]), dai:ZEI_DAI }; }   /* ★源泉0円の 明細を 渡させない★（MEISAI-MITEI） */
     if(pages>0) return { enabled:true, pages:pages, short:'' };
     if(!actives.length) return { enabled:false, pages:0, short:'対象者なし' };
     var isBonus=(state.printMode==='bonus');
@@ -5201,7 +5215,7 @@
     b.disabled=!g.enabled;
     b.textContent=g.enabled?'印刷 / PDF保存':('印刷 / PDF保存（'+g.short+'）');
   }
-  function printStaleUI(){ var pst=$('#p-stale'); if(pst) pst.innerHTML=((state.printMode||'monthly')==='monthly')?statutoryStaleWarn():(byKaku(null),bonusStaleWarn()+bonusPayDayEmptyWarn()+(byMiteiHito().length?byJiHTML():'')); } // 賞与の 紙は 支給月で 見る（2026-11-04 夜）
+  function printStaleUI(){ var pst=$('#p-stale'); if(pst) pst.innerHTML=((state.printMode||'monthly')==='monthly')?statutoryStaleWarn():(byKaku(null),bonusStaleWarn()+bonusPayDayEmptyWarn()+(byMiteiHito().length?byJiHTML():'')+furiZeiJi(zeiMiteiHito()).map(function(j){ return '<div class="cr-warn" style="margin:8px 0;color:#C0392B">⚠ <b>'+esc(j.who)+'</b> は '+esc(j.ji)+'</div>'; }).join('')); } // 賞与の 紙は 支給月で 見る（2026-11-04 夜）
   /* ★印刷の 人は 紙の 月の 在籍で 選ぶ★（2026-11-06 止め5）＝月次は 対象月（state.month）・賞与は 支給月（bonusYmOf）。
      前は 賞与でも 対象月で 選んだ＝対象月 2026-11・支給 2026-12 で 12月入社の 人の 賞与の 紙・Excel が 出ず、11月退職の 人のが 出た
      （Web明細 publishMeisaiNow・振込・賞与の 画面は 前から 支給月）。印刷・Excel・人の 選び・0枚の 門を この1か所から 読む。 */
@@ -7003,7 +7017,7 @@
       var f=$('#frame'), idoc=f&&(f.contentDocument||f.contentWindow.document);
       var pages=idoc?idoc.querySelectorAll('.sheet,.page'):null;
       var pg=printGate((pages&&pages.length)||0);
-      if(!pg.enabled){ updatePrintBtn(); uiAlert(pg.ji?pg.ji:/読めない/.test(pg.short)?('金額が読めない人が居るので刷りません（'+pg.short+'）。入力の画面の赤い枠の欄を 半角の数字で入れ直してください。'):('刷る物がまだありません（'+pg.short+'）。')); return; }
+      if(!pg.enabled){ updatePrintBtn(); uiAlert(pg.ji?pg.ji:/読めない/.test(pg.short)?('金額が読めない人が居るので刷りません（'+pg.short+'）。入力の画面の赤い枠の欄を 半角の数字で入れ直してください。'):('刷る物がまだありません（'+pg.short+'）。'), pg.dai); return; }
       /* ★2026-11-06★ 部品（html2canvas/jsPDF）が読めない時も ★ブラウザ印刷へは逃げない★（前は contentWindow.print()＝
          iOS は URL・日付が紙に付き、白紙の2枚目が出て、戻れない＝6431 の注）。止めて字で言う。
          ★markOutput より前で止める★＝作れなかったのに「はじめかた④ 出した」を済みにしない。 */
@@ -7103,6 +7117,8 @@
       var isBonus=state.printMode==='bonus'; // 印刷の月次/賞与トグルに合わせる(賞与で月次が出る不具合を修正)
       /* ★㉔ 月の 金額が 読めない 人が 居たら 出さない★（2026-11-09）＝markOutput より 前で 止める（出していないのに「出した」に しない） */
       if(!isBonus){ var _yx=yomenaiHito(emps); if(_yx.length){ uiAlert(_yx.length+'名の 金額が 読めないので、Excel は 出していません（'+_yx.slice(0,5).map(function(x){ return x.name||'名前なし'; }).join('・')+'）。\n'+PW().yomenaiText(yomenaiOf(_yx[0]))); return; } }
+      /* ★源泉が 決まらない 人・計算が 投げる 人が 在籍に 1人でも 居たら 作らない★（MEISAI-MITEI・選んだ 人に 関わらず） */
+      else { var _zx=zeiMiteiHito(), _ox=keisanOchiHito(); if(_zx.length||_ox.length){ uiAlert(meisaiTomeJi(_zx,_ox), _ox.length?'計算できない人がいます':ZEI_DAI); return; } }
       markOutput();
       // ★月次は契約(オペレーション)経由で出す。セルを決めるのはエンジン側だけ＝画面とファイルがズレようがない。
       //   賞与はまだオペ化していないので従来の道（オペ化したらここも契約経由にする）。
