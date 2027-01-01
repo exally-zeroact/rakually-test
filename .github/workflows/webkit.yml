@@ -425,6 +425,9 @@ jobs:
       - name: ★従業員が 自分の 明細を 開く 道（実ブラウザ・09-19＝ここを 見る 試験が 1本も 無かった／幅と 転がりだけ 見て いた）
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/meisai-ui.mjs
+      - name: ★年末調整の申告＝配偶者「はい」で所得が空なら 送らせない・押した直後に 字が 画面の中（webkit）★
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/nencho-honnin-tome.mjs webkit && node kyuyo/tests/nencho-honnin-tome.mjs webkit --waza
       # ★11-06 押しD★ 倉庫の 源泉徴収票の 外の 字体の 返事が 来ないと 従業員の 画面が 真っ白で「読み込み中」の まま 止まった（iPhone の 話＝ここで webkit を 測る）
       #   毎回の CI（ci.yml test-4）には ブラウザが 無い＝未測定で 緑＝★ここが 本当の 測り★（taiketsu 11-06 止1）
       - name: ★Web明細の 紙が 外の物の 返事待ちで「読み込み中」の まま 止まらない（実ブラウザ webkit・返事を 一切 返さない 形）★

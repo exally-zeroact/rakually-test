@@ -45,8 +45,9 @@ T('基礎控除(令和8改正): 合計所得356万(≤489万)→基礎104万', (
 });
 
 T('配偶者控除(本人900万以下)=38万・老人配偶者=48万・配偶者特別(所得70万)=38万', () => {
-  eq(inc({ haiEnabled: true, haiShotoku: 0 }), 380000, '配偶者(所得0)=38万');
-  eq(inc({ haiEnabled: true, haiShotoku: 0, haiRojin: true }), 480000, '老人配偶者=48万');
+  eq(inc({ haiEnabled: true, haiShotoku: '0' }), 380000, '配偶者(所得0)=38万');
+  eq(inc({ haiEnabled: true, haiShotoku: '0', haiRojin: true }), 480000, '老人配偶者=48万');
+  eq(A.nenCompute(AGG, { haiEnabled: true, haiShotoku: 0 }), null, '数の0（前の版が空から作った0と見分けられない）は計算しない');
   eq(inc({ haiEnabled: true, haiShotoku: 700000 }), 380000, '配偶者特別(所得70万・本人900万以下)=38万');
   eq(inc({ haiEnabled: false, haiShotoku: 500000 }), 0, '配偶者なし(haiEnabled=false)は所得入れても0');
 });

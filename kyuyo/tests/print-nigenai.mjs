@@ -281,6 +281,7 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
   const code = readSrc('kyuyo/js/app.js');
   const take = (n) => { const r = fnRange(code, n); if (!r) { console.log('✗ ★' + n + ' が app.js に 無い★'); process.exit(1); } return code.slice(r[0], r[1] + 1); };
   const fns = [take('gensenCss'), take('nenPrintGensen')];
+  if (!WAZA) fns.push(take('nenTomeru'), take('nenDekinai'), take('nenNamae'));   /* 門は 本物を 通す（計算だけ 代わり） */
   const pr = fnRange(code, 'pagesToPdf'); if (pr) fns.push(code.slice(pr[0], pr[1] + 1)); else if (!WAZA) T('(d) pagesToPdf が app.js に 在る', false);
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/', pretendToBeVisual: true });
   const win = dom.window, doc = win.document;
@@ -288,9 +289,9 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
   win.print = () => { printed++; };
   win.__ji = ji;
   const el = doc.createElement('script');
-  el.textContent = 'var state={}; var nenPdfBusy=false; function nenYear(){ return 2025; } function nenGensenHTML(e){ return e.kake ? "" : "<div class=\\"gensen\\">"+e.name+"</div>"; }'
+  el.textContent = 'var state={}; var nenPdfBusy=false; function nenYear(){ return 2025; } var HAI_KARA_JI="所得が空"; function nenAggregate(){ return {}; } function nenStore(id){ return state._nenEmps[id]; } function nenCompute(a,n){ return n.kake ? null : {}; } function nenHaiKara(){ return false; } function nenGensenHTML(e){ return e.kake ? "" : "<div class=\\"gensen\\">"+e.name+"</div>"; }'
     + 'function uiAlert(m){ window.__ji.push(m); } function toast(){} ' + fns.join('\n')
-    + '\nwindow.__nen=function(emps){ state._nenEmps=emps; nenPrintGensen(); };'
+    + '\nwindow.__nen=function(emps){ emps.forEach(function(e,i){ e.id=i; }); state._nenEmps=emps; nenPrintGensen(); };'
     + '\nwindow.__p2p=(typeof pagesToPdf==="function")?pagesToPdf:null;';
   doc.body.appendChild(el);
   /* 直す前は 新しい窓に 書いて onload で print＝書かれた字に window.print が 在れば 逃げたと 数える */
@@ -310,9 +311,10 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
   if (WAZA) T('(d)① --waza＝直す前は 源泉徴収票で print へ 落ちる（歯が 見分ける）', printed >= 1, 'printed=' + printed);
   else {
     T('(d)① ★源泉徴収票で print を 呼ばない★', printed === 0, 'printed=' + printed);
+    T('(d)① ★3人中 1人 計算できない＝1枚も 焼かない・共有しない・名前を 言う★', yaku.length === 0 && share.length === 0 && ji.length === 1 && /佐藤/.test(ji[0]) && !/山田|鈴木/.test(ji[0]), JSON.stringify({ yaku, share, ji }));
+    reset(); libs(false); win.__nen([{ name: '山田' }, { name: '鈴木' }]); await waitDone();
     T('(d)① 計算できた 2人分の 包み（.gwrap）を 焼く', yaku.length === 2 && yaku.every((y) => y.cls === 'gwrap'), JSON.stringify(yaku));
     T('(d)① 共有へ 1回・字と 名前は 2人', share.length === 1 && share[0].text === '源泉徴収票 2025年分 2人' && share[0].name === '源泉徴収票_2025年分_2人.pdf', JSON.stringify(share));
-    T('(d)① ★計算できない 1人を 黙って 抜かない★', ji.some((m) => /⚠ 1人分/.test(m)), JSON.stringify(ji));
     T('(d)① 見えない iframe は 済んだら 消す', iframes() === 0, 'iframe=' + iframes());
   }
   if (!WAZA) {
@@ -325,7 +327,7 @@ console.log('\n[print-nigenai] (d) 会社の 源泉徴収票（PDF へ・print �
     T('(d)③ 失敗でも iframe は 消す', iframes() === 0, 'iframe=' + iframes());
     /* ④ 全員 計算できない */
     reset(); libs(false); win.__nen([{ name: 'A', kake: true }]); await waitDone();
-    T('(d)④ 計算できる人が 0 なら 作らず 字で言う', share.length === 0 && yaku.length === 0 && ji.some((m) => /計算できませんでした/.test(m)), JSON.stringify(ji));
+    T('(d)④ 計算できる人が 0 なら 作らず 字で言う', share.length === 0 && yaku.length === 0 && ji.some((m) => /計算の部品が読み込めていません/.test(m)), JSON.stringify(ji));
 
     /* ⑥ 一部だけ 焼けない＝⚠ と 字は 載せた人数（taiketsu 任1・任4） */
     reset(); libs(false); win.__nen([{ name: 'A' }, { name: 'B失敗' }, { name: 'C' }]); await waitDone();

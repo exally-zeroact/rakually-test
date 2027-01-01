@@ -56,3 +56,40 @@ T('FIELDS/GROUPS: 画面用のメタが揃う(質問・型・グループ)', fun
   var gids = ND.GROUPS.map(function (g) { return g.id; });
   ok(ND.FIELDS.every(function (f) { return gids.indexOf(f.group) >= 0; }), 'group整合');
 });
+
+/* ── 配偶者の所得の聞き方（2026-12-25・令和8年分から給与所得控除の最低額が74万円） ──
+   期待値は国税庁 No.1410（令和8・9年分）の表から手で書いた数。 */
+var Nen = require('../lib/nenmatsu.js');
+var HAI = ND.FIELDS.filter(function (f) { return f.key === 'haiShotoku'; })[0];
+
+T('配偶者の所得: 説明の「年収−○万円」が国税庁の表・年調の計算と同じ', function () {
+  [2026, 2027].forEach(function (y) {
+    var m = /年収−(\d+)万円（0円より下は0円）/.exec(ND.ji(HAI, y).help);
+    ok(m, y + ' の説明に式が無い');
+    [[700000, 0], [1700000, 960000], [2070000, 1330000], [2200000, 1460000]].forEach(function (p) {
+      eq(Math.max(0, p[0] - Number(m[1]) * 10000), p[1], '説明の通り 年収' + p[0]);
+      eq(Nen.kyuyoShotokuR8(p[0]), p[1], '年調の計算 年収' + p[0]);
+    });
+  });
+});
+
+T('配偶者の所得: 年収207万円超は説明の通り書いても正しい所得でも控除0', function () {
+  [2070001, 2200001, 3000000, 3600001, 5000000].forEach(function (n) {
+    eq(Nen.haiguushaTokubetsuKojo(n - 740000, 3560000), 0, '説明の通り ' + n);
+    eq(Nen.haiguushaTokubetsuKojo(Nen.kyuyoShotokuR8(n), 3560000), 0, '正しい所得 ' + n);
+  });
+  eq(Nen.haiguushaTokubetsuKojo(2070000 - 740000, 3560000), 30000, '207万円ちょうどは3万円');
+});
+
+T('配偶者の所得: 1〜12月の見込みを聞く・持っていない年は数を出さない', function () {
+  [2025, 2026, 2027, 2028, 0, NaN, undefined].forEach(function (y) {
+    var j = ND.ji(HAI, y);
+    ok(/1〜12月/.test(j.q) && /見込み/.test(j.q), y + ' 質問: ' + j.q);
+    ok(/まだもらっていない月は見込みで足す/.test(j.help), y + ' 説明: ' + j.help);
+    ok(!/去年|55万|NaN|undefined/.test(j.q + j.help), y + ' 古い字・壊れた字');
+    eq(/万円/.test(j.help), y === 2026 || y === 2027, y + ' 数の有無');
+    eq(/\d{4}年/.test(j.q), y > 0, y + ' 年の有無');
+  });
+  eq(ND.ji(HAI, 2026).q, '配偶者の2026年（1〜12月）の合計所得の見込み');
+  ND.FIELDS.forEach(function (f) { if (f.key !== 'haiShotoku') { var j = ND.ji(f, 2026); eq(j.q, f.q); eq(j.help, f.help); } });
+});

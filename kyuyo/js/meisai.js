@@ -301,22 +301,37 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function fmtN(v){ v=Number(String(v==null?'':v).replace(/[, ]/g,'')); return isNaN(v)||v===0?'':v.toLocaleString('en-US'); }
   function ynPill(key,on){ return '<span class="nw-yn" data-ynk="'+esc(key)+'"><b class="ynb'+(on?' on':'')+'" data-ynv="1">はい</b><b class="ynb'+(!on?' on':'')+'" data-ynv="0">いいえ</b></span>'; }
+  /* ★配偶者「はい」で所得が空なら 送らせない★（空を0円と読むと 控除が満額になる）。字は 欄のすぐ下＝下の #nencho-err だと 画面の外で見えない */
+  var haiTome=false, HAI_KARA_JI='配偶者の所得を入れてください（無ければ0）';
+  function haiYomeru(){ return !!(ND&&ND.haiYomi&&ND.haiFusoku); }
+  /* 0円は「0」・入っていない（前の版の 数の0 も）は空・読めない字は打ったまま */
+  function haiRanJi(v){ var y=haiYomeru()?ND.haiYomi(v):null; return y===null?(typeof v==='string'?v:''):(y===0?'0':fmtN(y)); }
+  function haiTomeNaosu(){
+    if(!haiTome || !haiYomeru() || ND.haiFusoku(declState)) return; haiTome=false;
+    var w=$('nencho-wiz'), j=w&&w.querySelector('.nw-tome'), f=w&&w.querySelector('[data-nk="haiShotoku"]');
+    if(j){ j.parentNode.classList.remove('tomein'); j.parentNode.removeChild(j); } if(f){ f.classList.remove('tome'); f.removeAttribute('aria-invalid'); }
+  }
+  function haiTomeDasu(){
+    haiTome=true; renderNenWiz(); var f=$('nencho-wiz').querySelector('[data-nk="haiShotoku"]'); if(!f) return;
+    try{ f.focus({preventScroll:true}); }catch(_){ f.focus(); }
+    if(f.scrollIntoView) f.scrollIntoView({block:'center'});   /* 行は補足で背が高い＝欄で合わせる。上に寄せると 貼り付きの見出しに隠れる */
+  }
   function nenWizHTML(){
     if(!ND) return '<p class="hint">申告フォームを読み込めませんでした。</p>';
     return ND.GROUPS.map(function(g){
       var rows=ND.FIELDS.filter(function(f){ return f.group===g.id && (!f.when || !!declState[f.when]); }).map(function(f){
-        var help=f.help?'<div class="nw-help">'+esc(f.help)+'</div>':'', input;
+        var ji=ND.ji?ND.ji(f, nenYear):f, help=ji.help?'<div class="nw-help">'+esc(ji.help)+'</div>':'', input;
         if(f.type==='bool') input=ynPill(f.key, !!declState[f.key]);
         else if(f.type==='select') input='<select class="finput" data-nk="'+esc(f.key)+'">'+(f.options||[]).map(function(o){ return '<option value="'+esc(o[0])+'"'+((declState[f.key]||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>';
-        else { var unit=(f.type==='count')?'人':'円'; input='<input class="finput num" data-nk="'+esc(f.key)+'" inputmode="numeric" value="'+esc(fmtN(declState[f.key]))+'" placeholder="0"><span class="nw-unit">'+unit+'</span>'; }
-        return '<div class="nw-row"><div class="nw-q">'+esc(f.q)+help+'</div><div class="nw-in">'+input+'</div></div>';
+        else { var unit=(f.type==='count')?'人':'円', hai=f.key==='haiShotoku', tome=hai&&haiTome; input='<input class="finput num'+(tome?' tome':'')+'"'+(tome?' aria-invalid="true"':'')+' data-nk="'+esc(f.key)+'" inputmode="numeric" value="'+esc(hai?haiRanJi(declState[f.key]):fmtN(declState[f.key]))+'" placeholder="'+(hai?'':'0')+'"><span class="nw-unit">'+unit+'</span>'; }
+        return '<div class="nw-row"><div class="nw-q">'+esc(ji.q)+help+'</div><div class="nw-in'+(f.key==='haiShotoku'&&haiTome?' tomein':'')+'">'+input+(f.key==='haiShotoku'&&haiTome?'<div class="nw-tome" role="alert">'+HAI_KARA_JI+'</div>':'')+'</div></div>';
       }).join('');
       return '<div class="nw-group"><div class="nw-gt">'+esc(g.title)+'</div>'+rows+'</div>';
     }).join('');
   }
   function renderNenWiz(){ var host=$('nencho-wiz'); if(host) host.innerHTML=nenWizHTML(); }
   function openNencho(){
-    var errEl=$('nencho-err'); if(errEl)errEl.textContent=''; $('nencho-saved').classList.add('hidden');
+    var errEl=$('nencho-err'); if(errEl)errEl.textContent=''; $('nencho-saved').classList.add('hidden'); haiTome=false;
     Store.getNenchoDecl(token, cred, nenYear).then(function(r){
       declState = (r && r.found && r.decl) ? JSON.parse(JSON.stringify(r.decl)) : (ND?ND.blank():{});
       renderNenWiz(); show('sc-nencho'); window.scrollTo(0,0);
@@ -327,17 +342,19 @@
   var wiz=$('nencho-wiz');
   if(wiz){
     wiz.addEventListener('click', function(e){ var b=e.target.closest('.ynb'); if(!b)return; var pill=b.closest('[data-ynk]'); if(!pill)return;
-      declState[pill.dataset.ynk]=(b.dataset.ynv==='1'); renderNenWiz(); }); // when依存行(配偶者の所得等)の出し入れ
-    wiz.addEventListener('input', function(e){ var f=e.target.closest('[data-nk]'); if(!f||f.tagName==='SELECT')return; declState[f.dataset.nk]=f.value; });
+      declState[pill.dataset.ynk]=(b.dataset.ynv==='1'); haiTomeNaosu(); renderNenWiz(); }); // when依存行(配偶者の所得等)の出し入れ
+    wiz.addEventListener('input', function(e){ var f=e.target.closest('[data-nk]'); if(!f||f.tagName==='SELECT')return; declState[f.dataset.nk]=f.value; haiTomeNaosu(); });
     wiz.addEventListener('change', function(e){ var f=e.target.closest('[data-nk]'); if(!f||f.tagName!=='SELECT')return; declState[f.dataset.nk]=f.value; });
   }
   var nSave=$('nencho-save');
   if(nSave) nSave.addEventListener('click', function(){
-    var errEl=$('nencho-err'); if(errEl)errEl.textContent='';
+    var errEl=$('nencho-err'); if(errEl)errEl.textContent=''; $('nencho-saved').classList.add('hidden');
+    if(!haiYomeru()){ if(errEl)errEl.textContent='画面を開き直してください。'; return; }   /* 部品が古い・無い＝空を見分けられない */
+    if(ND.haiFusoku(declState)){ haiTomeDasu(); return; }
     var decl = ND ? ND.normalize(declState) : declState;
     Store.saveNenchoDecl(token, cred, nenYear, decl).then(function(r){
       if(!r || !r.ok){ if(errEl)errEl.textContent=(r&&r.unauth)?'ログインが必要です。もう一度開き直してください。':'保存できませんでした。通信環境をご確認ください。'; return; }
-      declState=JSON.parse(JSON.stringify(decl)); renderNenWiz();
+      declState=JSON.parse(JSON.stringify(decl)); haiTome=false; renderNenWiz();
       var sv=$('nencho-saved'); sv.textContent='申告を保存しました。会社が確認して年末調整に反映します。修正があればこの画面から再提出できます。'; sv.classList.remove('hidden');
       window.scrollTo(0,0);
     }).catch(function(e){ oops('申告の送信', e); });

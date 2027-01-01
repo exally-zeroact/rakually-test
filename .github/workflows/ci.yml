@@ -1032,7 +1032,7 @@ jobs:
       - name: Payroll QR (復号)
         run: node kyuyo/tests/qr.test.mjs
       - name: Payroll 年末調整 (Web申告/計算)
-        run: node kyuyo/tests/nencho-web-declaration.test.js && node kyuyo/tests/nencho-compute.test.mjs
+        run: node kyuyo/tests/nencho-web-declaration.test.js && node kyuyo/tests/nencho-compute.test.mjs && node kyuyo/tests/nencho-tomeru.test.mjs && node kyuyo/tests/nencho-tomeru.test.mjs --waza
       - name: Golden freeze guard (移設前の真値と入力fixtureが作り直されていないか)
         run: node kyuyo/tests/golden-immutable.test.mjs
       - name: ★賞与「前月の給与が無い」の2つを取り違えない（本当に無い＝特例で計算／取れていないだけ＝止める）

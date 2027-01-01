@@ -4227,6 +4227,21 @@
     var ippanAlone=Math.max(0, total-tokutei-roujin);           // 一般扶養(特定でも老人でもない)
     return { ippan:ippanAlone, tokutei:tokutei, roujin:roujinAlone, doukyo:doukyo, roujinAll:roujinAlone+doukyo, total:ippanAlone+tokutei+roujinAlone+doukyo };
   }
+  function haiYomeru(){ var nd=NDcl(); return !!(nd&&nd.haiYomi&&nd.haiFusoku); }
+  var HAI_KARA_JI='配偶者の所得を入れてください（無ければ0）';
+  function nenHaiKara(n){ return !!Nen_() && haiYomeru() && NDcl().haiFusoku(n||{}); }   /* 計算できない訳＝所得が空（でなければ 部品） */
+  function nenDekinai(emps){ return (emps||[]).filter(function(e){ return !nenCompute(nenAggregate(state._nenRecs,e.id), nenStore(e.id)); }); }
+  function nenNamae(es){ var a=es.map(function(e){ return e.name||'（名前なし）'; }); return a.length<=3?a.join('・'):(a.slice(0,3).join('・')+'ほか'+(a.length-3)+'名'); }
+  /* ★計算できない人が1人でも居たら ファイルも反映も作らない★（出口5つが 最初に通る・止めたら true） */
+  function nenTomeru(emps){
+    var ng=nenDekinai(emps||state._nenEmps); if(!ng.length) return false;
+    var kara=ng.filter(function(e){ return nenHaiKara(nenStore(e.id)); }), hoka=ng.filter(function(e){ return kara.indexOf(e)<0; }), ji=[];
+    if(kara.length) ji.push(nenNamae(kara)+'：'+HAI_KARA_JI);
+    if(hoka.length) ji.push(nenNamae(hoka)+'：年末調整の計算の部品が読み込めていません。画面を開き直してください。');
+    uiAlert(ji.join('\n\n'), '年末調整を計算できない人がいます');
+    return true;
+  }
+  function nenPayableN(){ return (state._nenEmps||[]).filter(function(e){ var c=nenCompute(nenAggregate(state._nenRecs,e.id), nenStore(e.id)); return c && c.res.kabusoku!==0; }).length; }
   function nenCompute(agg, n){
     var Nen=Nen_(); if(!Nen) return null;
     var shunyu=(n.shunyuOverride!=null&&n.shunyuOverride!=='')?num(n.shunyuOverride):agg.shunyu;
@@ -4235,7 +4250,8 @@
     var shaho=shahoAuto+num(n.shinkokuShaho);
     var honnin=Nen.kyuyoShotokuR8(shunyu);
     var haiKojo=0, haiTok=0;
-    if(n.haiEnabled){ var hs=num(n.haiShotoku); if(hs<=620000) haiKojo=Nen.haiguushaKojo(honnin, !!n.haiRojin); else haiTok=Nen.haiguushaTokubetsuKojo(hs, honnin); }
+    if(n.haiEnabled){ if(!haiYomeru() || NDcl().haiFusoku(n)) return null;   /* ★所得が空のまま 0円と読まない（控除が満額になる）★ */
+      var hs=NDcl().haiYomi(n.haiShotoku); if(hs<=620000) haiKojo=Nen.haiguushaKojo(honnin, !!n.haiRojin); else haiTok=Nen.haiguushaTokubetsuKojo(hs, honnin); }
     var fb=fuyoBuckets(n); var fuyo=Nen.fuyoKojo('ippan')*fb.ippan+Nen.fuyoKojo('tokutei')*fb.tokutei+Nen.fuyoKojo('roujin')*fb.roujin+Nen.fuyoKojo('doukyo')*fb.doukyo; // 累積入力→排他区分に分解して満額加算(二重計上防止)
     var tokShin=num(n.tokuteiShinzokuShotoku)>0?Nen.tokuteiShinzokuKojo(num(n.tokuteiShinzokuShotoku)):0;
     var shougai=n.shougai?Nen.shougaiKojo(n.shougai):0;
@@ -4250,6 +4266,7 @@
   }
   function nenResHTML(c, n){
     /* ★部品が読めていないだけ★（出来ていないのではない）＝何が起きたかと 直し方を書く */
+    if(!c && nenHaiKara(n)) return '<div class="cr-warn">⚠ '+HAI_KARA_JI+'</div>';
     if(!c) return '<p class="hint">年末調整の計算の部品が読み込めていません。画面を開き直してください。</p>';
     var r=c.res, k=r.kabusoku; n=n||{};
     var badge = k<0 ? '<b style="color:#2E7D54">還付 '+yen(-k)+'</b>' : (k>0 ? '<b style="color:#C0392B">追加徴収 '+yen(k)+'</b>' : '<b>過不足なし</b>');
@@ -4267,7 +4284,10 @@
       +'<div class="calc-line net tot"><span>過不足</span><span class="v">'+badge+'</span></div></div>';
   }
   function nenRefreshEmp(eid){ var host=$('#nen-res-'+eid); if(!host)return; var agg=nenAggregate(state._nenRecs, eid); var n=nenStore(eid); host.innerHTML=nenResHTML(nenCompute(agg,n), n); nenTotal(); }
-  function nenTotal(){ var el=$('#nen-total'); if(!el)return; var t=0, emps=state._nenEmps||[]; emps.forEach(function(e){ var c=nenCompute(nenAggregate(state._nenRecs,e.id), nenStore(e.id)); if(c)t+=c.res.kabusoku; }); el.innerHTML = t<0?'<b style="color:#2E7D54">還付合計 '+yen(-t)+'</b>':(t>0?'<b style="color:#C0392B">追加徴収合計 '+yen(t)+'</b>':'過不足なし'); }
+  function nenTotal(){ var el=$('#nen-total'); if(!el)return;
+    var rn=$('#nen-ref-n'); if(rn) rn.textContent=nenPayableN();
+    var ng=nenDekinai(state._nenEmps); if(ng.length){ el.innerHTML='<b style="color:#C0392B">出せません（'+esc(nenNamae(ng))+'）</b>'; return; }
+    var t=0, emps=state._nenEmps||[]; emps.forEach(function(e){ var c=nenCompute(nenAggregate(state._nenRecs,e.id), nenStore(e.id)); if(c)t+=c.res.kabusoku; }); el.innerHTML = t<0?'<b style="color:#2E7D54">還付合計 '+yen(-t)+'</b>':(t>0?'<b style="color:#C0392B">追加徴収合計 '+yen(t)+'</b>':'過不足なし'); }
   function nf(eid, field, val, ph, wide){ return '<input class="finput num" data-eid="'+attr(eid)+'" data-nf="'+field+'" inputmode="numeric" value="'+attr(val==null?'':fmtN(val))+'" placeholder="'+(ph||'0')+'" style="'+(wide?'':'max-width:130px;')+'font-size:13px;padding:7px 8px">'; }
   // 共通「はい／いいえ」2択ピル。質問形式の真偽入力はこれで統一(単一チェックの紛らわしさを無くす)。
   //  dataAttr=クリックハンドラが読む属性名(nfbool/shfixed/tsyn等)・key=data値・on=現在真偽・eid=任意の対象ID
@@ -4280,15 +4300,17 @@
   function NDcl(){ return (typeof NenchoDecl!=='undefined')?NenchoDecl:(window&&window.NenchoDecl); }
   // 年調の申告入力を「生活語の質問」で。data-nf/data-eid は既存ハンドラがそのまま n.* に書く=配線不要。
   //  ★従業員Web申告(★A)でも同じ NenchoDecl.FIELDS を使う=UI共有(平易・分かりやすさを崩さない方針)。
+  /* 配偶者の所得の欄に出す字：0円は '0'・入っていない（前の版の 数の0 も）は 空・読めない字は 打ったまま */
+  function haiRanJi(v){ var nd=NDcl(), y=(nd&&nd.haiYomi)?nd.haiYomi(v):null; return y===null?(typeof v==='string'?v:''):(y===0?'0':fmtN(y)); }
   function nenchoWizardHTML(eid, n){
     var nd=NDcl(); if(!nd) return ''; n=n||{};
     return nd.GROUPS.map(function(g){
       var rows=nd.FIELDS.filter(function(f){ return f.group===g.id && (!f.when || !!n[f.when]); }).map(function(f){
-        var help=f.help?'<div class="nw-help">'+esc(f.help)+'</div>':'', input;
+        var ji=nd.ji?nd.ji(f, nenYear()):f, help=ji.help?'<div class="nw-help">'+esc(ji.help)+'</div>':'', input;
         if(f.type==='bool') input=ynPill('nfbool', f.key, !!n[f.key], eid);
         else if(f.type==='select') input='<select class="finput m-f" data-eid="'+attr(eid)+'" data-nf="'+f.key+'" style="max-width:220px;font-size:13px">'+(f.options||[]).map(function(o){ return '<option value="'+o[0]+'"'+((n[f.key]||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'; }).join('')+'</select>';
-        else { var unit=(f.type==='count')?'人':'円'; input='<input class="finput num" data-eid="'+attr(eid)+'" data-nf="'+f.key+'" inputmode="numeric" value="'+attr(n[f.key]==null||n[f.key]===''?'':fmtN(n[f.key]))+'" placeholder="0" style="max-width:120px;font-size:13px;padding:7px 8px"><span class="nw-unit">'+unit+'</span>'; }
-        return '<div class="nw-row"><div class="nw-q">'+esc(f.q)+help+'</div><div class="nw-in">'+input+'</div></div>';
+        else { var unit=(f.type==='count')?'人':'円', hai=f.key==='haiShotoku'; input='<input class="finput num" data-eid="'+attr(eid)+'" data-nf="'+f.key+'" inputmode="numeric" value="'+attr(hai?haiRanJi(n[f.key]):(n[f.key]==null||n[f.key]===''?'':fmtN(n[f.key])))+'" placeholder="'+(hai?'':'0')+'" style="max-width:120px;font-size:13px;padding:7px 8px"><span class="nw-unit">'+unit+'</span>'; }
+        return '<div class="nw-row"><div class="nw-q">'+esc(ji.q)+help+'</div><div class="nw-in">'+input+'</div></div>';
       }).join('');
       return '<div class="nw-group"><div class="nw-gt">'+esc(g.title)+'</div>'+rows+'</div>';
     }).join('');
@@ -4352,12 +4374,10 @@
       +'<div class="pay-row" style="margin-top:6px"><span>全体の過不足</span><span id="nen-total" class="v">—</span></div>'
       +(function(){ // 過不足を対象月の給与明細に反映(還付=支給/追徴=控除の行を当月明細に追加)
           var refM=state.month, reflectedN=emps.filter(function(e){ return e.nenchoAdj && e.nenchoAdj.ym===refM; }).length;
-          var payable=emps.filter(function(e){ var c=nenCompute(nenAggregate(recs,e.id), nenStore(e.id)); return c && c.res.kabusoku!==0; }).length;
-          if(!payable && !reflectedN) return '';
           return '<div style="margin-top:8px;background:#F0FAF4;border:1px solid #C8ECD8;border-radius:10px;padding:9px 11px">'
             +'<div style="font-size:12px;color:#2E7D54">過不足を<b>'+esc(refM)+'</b>の給与明細に反映（還付＝支給／追加徴収＝控除の行を追加。税・社保は変わりません）'+(reflectedN?'　<b style="color:#2E7D54">反映済み '+reflectedN+'名</b>':'')+'</div>'
             +'<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">'
-            +'<button class="btn-ghost" data-nenreflectall="1" style="padding:7px 12px;font-size:12px">'+esc(refM)+'の給与に反映（'+payable+'名）</button>'
+            +'<button class="btn-ghost" data-nenreflectall="1" style="padding:7px 12px;font-size:12px">'+esc(refM)+'の給与に反映（<span id="nen-ref-n">'+nenPayableN()+'</span>名）</button>'
             +(reflectedN?'<button class="btn-ghost" data-nenreflectclear="1" style="padding:7px 12px;font-size:12px">'+esc(refM)+'の反映を解除</button>':'')
             +'</div></div>';
         })()
@@ -4397,6 +4417,7 @@
   }
   // 年末調整一覧(源泉徴収簿)のExcel出力。年調ビューが描画済み(state._nenEmps/_nenRecs)前提。
   function nenDownloadXlsx(){
+    if(nenTomeru()) return;
     if(!(window.PayslipXlsx&&Nen_())) return; var year=nenYear();
     var aoa=[ ['令和'+(year-2018)+'年分 年末調整一覧（源泉徴収簿）'], [(state.company||{}).name||''], [],
       ['氏名','支払金額','給与所得控除後','所得控除の合計','源泉徴収税額(年調後)','社会保険料等','生命保険料控除','地震保険料控除','配偶者(特別)控除','扶養親族の数','基礎控除','住宅借入金等特別控除','過不足(還付は△)'] ];
@@ -4452,6 +4473,7 @@
     return aoa;
   }
   function downloadGyoyoHoukoku(){
+    if(nenTomeru()) return;
     if(!(window.PayslipXlsx&&Nen_())) return; var year=nenYear();
     var rows=gyoyoRows(state._nenRecs, year, state._nenEmps||[]);
     if(!rows.length){ uiAlert('対象の給与データがありません。年末調整の対象月・確定明細をご確認ください。'); return; }
@@ -4533,6 +4555,7 @@
   var nenPdfBusy=false;
   function nenPrintGensen(){
     if(nenPdfBusy) return;
+    if(nenTomeru()) return;
     var year=nenYear(); var emps=state._nenEmps||[];
     if(!emps.length){ uiAlert('対象の従業員がいません。'); return; }
     if(!(window.html2canvas)||!(window.jspdf&&window.jspdf.jsPDF)){
@@ -4576,10 +4599,12 @@
   }
   // 源泉徴収票を従業員へWeb交付(明細と同じpay_meisai_docsにkind=gensenで公開・電子交付同意ゲートは明細と共通)
   function nenPublishGensen(){
+    if(nenTomeru()) return;
     var year=nenYear(); var emps=state._nenEmps||[];
     if(!emps.length){ uiAlert('対象の従業員がいません。'); return; }
     if(!(window.Store&&Store.publishMeisai)) return;
     uiConfirm(emps.length+'名の源泉徴収票を、従業員のWeb明細で交付します（電磁的方法・所得税法226条等）。\n・従業員はログイン＋電子交付の同意後に閲覧・PDF保存/印刷できます\n・本人交付用のためマイナンバーは記載されません\n・書面（紙）を希望する従業員には、別途書面で交付してください\nよろしいですか？').then(function(ok){ if(!ok) return;
+      if(nenTomeru(emps)) return;   /* 確認の間に 値が変わった時も 空の票を 出さない */
       var items=emps.map(function(e){ return { employeeId:e.id, name:e.name, ym:year+'-12', kind:'gensen', data:{ gensenHtml:nenGensenDoc(e, year), person:{ name:e.name }, year:year } }; });
       Store.publishMeisai(items).then(function(){ toast(emps.length+'名の源泉徴収票をWeb交付しました'); })
         /* ★失敗を黙って捨てない★（catch が無いと 交付できていないのに 誰にも伝わらない＝
@@ -6539,8 +6564,9 @@
     if(vnen) vnen.addEventListener('change',function(e){ var f=e.target.closest('[data-nf]'); if(!f)return; if(f.tagName==='SELECT'||f.type==='checkbox'){ nenSetField(f.dataset.eid, f.dataset.nf, f.type==='checkbox'?f.checked:f.value); nenRefreshEmp(f.dataset.eid); } });
     if(vnen) vnen.addEventListener('click',function(e){ var t=e.target.closest('[data-ntoggle]'); if(t){ var b=$('#nen-detail-'+t.dataset.ntoggle); if(b){ var op=b.style.display==='none'; b.style.display=op?'':'none'; t.textContent=op?'閉じる ▲':'年調の申告入力 ▾'; } return; }
       if(e.target.closest('[data-nenreflectall]')){ // 過不足を対象月の給与明細に反映(各人の過不足を凍結してe.nenchoAdjに保存)
+        if(nenTomeru()) return;
         var rM=state.month, did=0; (state._nenEmps||[]).forEach(function(em){ var c=nenCompute(nenAggregate(state._nenRecs,em.id), nenStore(em.id)); if(c && c.res.kabusoku!==0){ em.nenchoAdj={ ym:rM, amount:c.res.kabusoku }; did++; } });
-        if(did){ renderNenView(); } return; }
+        if(did){ renderNenView(); } else uiAlert('反映する人がいません'); return; }
       if(e.target.closest('[data-nenreflectclear]')){ var cM=state.month, cn=0; (state._nenEmps||[]).forEach(function(em){ if(em.nenchoAdj && em.nenchoAdj.ym===cM){ em.nenchoAdj=null; cn++; } });
         if(cn){ renderNenView(); } return; }
       if(e.target.closest('[data-nendecl-import-all]')){ var ndAll=NDcl(); if(!ndAll) return;
@@ -7204,7 +7230,7 @@
     window.__PAYSLIP_TEST={ roudouSummary:roudouSummary, roudouRitsuKeisan:roudouRitsuKeisan, printGate:printGate, updatePrintBtn:updatePrintBtn, monthFixedInfo:monthFixedInfo, webPubGate:webPubGate,
       applyCloudState:applyCloudState, persistSaveDebounced:persistSaveDebounced, persistSave:persistSave, persistLoad:persistLoad, hazushiWasureru:function(){ for(var k in _hazushi) delete _hazushi[k]; },   /* ★棚(d) ロード側 newer-wins の 統合試験用（本物を呼ぶ・真似ない）／persistSave＝枠超クラウド退避の歯 quota-cloud-fallback.mjs 用（test-only露出・判定/金額は不変）★ */
       compute:compute, defEmp:defEmp, defCompany:defCompany, mergeEmp:mergeEmp, state:state, buildDailyData:buildDailyData, dailySlipDoc:dailySlipDoc, shimePeriods:shimePeriods, shimeSplit:shimeSplit, buildTransfers:buildTransfers, renderChoView:renderChoView, rousaiFudaJi:rousaiFudaJi, furiKeisanOchiKaku:furiKeisanOchiKaku, taishokuKubun:taishokuKubun, taishokuTomeruHito:taishokuTomeruHito, renderFuri:renderFuri, downloadZengin:downloadZengin, downloadFuriExcel:downloadFuriExcel,
-      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, loadBonusYtd:loadBonusYtd, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
+      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, loadBonusYtd:loadBonusYtd, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, renderNenView:renderNenView, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
       /* ★2026-09-06 賞与の 紙の 年月日を 見張る為★（★見られない物は 見張れない★）
          kyuyo/tests/shoyo-kami-hizuke.test.mjs */
       /* ★★2026-09-21 司さん「直したなら 直らないかん やろ」を 見張る 為★★

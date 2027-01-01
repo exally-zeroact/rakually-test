@@ -18,7 +18,7 @@
   var FIELDS = [
     // 配偶者
     { key: 'haiEnabled', group: 'spouse', type: 'bool', q: '配偶者（夫・妻）はいますか？', help: 'あなたが扶養している配偶者。共働きでも該当し得ます。' },
-    { key: 'haiShotoku', group: 'spouse', type: 'yen', q: '配偶者の去年の合計所得（およそ）', help: '給与だけなら「年収−55万円」がおよその所得。分からなければ会社へ相談。', when: 'haiEnabled' },
+    { key: 'haiShotoku', group: 'spouse', type: 'yen', q: '配偶者の1年（1〜12月）の合計所得の見込み', help: '収入ではなく所得。まだもらっていない月は見込みで足す。分からなければ会社へ相談。', when: 'haiEnabled' }, // 年と控除の数は ji() が足す
     { key: 'haiRojin', group: 'spouse', type: 'bool', q: '配偶者は70歳以上ですか？', help: '', when: 'haiEnabled' },
     // 扶養している家族(配偶者以外)
     { key: 'fuyoIppan', group: 'fuyo', type: 'count', q: '扶養している16歳以上の家族（配偶者以外）は何人？', help: '16歳未満は数えません。' },
@@ -53,6 +53,31 @@
     { id: 'other', title: 'その他（iDeCo・住宅ローンなど）' }
   ];
 
+  // 画面に出す質問と補足。年と「年収−74万円」だけは年で変わるので、ここで足す（FIELDS の字は年も数も無いまま読める文）。
+  //  74万円＝給与所得控除の最低額（令和8・9年分・国税庁 No.1410）。計算は nenmatsu.js の kyuyoKojo。持っていない年は数を出さない。
+  //  年収220万円超は控除がもっと多いが、207万円を超えた所得は133万円超＝配偶者特別控除が0なので、税は変わらない。
+  var KYUYO_KOJO_MAN = { 2026: 74, 2027: 74 };
+  function ji(f, year) {
+    var y = Number(year), r = { q: f.q, help: f.help };
+    if (f.key !== 'haiShotoku' || !(y > 0)) return r;
+    r.q = '配偶者の' + y + '年（1〜12月）の合計所得の見込み';
+    var man = KYUYO_KOJO_MAN[y];
+    if (man) r.help = '収入ではなく所得。給与だけなら 年収−' + man + '万円（0円より下は0円）。まだもらっていない月は見込みで足す。分からなければ会社へ相談。';
+    return r;
+  }
+
+  /* 配偶者の所得を読む。0以上の整数か null（＝入っていない・読めない）。
+     ★数の0 は null★＝前の版は 空を 数の0 で残した。本当の0 と見分けられないので「まだ入っていない」と読む。本当の0 は 字の '0' で残す。 */
+  function haiYomi(v) {
+    if (typeof v === 'number') return (isFinite(v) && v > 0) ? Math.round(v) : null;
+    if (typeof v !== 'string') return null;
+    var s = v.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/．/g, '.').replace(/[,，、]/g, '');
+    if (!/^\d+(\.\d+)?$/.test(s)) return null;
+    var x = Math.round(Number(s)); return isFinite(x) ? x : null;
+  }
+  // 配偶者「はい」なのに 所得が 入っていない（空を 0円と読むと 控除が満額になる）
+  function haiFusoku(n) { return !!(n && n.haiEnabled) && haiYomi(n.haiShotoku) === null; }
+
   function blank() { var d = {}; for (var i = 0; i < FIELDS.length; i++) d[FIELDS[i].key] = FIELDS[i].type === 'bool' ? false : (FIELDS[i].type === 'select' ? '' : ''); return d; }
 
   // 生入力→型に正規化(数値/人数/真偽/選択)。不正値は安全側(0/false/'')。
@@ -67,6 +92,7 @@
     }
     // 配偶者なしなら配偶者関連はクリア(整合)
     if (!out.haiEnabled) { out.haiShotoku = 0; out.haiRojin = false; }
+    else { var hy = haiYomi(input.haiShotoku); out.haiShotoku = hy === null ? '' : (hy === 0 ? '0' : hy); }   // 空は '' のまま残す（0円にしない）
     // 同居老親は老人扶養を超えない(整合)
     if (out.fuyoDoukyo > out.fuyoRoujin) out.fuyoDoukyo = out.fuyoRoujin;
     return out;
@@ -82,7 +108,8 @@
   // 管理者/従業員の確認用に、入力済みの主な項目を平易な文で要約。
   function summarize(decl) {
     var d = normalize(decl), lines = [];
-    if (d.haiEnabled) lines.push('配偶者：あり（所得約' + d.haiShotoku.toLocaleString() + '円' + (d.haiRojin ? '・70歳以上' : '') + '）');
+    var hs = haiYomi(d.haiShotoku);
+    if (d.haiEnabled) lines.push('配偶者：あり（所得' + (hs === null ? ' 未入力' : '約' + hs.toLocaleString() + '円') + (d.haiRojin ? '・70歳以上' : '') + '）');
     var f = d.fuyoIppan; if (f > 0) lines.push('扶養：' + f + '人（特定' + d.fuyoTokutei + '／老人' + d.fuyoRoujin + '／同居老親' + d.fuyoDoukyo + '）');
     var self = []; if (d.shougai) self.push('障害者'); if (d.kafu) self.push('寡婦'); if (d.hitorioya) self.push('ひとり親'); if (d.kinrou) self.push('勤労学生');
     if (self.length) lines.push('本人：' + self.join('・'));
@@ -97,5 +124,5 @@
   // 何か入力されているか(未申告の判定用)
   function isEmpty(decl) { var d = normalize(decl); for (var i = 0; i < FIELDS.length; i++) { var k = FIELDS[i].key, v = d[k]; if (v && v !== '' && v !== 0) return false; } return true; }
 
-  return { FIELDS: FIELDS, GROUPS: GROUPS, blank: blank, normalize: normalize, applyToNencho: applyToNencho, summarize: summarize, isEmpty: isEmpty };
+  return { FIELDS: FIELDS, GROUPS: GROUPS, ji: ji, blank: blank, normalize: normalize, applyToNencho: applyToNencho, summarize: summarize, isEmpty: isEmpty, haiYomi: haiYomi, haiFusoku: haiFusoku };
 });
