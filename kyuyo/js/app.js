@@ -6836,12 +6836,14 @@
           var _maeKei = _saveFailKei; _saveFailDamaru++;
           var _kakuteiP;
           try{ _kakuteiP = saveMonthlyPayslips(true); }catch(_){ _kakuteiP = null; }
+          var _kmWeb = state.month;   /* ★台帳へ 送った 月★（待つ 間に 開いている月は 替わる） */
           persistSave(); renderInput();
           var _tsugi = function(){
             var _ochita = _saveFailKei - _maeKei;
             var _ato = (_ochita > 0) ? ('。但し ' + _ochita + '名分は 台帳・年末調整に 入って いません（もう一度 確定してください）') : '';
             // ★確定した月は自動で従業員のWeb明細に公開(会社が「Web明細で公開」を押さなくても、従業員はいつでもどの月でも閲覧可)
-            return publishMeisaiNow(false,{silent:true}).then(function(n){
+            var _kami = kakuteiKami(_kmWeb); if(_kami.nashi.length) _ato += '。但し ' + _kami.nashi.slice(0,3).join('・') + (_kami.nashi.length>3?' ほか':'') + ' のWeb明細は出せていません';
+            return publishMeisaiNow(false,{silent:true, items:_kami.items}).then(function(n){
               toast('今月を確定しました' + (n?'（従業員のWeb明細に公開）':'') + _ato);
             }, function(){
               /* ★確定は出来たが 公開は出来なかった★を はっきり分けて言う */
@@ -7256,6 +7258,33 @@
   /* ★直しなら 紙に 印を 1つ 載せる★
      （従業員の 画面で ★なぜ 未読に 戻ったか★ を 出す 為） */
   function naoshiTsuki(d, o){ if(o && o.naoshi) d.naoshi = { at:new Date().toISOString() }; return d; }
+  /* ★［今月を確定］で Web に 出す 紙★（2027-01-02 KAKUTEI-WEB）＝台帳へ 最後に 送った 時の 写し（_saigoKami）を 出す。待った 後で 計算し直さない。
+     前は 待った 後に 開いている月で 作り直した＝11月を 確定して すぐ 12月へ 替えると、確定して いない 12月の 明細が 従業員に 出て 11月は 出なかった。
+     除く人＝消えた・在籍外・確定を 外した・その 紙を 直しの 道が もう 出した。nashi＝写しが 作れなかった人（名指し） */
+  var _saigoKami={};
+  function kakuteiKami(ym){
+    var items=[], dasu=[], nashi=[];
+    state.employees.forEach(function(e){ var x=_saigoKami[ym+'|'+e.id];
+      if(!x || !isActiveInMonth(e,ym) || !(state.confirmed[ym]&&state.confirmed[ym][e.id]) || (_dashitaNo[ym+'|'+e.id]||0)>=x.no) return;
+      if(!x.kami){ nashi.push(e.name||'名前なし'); return; }
+      dasu.push(x); items.push(x.kami); });
+    _dashitaHikae(ym, dasu); return { items:items, nashi:nashi }; }
+  /* ★Web へは 1本ずつ★＝前の 便が 着いてから 次を 送る（並べて 投げると 古い 額が 後に 着いて 残る）。飛んで いる 便が 無ければ 今まで通り その場で 送る。
+     待った 時は 送る 直前に もう一度 確定を 見る（待つ 間に 取り消した 月を 出さない）。返り＝送った 紙の 数 */
+  var _webTobi=null, WEB_MACHI_MS=20000;
+  function webOkuru(items, o){
+    var okuru=function(){ if(!items.length) return Promise.resolve(0);
+      return Promise.resolve(Store.publishMeisai(items, o)).then(function(){ return items.length; }).catch(function(err){
+      /* ★失敗を0にしない★（0を返すと「0名 公開した」に見えて、
+         従業員に届いていない事が 誰にも伝わらない＝前科の型）。
+         ★言って★から ★投げ直す★（呼び手の失敗の道に入れる）。 */
+      toast('Web明細を公開できませんでした（' + ((err && (err.message || err.reason)) || '理由不明') + '）。もう一度 押してください。');
+      throw err;
+    }); };
+    var p=!_webTobi ? okuru() : Promise.race([ _webTobi, new Promise(function(r){ setTimeout(r, WEB_MACHI_MS); }) ]).then(function(){
+      items=items.filter(function(i){ return i.kind!=='monthly' || !!(state.confirmed[i.ym]&&state.confirmed[i.ym][i.employeeId]); }); return okuru(); });
+    var owari=p.then(function(){}, function(){}); _webTobi=owari; owari.then(function(){ if(_webTobi===owari) _webTobi=null; });
+    return p; }
   function publishMeisaiNow(isBonus, opts){
     opts=opts||{};
     if(!(window.Store&&Store.publishMeisai)) return Promise.resolve(0);
@@ -7280,13 +7309,7 @@
            ⇒ ★印（気づく）★と ★訳（分かる）★の 2つを 出す */
       return { employeeId:e.id, name:e.name, ym:ym, kind:kind,
           data:naoshiTsuki({ person:person, doc:isBonus?{month:bonusMonthLabel(),kind:'bonus'}:{month:monthLabel()}, prefer:state.prefer, theme:state.theme }, opts) }; });
-    return Store.publishMeisai(items, { naoshi:!!opts.naoshi }).then(function(){ renderWebMeisai(); if(!opts.silent) toast(emps.length+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); return items.length; }).catch(function(err){
-      /* ★失敗を0にしない★（0を返すと「0名 公開した」に見えて、
-         従業員に届いていない事が 誰にも伝わらない＝前科の型）。
-         ★言って★から ★投げ直す★（呼び手の失敗の道に入れる）。 */
-      toast('Web明細を公開できませんでした（' + ((err && (err.message || err.reason)) || '理由不明') + '）。もう一度 押してください。');
-      throw err;
-    });
+    return webOkuru(items, { naoshi:!!opts.naoshi }).then(function(_kazu){ if(!opts.silent) toast(_kazu+'名の'+(isBonus?'賞与':'給与')+'明細をWeb公開しました'+_ymTail); renderWebMeisai(); return _kazu; });   /* 失敗は webOkuru が 言って 投げ直す */
   }
   // Web明細: 公開状況(従業員リンク＋同意＋未読/開封)を印刷タブに表示
   // 現在の名簿(在籍+退職者)のemployee_id。Web明細一覧をこれで絞る=削除済み(名簿に無い)は出さない。退職者は名簿に残るので出る。
@@ -7501,6 +7524,8 @@
       var _no=0; if(_slip.confirmed){ var _nk=ym+'|'+e.id; _no=_okuriNo[_nk]=(_okuriNo[_nk]||0)+1; }
       /* 直した人だけ、Web明細も ここで（台帳と 同じ時の 値で）写しておく＝使うのは 待つ間に 月が 替わった時だけ。作れなくても 台帳は 送る */
       var _utsushi=null;
+      if(_slip.confirmed){ var _kami=null; try{ _kami=JSON.parse(JSON.stringify({ employeeId:e.id, name:e.name, ym:ym, kind:'monthly', data:{ person:buildPeople([e])[0], doc:{month:monthLabel()}, prefer:state.prefer, theme:state.theme } })); }catch(_k){ console.error('★Web に 出す 紙の 写しを 作れません（台帳は 送ります）★', _k); }
+        _saigoKami[ym+'|'+e.id]={ id:e.id, no:_no, kami:_kami }; }   /* ★台帳と 同じ時の 紙★＝［今月を確定］が 待った 後に 出す */
       if(_nao){ try{ _utsushi=JSON.parse(JSON.stringify({ employeeId:e.id, name:e.name, ym:ym, kind:'monthly',
         data:naoshiTsuki({ person:buildPeople([e])[0], doc:{month:monthLabel()}, prefer:state.prefer, theme:state.theme }, {naoshi:true}) })); }catch(_u){ _utsushi=null; } }
       _slipRetsu.push({ id:e.id, slip:_slip, nao:_nao, name:e.name||'名前なし', no:_no, utsushi:_utsushi, ochi:_ochita, ban:(_hazushiBan[ym+'|'+e.id]||0), tori:(_slip.confirmed===false && _hazushi[ym+'|'+e.id]) ? (_hazushiBan[ym+'|'+e.id]||0) : null });

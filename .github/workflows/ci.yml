@@ -711,6 +711,8 @@ jobs:
         run: node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --bu=2/3 && node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --self-test --bu=2/3
       - name: ★賞与の 全銀ファイルと 振込一覧Excelは 倉庫を 読み直し、画面と 同じ 額の 時だけ 作る その3（YOMI-KARA-2D-1b・手計算の 額が ファイルの 中身に 出る・壊しで 赤）
         run: node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --bu=3/3 && node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --self-test --bu=3/3
+      - name: ★確定の 保存を 待つ 間に 月を 替えても Web に 出るのは 確定した 月の 紙★
+        run: node kyuyo/tests/kakutei-web-tsuki.test.mjs
 
   test-3:
     # ★CI を 60分から 20分以下へ 割った 1本★（2026-10-30・段の 中身と 順は 変えず 続きの 段を 4つの job に 分けた）
