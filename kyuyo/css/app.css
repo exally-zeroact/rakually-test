@@ -211,6 +211,14 @@ select.finput{background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://w
    ⇒ 頭に 付けると 巻いた客には 見えない。下のナビの高さは --bn-h（実物を測った値） */
 .save-alert{position:fixed;left:0;right:0;bottom:var(--bn-h,0px);z-index:29;margin:0;border-radius:0;border-left:0;border-right:0;text-align:center;}
 .save-alert[hidden]{display:none;}
+/* 賞与の 確定の 後「◯人の額を計算し直しました」の 帯（BONUS-ICHIDO） */
+.bk-obi{position:fixed;left:0;right:0;bottom:calc(var(--bn-h,0px) + var(--sa-h,0px));z-index:28;display:flex;align-items:flex-start;gap:8px;background:#EAF5EF;border-top:1px solid #BFE0CC;color:#1F5C3D;font-size:13px;line-height:1.55;padding:8px 4px 8px 16px;}
+.bk-obi[hidden]{display:none;}
+.bk-naka{flex:1;min-width:0;padding-top:4px;}
+.bk-na{max-height:72px;overflow-y:auto;}
+.bk-na span{display:inline-block;max-width:100%;overflow-wrap:anywhere;}
+.bk-x{flex:0 0 44px;width:44px;height:44px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer;}
+@media print{ .bk-obi{display:none;} }
 .wi-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;}
 .wi-seg b{text-align:center;border:1.5px solid #d4eae0;border-radius:9px;padding:7px 4px;font-size:12px;font-weight:700;color:#555555;background:#fff;cursor:pointer;}
 .wi-seg b.on{border-color:#52B788;background:#F0FAF4;color:#2E7D54;}
@@ -452,6 +460,7 @@ button:disabled,.btn-row button:disabled{background:#FFF8E1;color:#92500A;border
 .bn.on{color:#2E7D54;}
 
 @media(min-width:880px){ .main{padding-bottom:84px;} }
+html.bk-deteru .main{padding-bottom:calc(var(--bn-h,0px) + var(--sa-h,0px) + var(--bk-h,0px) + 16px);}
 
 /* 年末調整(view-nen) 申告入力フォーム */
 .nen-detail .nsec{font-size:12px;font-weight:700;color:#2E7D54;margin:10px 0 4px;border-bottom:1px solid #eef3f0;padding-bottom:2px;}
