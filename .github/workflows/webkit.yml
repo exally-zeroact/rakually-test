@@ -86,6 +86,11 @@ on:
       - 'scripts/repo-env.mjs'
       - 'scripts/_souko-ref.mjs'
       - 'tools/aka-kiroku.mjs'
+      - 'tests/_takasa.mjs'
+      - 'tests/botan-takasa.test.mjs'
+      - 'tests/oseru-ka.mjs'
+      - 'tests/scroll-muda.mjs'
+      - 'tests/sumaho-haba.mjs'
   # ★PR でも 走らせる★（2026-09-04 指示役／Exally 実測）
   #   ★schedule と push(main) だけだと ★入れた後で 初めて 赤に なる★★
   #   ＝直すのが「本番／テスト線に 入れた 後」に なる。PR の 中で 転べば ★本番の 外★で 直せる。
@@ -144,6 +149,11 @@ on:
       - 'scripts/repo-env.mjs'
       - 'scripts/_souko-ref.mjs'
       - 'tools/aka-kiroku.mjs'
+      - 'tests/_takasa.mjs'
+      - 'tests/botan-takasa.test.mjs'
+      - 'tests/oseru-ka.mjs'
+      - 'tests/scroll-muda.mjs'
+      - 'tests/sumaho-haba.mjs'
   workflow_dispatch:
 
 jobs:
@@ -546,3 +556,40 @@ jobs:
       - name: ★細いスマホで見切れ0（段4＝ホームの中）★
         if: ${{ !cancelled() }}
         run: node tests/mikire-zen.mjs --bu=4
+      # CI-GAMEN6（2027-01-02）＝下の12段は ci.yml にも在るが、あちらは ブラウザが 無く 未測定の まま 緑だった。ここで 本当に 測る。
+      - name: ★スマホ幅で潰れ0・はみ出し0（段1＝入口4画面×3幅）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/sumaho-haba.mjs --bu=1
+      - name: ★スマホ幅（段2＝給与の中 375・390）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/sumaho-haba.mjs --bu=2
+      - name: ★スマホ幅（段3＝給与の中 412）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/sumaho-haba.mjs --bu=3
+      - name: ★スマホ幅（段4＝ホーム・データ×4幅）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/sumaho-haba.mjs --bu=4
+      - name: ★真ん中を突いて本当に押せるか（段1）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/oseru-ka.mjs --bu=1
+      - name: ★出た時に下の物がずれないか（段2）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/oseru-ka.mjs --bu=2
+      - name: ★給与の紙は白黒で刷っても読める★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/kami-shiro-kuro.mjs
+      - name: ★どの画面も無駄に動かない（iPhoneの空スクロール）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/scroll-muda.mjs
+      - name: ★押す物の高さは字に合わせる（段1＝iPhone SE）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/botan-takasa.test.mjs --bu=1
+      - name: ★押す物の高さは字に合わせる（段2＝iPhone 13）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/botan-takasa.test.mjs --bu=2
+      - name: ★押す物の高さ（わざと崩して赤になるか）★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node tests/botan-takasa.test.mjs --self-test
+      - name: ★2つ並びの入力欄が左右で揃っているか★（ここで測る）
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/frow2-soroi.test.mjs
