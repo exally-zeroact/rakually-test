@@ -95,6 +95,7 @@ async function gamen(src, o) {
 }
 
 const TOMERU = '取り消しの 送信が 終わっていません。少し 待って もう一度 押してください';
+const OKURI = '前の確定の送信が 終わっていません。少し 待って もう一度 押してください。終わらない時は 画面を 開き直してください';
 async function zenbu(src, dake) {
   const aka = []; let kazu = 0;
   const T = async (na, o, f) => { if (dake && !dake.test(na)) return; kazu++; let x = null;
@@ -139,7 +140,10 @@ async function zenbu(src, dake) {
   await T('n 取り消しが 飛んで いる＝確定しない・読まない・字が 出る→0に なれば 確定できる', O(), async (x) => { await aku(x, x.nyuryoku); tori(x, 1); const y = x.k.yomi; x.osu('[data-confirm-bonus]'); await machi(30);
     eq([x.deta.jun.length, x.k.yomi - y, x.modal().includes(TOMERU)], [0, 0, true]); await x.tojiru(); tori(x, 0); x.osu('[data-confirm-bonus]'); await x.matsu(() => x.deta.hozon.length === 1, '確定'); });
   await T('o 読みの 間に 取り消しが 飛んだ＝出す 直前で 止まる', O(), async (x) => { await aku(x, x.nyuryoku); const g = x.nigiru(); x.osu('[data-confirm-bonus]'); await g.matsu(); tori(x, 1); g.hanasu(undefined); await x.hazureta(); eq([x.deta.jun.filter((n) => n !== 'kumo').length, x.modal().includes(TOMERU)], [0, true]); });
-  await T('p 送りが 飛んで いるだけ（okuri）＝今の まま 確定できる', O(), async (x) => { await aku(x, x.nyuryoku); x.okuriKazu = 3; tori(x, 0); x.osu('[data-confirm-bonus]'); await x.matsu(() => x.deta.hozon.length === 1, '確定'); });
+  await T('p 送りが 飛んで いる（okuri）＝確定を 始めない・読まない・窓の 字・書いた行0→0に なれば 確定できる', O(), async (x) => { await aku(x, x.nyuryoku); x.okuriKazu = 3; tori(x, 0); const y = x.k.yomi; x.osu('[data-confirm-bonus]'); await machi(30);
+    eq([x.deta.hozon.length, x.deta.web.length, x.deta.jun.length, x.k.yomi - y, x.modal().includes(OKURI)], [0, 0, 0, 0, true]); await x.tojiru(); x.okuriKazu = 0; x.osu('[data-confirm-bonus]'); await x.matsu(() => x.deta.hozon.length === 1, '確定'); });
+  await T('p2 読みの 間に 送りが 飛んだ＝出す 直前で 止まる・書いた行0', O(), async (x) => { await aku(x, x.nyuryoku); const g = x.nigiru(); x.osu('[data-confirm-bonus]'); await g.matsu(); x.okuriKazu = 1; tori(x, 0); g.hanasu(undefined); await x.hazureta(); eq([x.deta.jun.filter((n) => n !== 'kumo').length, x.modal().includes(OKURI)], [0, true]); });
+  await T('p3 Web公開は 送りが 飛んで いても（okuri）今の まま 1件 出る', O(), async (x) => { await aku(x, x.insatsu); x.okuriKazu = 3; tori(x, 0); x.osu('#b-webpub'); await x.matsu(() => /公開/.test(x.modal()), '問い'); x.hai(); await x.matsu(() => x.deta.web.length === 1, '公開'); await machi(20); eq([x.deta.web.length, x.modal()], [1, '']); });
   await T('q Web公開＝「はい」の 後で 止まる・読まない→0に なれば 出る', O(), async (x) => { await aku(x, x.insatsu); tori(x, 1); const y = x.k.yomi; x.osu('#b-webpub'); await x.matsu(() => /公開/.test(x.modal()), '問い'); x.hai(); await machi(30);
     eq([x.deta.web.length, x.k.yomi - y, x.modal().includes(TOMERU)], [0, 0, true]); await x.tojiru(); tori(x, 0); x.osu('#b-webpub'); await x.matsu(() => /公開/.test(x.modal()), '問い'); x.hai(); await x.matsu(() => x.deta.web.length === 1, '公開'); });
   for (const b of ['#b-zengin', '#b-furixlsx']) await T('r 振込 ' + b + '＝取り消し中でも 1個 出る', O(), async (x) => { await aku(x, x.furikomi); tori(x, 1); x.osu(b); await x.matsu(() => x.deta.file.length === 1, 'ファイル'); });
@@ -161,10 +165,13 @@ const WAZA = [
   ['その場の 例外で 引かない', 's', 'catch(e){ owari(); throw e; }', 'catch(e){ throw e; }', /^l /],
   ['その場で 投げた 公開を 置き去りに する', 's', 'finally{ if(_owari) _minnaKetchaku(_bin, _owari); }', 'catch(_eO){ throw _eO; } if(_owari) _minnaKetchaku(_bin, _owari);', /^g /],
   ['中の 数を そのまま 渡す', 's', 'return { okuri:_shoyoOkuri.okuri, tori:_shoyoOkuri.tori };', 'return _shoyoOkuri;', /^m /],
-  ['入口で 見ない', 'a', 'if(bmToriMachi(gamen)) return;', '', /^n /],
-  ['出す 直前で 見ない', 'a', ' && !bmToriMachi(gamen)) dasu();', ') dasu();', /^o /],
+  ['入口で 見ない', 'a', 'if(bmToriMachi(gamen) || bmOkuriMachi(gamen)) return;', 'if(bmOkuriMachi(gamen)) return;', /^n /],
+  ['出す 直前で 見ない', 'a', ' && !bmToriMachi(gamen) && !bmOkuriMachi(gamen)) dasu(', ' && !bmOkuriMachi(gamen)) dasu(', /^o /],
   ['振込も 止める', 'a', "if(gamen==='furi' || !(window.Store", 'if(!(window.Store', /^r /],
-  ['送りの 数でも 止める', 'a', 'Store.shoyoOkuri().tori>0', '(Store.shoyoOkuri().tori+Store.shoyoOkuri().okuri)>0', /^p /],
+  ['送りの 数でも 公開を 止める（取り消しの 門で）', 'a', 'Store.shoyoOkuri().tori>0', '(Store.shoyoOkuri().tori+Store.shoyoOkuri().okuri)>0', /^p3 /],
+  ['送信中の 門を 入口で 見ない', 'a', 'if(bmToriMachi(gamen) || bmOkuriMachi(gamen)) return;', 'if(bmToriMachi(gamen)) return;', /^p /],
+  ['送信中の 門を 出す 直前で 見ない', 'a', ' && !bmToriMachi(gamen) && !bmOkuriMachi(gamen)) dasu(', ' && !bmToriMachi(gamen)) dasu(', /^p2 /],
+  ['送信中の 門で 公開も 止める', 'a', "if(gamen!=='input' || !(window.Store", "if(gamen==='furi' || !(window.Store", /^p3 /],
   ['公開を 止めない', 'a', "if(gamen==='furi' || !(window.Store", "if(gamen!=='input' || !(window.Store", /^q /],
 ];
 let dame = 0;

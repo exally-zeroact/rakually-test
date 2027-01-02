@@ -2893,6 +2893,20 @@
   /* ★賞与を 払う 人★（SHOYO-ZERO）＝賞与額か 追加支給（非課税も）が 在る。振込は この 判じ、確定・届は 課税の byKazei。bonusEntry は 読むと 書き足すので 直に 読む */
   function shoyoAru(e){ var en=((state.bonus&&state.bonus.byEmp)||{})[e.id]||{}; return num(en.amount)>0 || (en.addShikyu||[]).some(function(it){ return num(it&&it.value)>0; }); }
   function byKara(v){ return v==null||v===''; }
+  /* ═══ ★0円に 直して 確定し直した 人の 前の 行を 0円に する★（SHOYO-ZERO-UE 2027-01-02）═══
+     ★0と 打った 人だけ★＝欄が 空の 人は 触らない（同じ 月に 2組に 分けて 払う 会社で、先に 確定した 組を 消さない）。読めない 字も 0と 見ない。 */
+  function zeroUchi(e){ var en=((state.bonus&&state.bonus.byEmp)||{})[e.id]||{}; return !(byKazei(e)>0) && /^[0０]+$/.test(String(en.amount==null?'':en.amount).replace(/[\s,，¥￥円]/g,'')); }
+  function gyouAru(d){ return !!d && ['shikyuTotal','kazei','net','tax','siTotal','hyojun'].some(function(k){ return num(d[k])!==0; }); }   /* 行に 0円で ない 額が 在る */
+  /* bySouko の 行 → その 支給月の 確定済みの 賞与の 行だけ（★月給の 行も 混ざって 来る★・札の 読み bonusKakuteiOf と 同じ 絞り） */
+  function zeroGyou(rows, ym){ return (rows||[]).filter(function(r){ return r && r.ym===ym && r.data && r.data.kind==='bonus' && String(r.data.confirmed)!=='false'; }); }
+  function zeroHito(gyou){ var by={}; (gyou||[]).forEach(function(r){ by[r.employee_id]=r.data; }); return byZaiseki().filter(function(e){ return zeroUchi(e) && gyouAru(by[e.id]); }); }
+  /* ★見せた 札と 押した 後の 倉庫が 同じか★＝0と 打った 人だけ（有無と 手取り）。札が 読めて いない 時は 違う と 言う */
+  function zeroOnaji(fuda, gyou){
+    var hito=byZaiseki().filter(zeroUchi); if(!hito.length) return true;
+    if(!bmOnaji(fuda) || fuda.k!=='gyou') return false;
+    var hyou=function(l){ var o={}; l.forEach(function(r){ o[r.employee_id]=JSON.stringify([r.data&&r.data.net]); }); return o; }, a=hyou(fuda.rows), b=hyou(gyou);
+    return hito.every(function(e){ return a[e.id]===b[e.id]; });
+  }
   /* ★未定の 人★＝読めて いないのに、前月か 累計を 手で 入れて いない（業務委託は 控除が 無い＝未定に ならない） */
   function byIru(e){ if(e.employmentType==='contractor' || !(byKazei(e)>0)) return false; var en=bonusEntry(e); return byKara(en.prevAfter)||byKara(en.ytd); }   /* 倉庫の 読みが 額に 要る 人 */
   function yomiMitei(e){ return !byOk() && byIru(e); }
@@ -3149,13 +3163,11 @@
        読めた 後も 賞与の 行は 二度と 送られなかった（押した 時しか 送らない）。理由は ボタンの 中に 出す。 */
     var _soukoB = soukoMachi() ? '読み込み中です' : (soukoNG() ? 'クラウドに つながりません' : '');
     var _yomi = byMiteiHito().length, _yomiJi = _yomi ? (byK()==='ng' ? '前月の給与を読めません' : '読み込み中です') : '';   /* ★読めて いない 人が 居る 間は 確定させない★（YOMI-KARA-2A） */
-    var footer = anyBonus
-      ? '<div class="card" style="padding:12px;margin-top:6px"><button class="btn-primary" data-confirm-bonus style="width:100%"'
-        +((_machi||_soukoB||_yomi)?' disabled':'')+'>'
-        +'この賞与を確定<span class="kugiri">'
-        +(_soukoB ? '（'+_soukoB+'）' : _yomi ? '（'+_yomiJi+'）' : _machi
+    _bmBtn={ aru:anyBonus, tome:!!(_machi||_soukoB||_yomi), ji:(_soukoB ? '（'+_soukoB+'）' : _yomi ? '（'+_yomiJi+'）' : _machi
           ? '（'+_machi+'名の 源泉が 決まっていません）'
-          : '（年調・台帳に反映）')+'</span></button>'
+          : '（年調・台帳に反映）') };
+    var footer = anyBonus
+      ? '<div class="card" style="padding:12px;margin-top:6px"><div data-bkaku>'+bmBtnHTML(0)+'</div>'
         +((_machi&&!_yomi)
           ? '<div class="cr-warn" style="margin:8px 0 0">⚠ <b>'+_machi+'名</b>は 前月の給与（社保を引いた後）が 無いので'
             +' <b>源泉所得税が 決まりません</b>（賞与の 源泉は 前月給与で 率が 決まります／特例は 月額表）。'
@@ -3167,7 +3179,7 @@
         /* ★電子申請の CSV★（2026-09-05）＝Excel の 下に 出す */
         +shoyoCsvBox(bonusHarauRows())
         +'</div>'
-      : '';
+      : '<div data-bkaku></div>';   /* 0円に 直す 人が 居れば 札が 着いた 拍に 釦が 入る */
     host.innerHTML=bonusStaleWarn()+bonusPayDayEmptyWarn()+bonusItemSuggestHTML()+head+(cards||'<p class="hint">対象の従業員がいません。</p>')+byJiHTML()+footer;
     tasumae.forEach(function(t){ $$('[data-'+t.s+']',host).forEach(function(x){ if(x.dataset[t.s]===t.id) x.value=t.v; }); });
     mieru();
@@ -3177,6 +3189,15 @@
      言うのは「その 時刻に 倉庫に 行が 在ったか」だけ（送った・落ちたの 見立ては 人ごとには 言わない）。
      ★持つ物は state の 外★＝端末の 写しにも 倉庫にも 入れない（閉じたら 消える）。 */
   var BM_MACHI_MS=30000;     /* 保存の 返事を 待つ 上限 */
+  var _bmBtn={ aru:false, tome:false, ji:'' };   /* 最後に 描いた 確定の 釦（灰色と 字は renderBonus が 決める） */
+  /* ★確定の 釦は ここ 1つ★。n＝0円に 直す 人の 数（札の 読みから・読めて いない 間は 0） */
+  function bmBtnHTML(n){
+    if(!_bmBtn.aru && !n) return '';
+    var naka=!_bmBtn.aru ? '<span class="kugiri">（0円に直す '+n+'名）</span>'
+      : '<span class="kugiri">'+_bmBtn.ji+'</span>'+((n&&!_bmBtn.tome)?'<span class="kugiri">・0円に直す '+n+'名</span>':'');
+    var b='<button class="btn-primary" data-confirm-bonus style="width:100%"'+((_bmBtn.aru&&_bmBtn.tome)?' disabled':'')+'>この賞与を確定'+naka+'</button>';
+    return _bmBtn.aru ? b : '<div class="card" style="padding:12px;margin-top:6px">'+b+'</div>';
+  }
   var _bmBan=0;              /* 番号＝進めると 前の 結果は 使えない */
   var _bmKekka=null;         /* 結果 1つ＝{ ban, kuchi, ym, k:'yomi'|'gyou'|'ng', rows, toki }。★読み 1本ごとに 新しい 物★ */
   var _bmOkuri={};           /* 送信中＝口＋月ごとの { kazu, kire:待ち切れの 旗, tm:30秒の 呼び出し } */
@@ -3207,7 +3228,9 @@
     if(!gyou) return byKazei(e)>0 ? { k:'mada', html:'未確定' } : { k:'', html:'' };
     var net=gyou.data&&gyou.data.net, tsuki='';
     if(typeof net!=='number' || !isFinite(net)) return { k:'sumi', html:'確定済み：額が読めません' };
-    if(!shoyoAru(e)) tsuki='（今の欄は空です）';
+    if(!(byKazei(e)>0) && !gyouAru(gyou.data)) return { k:'sumi', html:'確定済み：賞与 ¥0' };
+    if(zeroUchi(e)) tsuki='（確定すると 0円に直します）';
+    else if(!shoyoAru(e)) tsuki=byKara((((state.bonus&&state.bonus.byEmp)||{})[e.id]||{}).amount)?'（今の欄は空です。0円に直す時は 0 と入れて確定）':'（今の欄は空です）';
     else { var c=computeBonus(e); if(!zeiWake(e,c) && !c.yomiMitei && c.net!==net) tsuki='（今の欄の額と違います）'; }
     return { k:'sumi', html:'確定済み：手取り '+yen(net)+(tsuki?'<span class="kugiri">'+tsuki+'</span>':'') };
   }
@@ -3243,14 +3266,16 @@
       }
     }
     atama.innerHTML=ji;
+    var waku=$('#bonus-view [data-bkaku]'), btn=bmBtnHTML(ok?zeroHito(ok.rows).length:0);
+    if(waku && waku._btn!==btn){ waku._btn=btn; waku.innerHTML=btn; }   /* ★釦の 所だけ・変わった 時だけ★ */
     $$('#bonus-view [data-bmieru]').forEach(function(x){ x.innerHTML=fuda[x.dataset.bmieru]||''; });
   }
   /* ★賞与の 確定を 送る★＝押した 拍で 数を 1 足し、決着（失敗・例外・早い return も）で 必ず 1 引く。30秒は 呼び出しで 抜ける（時計の 引き算で 判じない） */
-  function bonusOkuru(){
+  function bonusOkuru(rows){
     var kagi=bmKagi(), o=_bmOkuri[kagi]||(_bmOkuri[kagi]={ kazu:0, kire:false, tm:null }), p=null;
     o.kazu++; o.kire=false; clearTimeout(o.tm);
     o.tm=setTimeout(function(){ o.kire=true; bmSusumu(); }, BM_MACHI_MS);
-    try{ p=saveBonusPayslips(); }catch(e){ console.error('★賞与の 保存が その場で 転びました★', e); }
+    try{ p=saveBonusPayslips(rows); }catch(e){ console.error('★賞与の 保存が その場で 転びました★', e); }
     bmSusumu();
     var owari=function(){ o.kazu--; if(o.kazu===0){ clearTimeout(o.tm); delete _bmOkuri[kagi]; } bmSusumu(); };
     Promise.resolve(p).then(owari, owari);
@@ -3283,12 +3308,18 @@
     if(gamen==='furi' || !(window.Store&&Store.shoyoOkuri&&Store.shoyoOkuri().tori>0)) return false;
     uiAlert('取り消しの 送信が 終わっていません。少し 待って もう一度 押してください'); return true;
   }
+  /* ★前の 確定・公開の 便が 飛んで いる 間は 確定を 始めない★（SHOYO-ZERO-UE 決め6）＝後から 着いた 前の 便が 0円を 元の 額に 戻す。止めた＝true */
+  function bmOkuriMachi(gamen){
+    if(gamen!=='input' || !(window.Store&&Store.shoyoOkuri&&Store.shoyoOkuri().okuri>0)) return false;
+    uiAlert('前の確定の送信が 終わっていません。少し 待って もう一度 押してください。終わらない時は 画面を 開き直してください'); return true;
+  }
   /* E＝★押した 拍の 一番 初め★に 取った _bmEgaita（欄を 外すと change→renderBonus が 書き替える・窓の 間に 法定率の 返事が 描き直す） */
   function bonusTashikame(E, gamen, dasu){
     if(_ooi) return;
+    var miseta=_bmKekka;   /* ★押した 拍に 見せて いた 札★ */
     var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();
     if(!bonusYomeru(gamen)) return;
-    if(bmToriMachi(gamen)) return;
+    if(bmToriMachi(gamen) || bmOkuriMachi(gamen)) return;
     /* ★振込の ファイルは ここを 見ない★＝呼ぶ 前に 名前入りの 字（furiZeiTomeru・furiKeisanOchiKaku）で 止めて いる */
     var mitei=gamen==='furi'?[]:byZaiseki().filter(function(e){ if(!(byKazei(e)>0)) return false; try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
     if(mitei.length){   /* ★公開も 止める★＝源泉0円の 明細が 従業員に 届いて いた */
@@ -3297,18 +3328,20 @@
       return;
     }
     if(!bmMama(E, gamen)){ bmTomeru('kawatta', gamen); return; }
-    if(!byZaiseki().some(byIru)){ dasu(); return; }   /* 倉庫の 読みに 依る 人が 居ない */
-    var ym=bonusYmOf(), cf=!state._conflictHako, hyou=null, naze='tsushin', ato=null, p;
+    var iru=byZaiseki().some(byIru);
+    if(!iru && gamen!=='input'){ dasu(); return; }   /* 倉庫の 読みに 依る 人が 居ない（★確定は 必ず 読む★＝0円に 直す 人の 前の 行が 要る） */
+    var ym=bonusYmOf(), gyou=null, cf=!state._conflictHako, hyou=null, naze='tsushin', ato=null, p;
     var orosu=function(){ if(cf){ cf=false; state._conflictHako=false; } };   /* ★自分が 立てた 時だけ 下ろす★ */
     if(cf) state._conflictHako=true;
     try{ _ooiDasu(); p=Promise.resolve(bySouko(ym)); }catch(e){ p=Promise.reject(e); }
-    p.then(function(rows){ hyou=byHyou(rows, ym); })
+    p.then(function(rows){ hyou=byHyou(rows, ym); gyou=zeroGyou(rows, ym); })
       .catch(function(e){ naze=(e&&e.naze)||'tsushin'; console.error('★賞与を 出す 前の 読み直しが できません★', e); })
       .then(function(){
-        try{ if(hyou) naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)!==E.ji?'naotta':null); }
+        try{ if(hyou) naze=!bmMama(E, gamen)?'kawatta':((iru && bmKekka(hyou)!==E.ji)?'naotta':null);
+          if(hyou && !naze && gamen==='input' && !zeroOnaji(miseta, gyou)){ naze='kawatta'; _bmBan++; } }   /* 札も 読み直す */
         catch(e){ naze='tsushin'; console.error('★賞与を 出す 前の 比べが 転びました★', e); }
         finally{ ato=_ooiHazusu(); }   /* ★どの 終わり方でも 必ず 外す★ */
-        try{ if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }
+        try{ if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen) && !bmOkuriMachi(gamen)) dasu(gamen==='input'?gyou:undefined); } }
         finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */
         if(naze) return bmTomeru(naze, gamen, hyou);
       })
@@ -3316,7 +3349,8 @@
       .then(orosu);
   }
   var BM_KAKUTEI_ATO='0円のまま 賞与を 確定すると 年末調整と 賃金台帳が 狂うため、確定しません。\n各行の 案内に従って 直してから もう一度 確定してください。';
-  function saveBonusPayslips(){
+  /* gyou＝押した 後に 読んだ その 月の 確定済みの 賞与の 行（無ければ 0円に 直す 人は 無し） */
+  function saveBonusPayslips(gyou){
     var yaku=[];
     if(!(window.Store&&Store.savePayslip)) return Promise.resolve(yaku); var ym=bonusYmOf(); if(!ym) return Promise.resolve(yaku);
     /* ★前月の給与か 累計を 読めて いない 人が 居たら 1行も 書かない★（YOMI-KARA-2A 決め7 の 二重の 守り） */
@@ -3339,6 +3373,12 @@
           dept:(e.dept||'') }, 'bonus')
           .catch(saveFailed));       /* ★約束の失敗は ここでしか捕まらない★ */
       }catch(_e){}
+    });
+    /* ★0円に 直す 人＝行は 消さず 確定済みの 0円で 上書き★（非課税の 額は 書かない＝書くと 労働保険の 賃金が 増える） */
+    zeroHito(gyou).forEach(function(e){
+      yaku.push(Store.savePayslip(ym, e.id, { name:e.name, shikyuTotal:0, kazei:0, net:0, confirmed:true, hyojun:0,
+        shikyu:[{label:'賞与',value:0,hikazei:false}], tax:0, siTotal:0, si:{ health:0, kaigo:0, pension:0, employ:0 }, dept:(e.dept||'') }, 'bonus')
+        .catch(saveFailed));
     });
     return Promise.all(yaku);   /* どれも .catch 済み＝失敗も 決着 */
   }
@@ -6126,9 +6166,10 @@
     function bxParse(v, arr){ if(!v)return null; var p=String(v).split(':'); var e=bonusById(p[0]); if(!e)return null; return { en:bonusEntry(e), idx:+p[1], arr:bonusEntry(e)[arr] }; }
     if(inScr){
       inScr.addEventListener('click',function(ev){
-        if(ev.target.closest('[data-confirm-bonus]')){ bonusTashikame(_bmEgaita, 'input', function(){   /* ★賞与の 門（2A 決め7・2D-1a）★＝倉庫を 読み直して 画面と 同じ 時だけ */
+        if(ev.target.closest('[data-confirm-bonus]')){ bonusTashikame(_bmEgaita, 'input', function(gyou){   /* ★賞与の 門（2A 決め7・2D-1a）★＝倉庫を 読み直して 画面と 同じ 時だけ */
           if(soukoMachi()||soukoNG()){ toast('クラウドに つながらないので、賞与は まだ 確定していません。「もう一度 読み込む」を 押してください。'); return; }   /* ★歯止め（灰色だけで 守らない）★ */
-          bonusOkuru(); persistSave();
+          if(!byZaiseki().some(function(e){ return byKazei(e)>0; }) && !zeroHito(gyou).length){ uiAlert('確定する賞与がありません'); return; }
+          bonusOkuru(gyou); persistSave();
           publishMeisaiNow(true,{silent:true}).then(function(n){ toast('賞与を確定しました（年調・台帳に反映'+(n?'・従業員のWeb明細に公開）':'）')); },
             /* ★確定は出来たが 公開は出来なかった★を はっきり分けて言う（黙って同じ文にしない） */
             function(){ toast('賞与を確定しました（年調・台帳に反映）。従業員のWeb明細には公開できていません'); }); }); return; }
@@ -7639,7 +7680,7 @@
     window.__PAYSLIP_TEST={ roudouSummary:roudouSummary, roudouRitsuKeisan:roudouRitsuKeisan, printGate:printGate, updatePrintBtn:updatePrintBtn, monthFixedInfo:monthFixedInfo, webPubGate:webPubGate,
       applyCloudState:applyCloudState, persistSaveDebounced:persistSaveDebounced, persistSave:persistSave, persistLoad:persistLoad, hazushiWasureru:function(){ for(var k in _hazushi) delete _hazushi[k]; },   /* ★棚(d) ロード側 newer-wins の 統合試験用（本物を呼ぶ・真似ない）／persistSave＝枠超クラウド退避の歯 quota-cloud-fallback.mjs 用（test-only露出・判定/金額は不変）★ */
       compute:compute, defEmp:defEmp, defCompany:defCompany, mergeEmp:mergeEmp, state:state, buildDailyData:buildDailyData, dailySlipDoc:dailySlipDoc, shimePeriods:shimePeriods, shimeSplit:shimeSplit, buildTransfers:buildTransfers, renderChoView:renderChoView, rousaiFudaJi:rousaiFudaJi, furiKeisanOchiKaku:furiKeisanOchiKaku, taishokuKubun:taishokuKubun, taishokuTomeruHito:taishokuTomeruHito, renderFuri:renderFuri, downloadZengin:downloadZengin, downloadFuriExcel:downloadFuriExcel,
-      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, bonusYomu:bonusYomu, byMidoku:byMidoku, byNakami:function(){ byMiru(); return { k:_by.k, ban:byBan(), prev:_by.prev, ytd:_by.ytd }; }, yomiMitei:yomiMitei, bmFuda:bmFuda, bonusYomeru:bonusYomeru, bonusEgaku:bonusEgaku, doPreview:doPreview, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, renderNenView:renderNenView, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
+      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, bonusYomu:bonusYomu, byHyou:byHyou, byMidoku:byMidoku, byNakami:function(){ byMiru(); return { k:_by.k, ban:byBan(), prev:_by.prev, ytd:_by.ytd }; }, yomiMitei:yomiMitei, bmFuda:bmFuda, bonusYomeru:bonusYomeru, bonusEgaku:bonusEgaku, doPreview:doPreview, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, renderNenView:renderNenView, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
       /* ★2026-09-06 賞与の 紙の 年月日を 見張る為★（★見られない物は 見張れない★）
          kyuyo/tests/shoyo-kami-hizuke.test.mjs */
       /* ★★2026-09-21 司さん「直したなら 直らないかん やろ」を 見張る 為★★

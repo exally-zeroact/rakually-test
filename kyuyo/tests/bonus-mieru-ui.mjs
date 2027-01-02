@@ -63,7 +63,7 @@ async function hiraku(w, h, kowasu = '') {
   return { c, p, kotae, mita };
 }
 const ATAMA = /^2026年7月支給：確定済み 4名・未確定 1名（\d\d:\d\d 確認）ほかに確定済み 2名（この月の在籍の外）/;
-const FUDA = ['確定済み：手取り ¥12,345,678', '確定済み：手取り ¥98,765,432（今の欄の額と違います）', '確定済み：手取り ¥12,345,678（今の欄は空です）', '確定済み：額が読めません', '未確定'];
+const FUDA = ['確定済み：手取り ¥12,345,678', '確定済み：手取り ¥98,765,432（今の欄の額と違います）', '確定済み：手取り ¥12,345,678（今の欄は空です。0円に直す時は 0 と入れて確定）', '確定済み：額が読めません', '未確定'];
 /* 打ちかけ中に 返事＝欄の 値・焦点・字の 位置 */
 async function uchikake(g, sel, ji) {
   await g.p.click('.imode[data-imode="monthly"]'); await g.p.click('.imode[data-imode="bonus"]');
@@ -76,6 +76,14 @@ if (WAZA) {
   { const g = await hiraku(390, 844, 'kaku'); const m = await uchikake(g, '[data-bn="payDay"]', '2026-07-2'); T('--waza 返事で 丸ごと 描き直すと 打ちかけが 消える', !m.onaji || m.v !== '2026-07-2', m); await g.c.close(); }
   { const g = await hiraku(280, 653, 'oru'); await g.kotae(GYOU); const m = await g.mita(); T('--waza 札が 折れない 形だと 280幅で 見切れる', m.waku.length > 0, m); await g.c.close(); }
 } else {
+  /* ★0円に 直す 人が 居る 時の 確定の 釦と 札★（SHOYO-ZERO-UE）＝空の 人に 0と 打つ */
+  for (const [w, h] of [[280, 653], [360, 740], [440, 956], [653, 280]]) {
+    const g = await hiraku(w, h); await g.kotae(GYOU);
+    await g.p.evaluate(() => { const id = document.querySelectorAll('[data-bmieru]')[2].dataset.bmieru, x = document.querySelector('#bonus-view [data-ba="' + id + '"]'); x.value = '0'; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); });
+    await g.kotae(GYOU); const m = await g.mita(), b = await g.p.evaluate(() => { const l = document.querySelectorAll('[data-confirm-bonus]'), x = l[0]; if (!x) return { n: 0 }; const r = x.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(x); const ji = [...g.getClientRects()].filter((q) => q.width);   /* 高さは 字の 矩形で 見る＝低い 釦は 見えない 押す所（::after 44px）が はみ出す */
+      return { n: l.length, ji: x.textContent, soto: ji.filter((q) => q.left < r.left - .5 || q.right > r.right + .5 || q.top < r.top - .5 || q.bottom > r.bottom + .5).map((q) => [q.left, q.right, q.top, q.bottom].map(Math.round)), ok: ji.length > 0 && x.scrollWidth <= x.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth }; });
+    T('M9 ' + w + '×' + h + '：0と 打った 人の 札と 釦＝字の まま・見切れ0', m.fuda[2] === '確定済み：手取り ¥12,345,678（確定すると 0円に直します）' && !m.waku.length && m.haba <= 0 && b.n === 1 && b.ok && !b.soto.length && b.ji === 'この賞与を確定（年調・台帳に反映）・0円に直す 1名', { m, b }); await g.c.close();
+  }
   for (const [w, h] of [[280, 653], [320, 568], [360, 740], [390, 844], [440, 956], [653, 280], [844, 390]]) {
     const na = w + '×' + h, g = await hiraku(w, h), m0 = await g.mita(); T('M9 ' + na + '：確かめています＝見切れ0', m0.atama === '確かめています' && !m0.waku.length && m0.haba <= 0, m0);
     await g.kotae(GYOU); const m = await g.mita(); T('M9 ' + na + '：札5つと 頭＝字の まま・見切れ0', ATAMA.test(m.atama) && m.fuda.join('|') === FUDA.join('|') && !m.waku.length && m.haba <= 0, m);

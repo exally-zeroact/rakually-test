@@ -18,10 +18,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ENG = process.argv.includes('chromium') ? 'chromium' : 'webkit', WAZA = process.argv.includes('--waza');
 const EDIR = (process.argv.find((x) => x.startsWith('--e=')) || '').slice(4);
 const KOWASHI = {   /* 配る 時だけ 壊す（repo の 字は 変えない） */
-  ato: ['function bonusTashikame(E, gamen, dasu){\n    if(_ooi) return;\n    var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();',
-    'function bonusTashikame(E, gamen, dasu){\n    if(_ooi) return;\n    var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur(); E=_bmEgaita;'],   /* 焦点を 外した 後の 額と 比べる */
+  ato: ['if(ae && ae!==document.body && ae.blur) ae.blur();\n    if(!bonusYomeru(gamen)) return;', 'if(ae && ae!==document.body && ae.blur) ae.blur(); E=_bmEgaita;\n    if(!bonusYomeru(gamen)) return;'],   /* 焦点を 外した 後の 額と 比べる */
   ooi: ['_ooiDasu(); p=Promise.resolve(bySouko(ym));', 'p=Promise.resolve(bySouko(ym));'],   /* 覆いを 出さない */
-  onaji: ["(bmKekka(hyou)!==E.ji?'naotta':null)", 'null'],   /* 読み直した 額と 比べない */
+  onaji: ["((iru && bmKekka(hyou)!==E.ji)?'naotta':null)", 'null'],   /* 読み直した 額と 比べない */
   zenin: ["state._printEmpId=null; var sel=$('#p-emp'); if(sel) sel.value='__all';", ''],   /* 全員に 戻さない */
   oru: ["b.className='ui-modal-b'; b.textContent=opts.msg;", "b.className='ui-modal-b'; b.textContent=opts.msg; b.style.whiteSpace='nowrap';"] };
 const APPSRC = fs.readFileSync(path.join(ROOT, 'kyuyo/js/app.js'), 'utf8');

@@ -150,7 +150,7 @@ const WAZA = [
   ['描いた 額を 控えない', "if(bonusF && byAiteru('scr-furikomi')) bmEgaita('furi');", '', /^a 全銀/],
   ['月次へ 替わったのを 見ない', "(gamen==='input'||state.printMode==='bonus') && ", '', /^g /],
   ['退職の 人を 比べない', 'return JSON.stringify(byZaiseki().map(', 'return JSON.stringify(byZaiseki().filter(function(e){ return !e.retired; }).map(', /^b 全銀・退職/],
-  ['読み直した 表と 比べない', "(bmKekka(hyou)!==E.ji?'naotta':null)", 'null', /^b /],
+  ['読み直した 表と 比べない', "((iru && bmKekka(hyou)!==E.ji)?'naotta':null)", 'null', /^b /],
   /* ★守りは 二重★＝覆いが click を 先取りし、門も 2本目を 返す。1つだけ 外しても 2個に ならないので 両方 外す */
   ['2本目を 止めない（覆いと 門の 両方）', ['function bonusTashikame(E, gamen, dasu){\n    if(_ooi) return;', "['click','input','keydown'].forEach(function(n){ window.addEventListener(n, _ooiTomeru, true); });"], ['function bonusTashikame(E, gamen, dasu){', ''], /^f /],
 ];

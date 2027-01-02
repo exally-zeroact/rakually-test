@@ -183,9 +183,18 @@ async function zenbu(src, dake, bu) {
     for (const [n, L] of [['賞与額', EN()], ['追加支給だけ', EN({ amount: '', addShikyu: [{ label: '特別', value: '100000', hikazei: false }] })]])
       await T('f ' + na + '：未定の 人が 1人（' + n + '）＝全員 止まる・読みに 行かない', O2({ slips: [ps('2026-06', 'K', 220000)], bonus: { payYm: '2026-07', payDay: '2026-07-10', byEmp: { K: EN(), L } } }), async (x) => { D.aku(x); await x.owatta(); D.umu(x); const y = x.k.yomi; await D.osu(x); await machi(60);
         const m = x.modal(); ok(m.startsWith(na === '公開' ? '公開できませんまだ公開していません。\n源泉所得税・社会保険が まだ 決まっていない人が 1名 います。' : '確定できません源泉所得税・社会保険が まだ 決まっていない人が 1名 います。'), m); eq(x.deta.jun, []); eq([x.k.yomi, x.ooi(), !!x.st.onboardOutput, x.d.querySelectorAll('.ui-modal-card').length], [y, false, false, 1]); });
-    await T('f ' + na + '：読みが 要る 人が 0人（手入力・業務委託）＝読まずに 出る（倉庫が 読めなくても）', O2({ emps: [hito('K'), hito('L', { employmentType: 'contractor' })], bonus: { payYm: '2026-07', payDay: '2026-07-10', byEmp: { K: EN({ prevAfter: '220000', ytd: '0' }), L: EN() } } }), async (x) => { await machi(20); x.k.slip = async () => ERR(); D.aku(x); await x.matsu(() => x.A.byNakami().k === 'ng' && D.gaku(x, '163,652'), '額'); D.umu(x); const y = x.k.yomi; await D.osu(x); await machi(40); eq(x.k.yomi, y); eq([D.kazu(x), x.ooi(), !!x.st._conflictHako], [2, false, false], x.modal()); });
+    const IRANAI = () => O2({ emps: [hito('K'), hito('L', { employmentType: 'contractor' })], bonus: { payYm: '2026-07', payDay: '2026-07-10', byEmp: { K: EN({ prevAfter: '220000', ytd: '0' }), L: EN() } } });
+    /* ★確定だけは 0人でも 必ず 読む★（SHOYO-ZERO-UE 決め4）＝0円に 直す 人の 前の 行が 要る */
+    if (na === '確定') {
+      await T('f 確定：読みが 要る 人が 0人（手入力・業務委託）でも 読んで 出る（読みは 1本・返るまで 1行も 出ない）', IRANAI(), async (x) => { await aku(x, D); const y = x.k.yomi, h = x.nigiru(); await D.osu(x); await h.matsu(); await machi(20); eq([x.deta.jun.length, x.ooi()], [0, true], '読みの 間'); h.hanasu(); await x.hazureta(); await x.matsu(() => D.kazu(x) >= 2, '確定'); await machi(20);
+        eq([D.net(x), x.k.yomi - y, x.ooi(), !!x.st._conflictHako, x.modal()], [[['K', '163,652'], ['L', '200,000']], 1, false, false, '']); });
+      await T('f 確定：読みが 要る 人が 0人でも 倉庫が 読めなければ 止まる（行0・公開0）→読めれば 1回で 出る', IRANAI(), async (x) => { await machi(20); x.k.slip = async () => ERR(); D.aku(x); await x.matsu(() => x.A.byNakami().k === 'ng' && D.gaku(x, '163,652'), '額'); D.umu(x); const y = x.k.yomi; await D.osu(x); await tomatta(x, MADA + '\n' + TSUSHIN); eq([x.k.yomi - y, x.deta.jun], [1, []]); ok(D.gaku(x, '163,652'), '画面の 額が 変わった');
+        x.k.slip = null; await deru(x, D, na, [['K', '163,652'], ['L', '200,000']]); });
+    } else await T('f ' + na + '：読みが 要る 人が 0人（手入力・業務委託）＝読まずに 出る（倉庫が 読めなくても）', IRANAI(), async (x) => { await machi(20); x.k.slip = async () => ERR(); D.aku(x); await x.matsu(() => x.A.byNakami().k === 'ng' && D.gaku(x, '163,652'), '額'); D.umu(x); const y = x.k.yomi; await D.osu(x); await machi(40); eq(x.k.yomi, y); eq([D.kazu(x), x.ooi(), !!x.st._conflictHako], [2, false, false], x.modal()); });
   }
-  await T('f 読みが 要らない 時も 倉庫に つながらなければ 確定しない（前からの 歯止め）', O({ bonus: { payYm: '2026-07', payDay: '', byEmp: { K: EN({ prevAfter: '220000', ytd: '0' }) } } }), async (x) => { const D = DE.確定; await aku(x, D); x.k.kumo = async () => ERR(); await x.w.PayslipReloadCloud(); D.umu(x); await D.osu(x); await machi(30); eq(x.deta.jun, []); ok(/まだ 確定していません/.test(x.fuda()), x.fuda()); });
+  await T('f 読みが 要らない 時も 倉庫に つながらなければ 確定しない（前からの 歯止め）', O({ bonus: { payYm: '2026-07', payDay: '', byEmp: { K: EN({ prevAfter: '220000', ytd: '0' }) } } }), async (x) => { const D = DE.確定; await aku(x, D); x.k.kumo = async () => ERR(); await x.w.PayslipReloadCloud(); D.umu(x); await D.osu(x); await tomatta(x, MADA + '\n' + YOMI); eq([x.deta.hozon.length, x.deta.web.length, x.deta.jun], [0, 0, []]);
+    /* 二重の 守り＝門の 読みが 成功と 言っても、倉庫に つながって いなければ 出す 所で 止まる */
+    eq(x.st._souko, 'ng'); let yonda = 0; x.w.Store.getPayslipsTashika = async () => { yonda++; return []; }; await D.osu(x); await x.hazureta(); await machi(30); eq([yonda, x.deta.jun, x.modal()], [1, [], '']); ok(/まだ 確定していません/.test(x.fuda()), x.fuda()); });
 
   await T('f 画面が もう 読めて いない 時の 確定＝前からの 字・読みに 行かない', O(), async (x) => { x.k.slip = async () => ERR(); x.nyuryoku(); await x.matsu(() => x.A.byNakami().k === 'ng', '読めない'); x.k.slip = null; const D = DE.確定, y = x.k.yomi; D.umu(x); await D.osu(x); await machi(40); ok(x.modal().includes('を読めないので、賞与を計算できません。'), x.modal()); eq([x.deta.jun.length, x.k.yomi, x.ooi()], [0, y, false]); });
 
@@ -234,11 +243,11 @@ const WAZA = [
   ['④を 確定だけに', 'a', 'if(mitei.length){   /* ★公開も', "if(mitei.length && gamen==='input'){   /* ★公開も", /^f 公開：未定の 人が 1人（賞与額/],
   ['④を 公開だけに', 'a', 'if(mitei.length){   /* ★公開も', "if(mitei.length && gamen==='print'){   /* ★公開も", /^f 確定：未定の 人が 1人（賞与額/],
   ['④で 追加支給だけの 人を 見ない', 'a', 'filter(function(e){ if(!(byKazei(e)>0)) return false; try', 'filter(function(e){ if(!(num(bonusEntry(e).amount)>0)) return false; try', /^f 公開：未定の 人が 1人（追加/],
-  ['読めた 後の 比べを 常に 同じに', 'a', "naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)!==E.ji?'naotta':null);", 'naze=null;', /^b 確定：前月の 給与/],
+  ['読めた 後の 比べを 常に 同じに', 'a', "naze=!bmMama(E, gamen)?'kawatta':((iru && bmKekka(hyou)!==E.ji)?'naotta':null);", 'naze=null;', /^b 確定：前月の 給与/],
   ['変わった 時に 読んだ 表を 捨てずに 入れる', 'a', "if(naze==='naotta') _by={", 'if(hyou) _by={', /^c 確定：/],
   ['全員に 戻さない', 'a', "if(gamen==='print'){ state._printEmpId=null;", "if(false){ state._printEmpId=null;", /^g 1人選び/],
   ['溜めた 保存を 出さない', 'a', 'finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */', 'finally{ }', /^h 公開：/],
-  ['確定の 釦に 門を 付けない', 'a', "bonusTashikame(_bmEgaita, 'input', function(){", '(function(E, g, f){ f(); })(_bmEgaita, \'input\', function(){', /^b 確定：前月の 給与/],
+  ['確定の 釦に 門を 付けない', 'a', "bonusTashikame(_bmEgaita, 'input', function(gyou){", '(function(E, g, f){ f(); })(_bmEgaita, \'input\', function(gyou){', /^b 確定：前月の 給与/],
   ['公開の 釦に 門を 付けない', 'a', "if(bon) bonusTashikame(E, 'print', dasu); else dasu(); });", 'dasu(); });', /^b 公開：前月の 給与/],
   /* 決め1 */
   ['決め1 入力の 画面で 描いた 額を 控えない', 'a', "    bmEgaita('input');\n", '', /^a 確定/],
@@ -258,13 +267,15 @@ const WAZA = [
   ['決め2 競合の 印を 立てない', 'a', 'if(cf) state._conflictHako=true;\n    try{ _ooiDasu();', 'try{ _ooiDasu();', /^a 確定/],
   ['決め2 先に 立って いた 印も 下ろす', 'a', 'cf=!state._conflictHako, hyou=null', 'cf=true, hyou=null', /^h 先に/],
   ['決め2 覆いを 出さない', 'a', 'try{ _ooiDasu(); p=Promise.resolve(bySouko(ym));', 'try{ p=Promise.resolve(bySouko(ym));', /^a 公開/],
-  ['決め3 0人でも 読む', 'a', 'if(!byZaiseki().some(byIru)){ dasu(); return; }', '', /^f 確定：読みが/],
+  ['決め3 公開・振込も 0人で 読む', 'a', "if(!iru && gamen!=='input'){ dasu(); return; }", '', /^f 公開：読みが/],
+  ['決め3 確定も 0人なら 読まない（SHOYO-ZERO-UE 決め4 を 戻す・読んで 出る）', 'a', "if(!iru && gamen!=='input'){ dasu(); return; }", 'if(!iru){ dasu(); return; }', /^f 確定：読みが 要る 人が 0人（/],
+  ['決め3 確定も 0人なら 読まない（SHOYO-ZERO-UE 決め4 を 戻す・読めないと 止まる）', 'a', "if(!iru && gamen!=='input'){ dasu(); return; }", 'if(!iru){ dasu(); return; }', /^f 確定：読みが 要る 人が 0人でも/],
   ['決め3 その場の 投げを 受けない', 'a', 'try{ _ooiDasu(); p=Promise.resolve(bySouko(ym)); }catch(e){ p=Promise.reject(e); }', '_ooiDasu(); p=Promise.resolve(bySouko(ym));', /^e1 確定/],
   ['決め3 1問 15秒で 切らない', 's', "window.__KIROKU_MACHI_MS__ : 15000", "window.__KIROKU_MACHI_MS__ : 60000", /^e3 /],
   /* 決め4 */
-  ['決め4 読めた 後に 今の 画面と 比べない', 'a', "naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)", 'naze=false?0:(bmKekka(hyou)', /^c 確定：/],
+  ['決め4 読めた 後に 今の 画面と 比べない', 'a', "naze=!bmMama(E, gamen)?'kawatta':((iru && bmKekka(hyou)", 'naze=false?0:((iru && bmKekka(hyou)', /^c 確定：/],
   ['決め4 紙が 月給に 替わったのを 見ない', 'a', "(gamen==='input'||state.printMode==='bonus') && ", '', /^c 公開：読みの 間に 紙/],
-  ['決め4 読み直した 表と 比べない', 'a', "(bmKekka(hyou)!==E.ji?'naotta':null)", 'null', /^b 公開：前月の 給与/],
+  ['決め4 読み直した 表と 比べない', 'a', "((iru && bmKekka(hyou)!==E.ji)?'naotta':null)", 'null', /^b 公開：前月の 給与/],
   ['決め4 競合の 印を 下ろす 前に 出す', 'a', 'if(!naze){ orosu(); if(', 'if(!naze){ if(', /^a 確定/],
   ['決め4 出す 中の 倉庫の 歯止めを 外す', 'a', "if(soukoMachi()||soukoNG()){ toast('クラウドに つながらないので、賞与は", "if(false){ toast('クラウドに つながらないので、賞与は", /^f 読みが 要らない/],
   /* 決め5 */
@@ -283,8 +294,8 @@ const WAZA = [
   ['決め5 転んだ 時に 競合の 印を 下ろさない', 'a', "      .catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); })\n      .then(orosu);", "      .then(orosu).catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); });", /^h 出す 処理/],
   /* 決め6 */
   ['決め6 止めた 時に 覆いを 外さない', 'a', "比べが 転びました★', e); }\n        finally{ ato=_ooiHazusu(); }", "比べが 転びました★', e); }\n        finally{ if(!naze) ato=_ooiHazusu(); }", /^b 公開：前月の 給与/],
-  ['決め6 溜めた 保存を 出す 処理の 前に', 'a', 'try{ if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }', 'try{ _tameOkuru(ato); ato=null; if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }', /^h 公開：/],
-  ['決め6 出す 処理が 転ぶと 溜めた 保存を 出さない', 'a', 'if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }\n        finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */', 'if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } _tameOkuru(ato); }\n        finally{ }', /^h 出す 処理/],
+  ['決め6 溜めた 保存を 出す 処理の 前に', 'a', 'try{ if(!naze){ orosu(); if(', 'try{ _tameOkuru(ato); ato=null; if(!naze){ orosu(); if(', /^h 公開：/],
+  ['決め6 出す 処理が 転ぶと 溜めた 保存を 出さない', 'a', "dasu(gamen==='input'?gyou:undefined); } }\n        finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */", "dasu(gamen==='input'?gyou:undefined); } _tameOkuru(ato); }\n        finally{ }", /^h 出す 処理/],
   /* 月次 */
   ['月次の 公開にも 賞与の 門', 'a', "if(bon) bonusTashikame(E, 'print', dasu); else dasu(); });", "bonusTashikame(E, 'print', dasu); });", /^i 月次/],
 ];
