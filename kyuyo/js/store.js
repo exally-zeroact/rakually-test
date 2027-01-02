@@ -1031,7 +1031,23 @@
   /* ★mamoru＝true の 時だけ、倉庫が「もう 確定済みの 明細」を 下書きで 倒さない★（HAZURE-1・2026-12-25）
      決めるのは 呼ぶ側（app.js の 列に 積む 所）。渡さない 口（取込・賞与）は 今まで通り 無条件で 書く。
      倉庫が 書かなかった 時の 返り＝{ok:false, reason:'kakutei-zumi'}（投げない） */
+  /* ★賞与の 送りの 便を 数える 1か所★（2027-01-02 SHOYO-OKURI-KAZU）＝okuri：確定と 公開／tori：取り消し（口は 次の 件で 足す・今は 必ず 0）。
+     ★数えるだけ★＝返り・失敗の 字・出る 拍は 1つも 変えない。この 画面の 便だけ（別の 端末・タブは 数えない）。 */
+  var _shoyoOkuri = { okuri:0, tori:0 };
+  Store.shoyoOkuri = function(){ return { okuri:_shoyoOkuri.okuri, tori:_shoyoOkuri.tori }; };
+  /* 数を 1 足し、1 引く 口を 返す（2度 呼んでも 1回だけ 引く＝0未満に ならない） */
+  function _shoyoHajime(na){ var sunda=false; _shoyoOkuri[na]++; return function(){ if(sunda) return; sunda=true; _shoyoOkuri[na]--; }; }
+  /* 全員の 便が 決着したら owari（Promise.allSettled は iOS 12 に 無い＝手で 数える） */
+  function _minnaKetchaku(bin, owari){ var nokori=bin.length; if(!nokori){ owari(); return; }
+    var hitotsu=function(){ nokori--; if(!nokori) owari(); }; bin.forEach(function(p){ Promise.resolve(p).then(hitotsu, hitotsu); }); }
   Store.savePayslip = function(ym, employeeId, data, kind, mamoru){
+    if(kind!=='bonus') return _savePayslip(ym, employeeId, data, kind, mamoru);
+    var owari=_shoyoHajime('okuri'), p;
+    try{ p=_savePayslip(ym, employeeId, data, kind, mamoru); }catch(e){ owari(); throw e; }
+    _minnaKetchaku([p], owari);
+    return p;
+  };
+  function _savePayslip(ym, employeeId, data, kind, mamoru){
     kind = (kind==='bonus')?'bonus':'monthly';
     var id = (kind==='bonus'?'psb_':'ps_')+ym+'_'+employeeId;
     var d = data||{}; d.kind = kind; // 取得側フィルタ用に用途を記録
@@ -1045,7 +1061,7 @@
       });
     }
     return doSavePayslip(id, ym, employeeId, d, mamoru===true);
-  };
+  }
   function doSavePayslip(id, ym, employeeId, d, mamoru){
     if(hasSupa){
       var _ym = _yomenaiNara('明細'); if(_ym) return Promise.reject(_ym);
@@ -1440,7 +1456,13 @@
   Store.publishMeisai = function(items, opt){
     opt = opt || {};
     if(hasSupa){ // 会社側=authセッション必須(account_id=auth.uid()・RLS)。既存pub(employee_id)は保持し無ければinit_code付きで作成→doc upsert
-      return Promise.all((items||[]).map(function(it){
+      /* ★賞与を 含む 公開も 数える★＝1人 失敗したら 返りは 今の まま すぐ 投げ、数は 残りの 便が 全部 決着するまで 残す */
+      var _bin=[], _owari=(items||[]).some(function(it){ return it && it.kind==='bonus'; }) ? _shoyoHajime('okuri') : null;
+      try{ (items||[]).forEach(function(it){ _bin.push(_hitoriKoukai(it)); }); }
+      finally{ if(_owari) _minnaKetchaku(_bin, _owari); }
+      return Promise.all(_bin).then(function(arr){ return arr.filter(Boolean); });
+    }
+    function _hitoriKoukai(it){
         return sb.from('pay_meisai_pub').select('token').eq('employee_id', it.employeeId).limit(1).then(function(r){
           var ex=(r.data&&r.data[0]);
           var pubP = ex ? Promise.resolve(ex.token)
@@ -1458,7 +1480,6 @@
             });
           });
         });
-      })).then(function(arr){ return arr.filter(Boolean); });
     }
     var pubs=mPub(), docs=mDoc(), now=new Date().toISOString(), out=[];
     (items||[]).forEach(function(it){

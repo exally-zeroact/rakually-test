@@ -713,6 +713,8 @@ jobs:
         run: node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --bu=3/3 && node kyuyo/tests/yomi-kara-2d1b-furi.test.mjs --self-test --bu=3/3
       - name: ★確定の 保存を 待つ 間に 月を 替えても Web に 出るのは 確定した 月の 紙★
         run: node kyuyo/tests/kakutei-web-tsuki.test.mjs
+      - name: ★賞与の 確定・公開・取り消しの 便を 1か所で 正しく 数える（SHOYO-OKURI-KAZU・便を 1本ずつ 握って 数える・壊しで 赤）
+        run: node kyuyo/tests/shoyo-okuri-kazu.test.mjs && node kyuyo/tests/shoyo-okuri-kazu.test.mjs --self-test
 
   test-3:
     # ★CI を 60分から 20分以下へ 割った 1本★（2026-10-30・段の 中身と 順は 変えず 続きの 段を 4つの job に 分けた）

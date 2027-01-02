@@ -3277,11 +3277,17 @@
     try{ bonusEgaku(true); }catch(e){ console.error('★止めた 後の 描き直しが 転びました★', e); return uiAlert('まだ出していません。\n'+KAKUTEI_TOME_JI.hiraki); }   /* ★黙って 止まらない★ */
     return uiAlert(naze==='naotta'?BM_NAOTTA:BM_KAWATTA);
   }
+  /* ★取り消しの 便が 飛んで いる 間は 確定と Web公開を 出さない★（SHOYO-OKURI-KAZU 決め3）＝後から 着いた 便で 取り消した 明細が また 見える。振込は 止めない。止めた＝true */
+  function bmToriMachi(gamen){
+    if(gamen==='furi' || !(window.Store&&Store.shoyoOkuri&&Store.shoyoOkuri().tori>0)) return false;
+    uiAlert('取り消しの 送信が 終わっていません。少し 待って もう一度 押してください'); return true;
+  }
   /* E＝★押した 拍の 一番 初め★に 取った _bmEgaita（欄を 外すと change→renderBonus が 書き替える・窓の 間に 法定率の 返事が 描き直す） */
   function bonusTashikame(E, gamen, dasu){
     if(_ooi) return;
     var ae=document.activeElement; if(ae && ae!==document.body && ae.blur) ae.blur();
     if(!bonusYomeru(gamen)) return;
+    if(bmToriMachi(gamen)) return;
     /* ★振込の ファイルは ここを 見ない★＝呼ぶ 前に 名前入りの 字（furiZeiTomeru・furiKeisanOchiKaku）で 止めて いる */
     var mitei=gamen==='furi'?[]:byZaiseki().filter(function(e){ if(!(byKazei(e)>0)) return false; try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
     if(mitei.length){   /* ★公開も 止める★＝源泉0円の 明細が 従業員に 届いて いた */
@@ -3301,7 +3307,7 @@
         try{ if(hyou) naze=!bmMama(E, gamen)?'kawatta':(bmKekka(hyou)!==E.ji?'naotta':null); }
         catch(e){ naze='tsushin'; console.error('★賞与を 出す 前の 比べが 転びました★', e); }
         finally{ ato=_ooiHazusu(); }   /* ★どの 終わり方でも 必ず 外す★ */
-        try{ if(!naze){ orosu(); if(bonusYomeru(gamen)) dasu(); } }
+        try{ if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }
         finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */
         if(naze) return bmTomeru(naze, gamen, hyou);
       })

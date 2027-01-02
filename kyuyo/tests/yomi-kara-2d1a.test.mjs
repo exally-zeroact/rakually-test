@@ -283,8 +283,8 @@ const WAZA = [
   ['決め5 転んだ 時に 競合の 印を 下ろさない', 'a', "      .catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); })\n      .then(orosu);", "      .then(orosu).catch(function(e){ console.error('★賞与を 出す 処理が 転びました★', e); });", /^h 出す 処理/],
   /* 決め6 */
   ['決め6 止めた 時に 覆いを 外さない', 'a', "比べが 転びました★', e); }\n        finally{ ato=_ooiHazusu(); }", "比べが 転びました★', e); }\n        finally{ if(!naze) ato=_ooiHazusu(); }", /^b 公開：前月の 給与/],
-  ['決め6 溜めた 保存を 出す 処理の 前に', 'a', 'try{ if(!naze){ orosu(); if(bonusYomeru(gamen)) dasu(); } }', 'try{ _tameOkuru(ato); ato=null; if(!naze){ orosu(); if(bonusYomeru(gamen)) dasu(); } }', /^h 公開：/],
-  ['決め6 出す 処理が 転ぶと 溜めた 保存を 出さない', 'a', 'if(bonusYomeru(gamen)) dasu(); } }\n        finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */', 'if(bonusYomeru(gamen)) dasu(); } _tameOkuru(ato); }\n        finally{ }', /^h 出す 処理/],
+  ['決め6 溜めた 保存を 出す 処理の 前に', 'a', 'try{ if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }', 'try{ _tameOkuru(ato); ato=null; if(!naze){ orosu(); if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }', /^h 公開：/],
+  ['決め6 出す 処理が 転ぶと 溜めた 保存を 出さない', 'a', 'if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } }\n        finally{ _tameOkuru(ato); }   /* ★出す 処理より 後★ */', 'if(bonusYomeru(gamen) && !bmToriMachi(gamen)) dasu(); } _tameOkuru(ato); }\n        finally{ }', /^h 出す 処理/],
   /* 月次 */
   ['月次の 公開にも 賞与の 門', 'a', "if(bon) bonusTashikame(E, 'print', dasu); else dasu(); });", "bonusTashikame(E, 'print', dasu); });", /^i 月次/],
 ];
