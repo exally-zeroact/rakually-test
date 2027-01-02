@@ -25,7 +25,8 @@ for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) {
 }
 const Y7 = '2026-07', Y6 = '2026-06', T0 = '2026-07-01T00:00:00.000Z';
 const MACHI = '確かめています', NG = '確定済みか読み込めません もう一度', MADA = '未確定', KITENAI = '保存の返事がまだ来ていません もう一度';
-const sumi = (g) => '確定済み：手取り ¥' + g, CHIGAU = '（今の欄の額と違います）', KARA = '（今の欄は空です）';
+const sumi = (g) => '確定済み：手取り ¥' + g, CHIGAU = '（今の欄の額と違います）', KARA = '（今の欄は空です。0円に直す時は 0 と入れて確定）', ZERO = '（確定すると 0円に直します）';
+const OKURI = '前の確定の送信が 終わっていません。少し 待って もう一度 押してください。終わらない時は 画面を 開き直してください';
 const J = (x) => JSON.parse(JSON.stringify(x)), S = (x) => JSON.stringify(x);
 
 /* ── 偽の 倉庫 ── */
@@ -109,7 +110,12 @@ async function hiraku(c, o = {}) {
   g.fuda = (id) => { const e = q('[data-bmieru="' + id + '"]'); return e ? e.textContent : '（無い）'; };
   g.fudaZen = () => [...win.document.querySelectorAll('[data-bmieru]')].map((e) => e.textContent).join('|');
   g.mou = () => g.osu('[data-bmieru-mou]');
-  g.kaku = () => { const b = q('[data-confirm-bonus]'); if (!b || b.disabled) throw new Error('確定が 押せない'); b.click(); };
+  /* ★確定は 倉庫を 読んでから 送る★（SHOYO-ZERO-UE）＝覆いが 外れた 拍に もう 送り始めて いる（外す のと 送るのは 同じ 拍）。送りが 始まるまで 待って 返る。門で 止まった 時は 覆いが 出ない＝すぐ 返る */
+  g.kaku = async () => { const b = q('[data-confirm-bonus]'); if (!b || b.disabled) throw new Error('確定が 押せない'); b.click(); if (!await g.matsu(() => !q('.kt-ooi'))) throw new Error('確定の 前の 読みが 終わらない'); };
+  g.mado = () => [...win.document.querySelectorAll('.ui-modal-card')].map((e) => e.textContent).join('|');
+  g.tojiru = async () => { for (let i = 0; i < 5 && q('.ui-modal-card'); i++) { q('.ui-modal-btn').click(); await sleep(5); } };
+  /* ★2本目の 門（送信中は 確定を 始めない）を 素通り させる★＝門が 無くても 便の 数と 30秒の 呼び出しが 正しいか（二重の 守り）を 見る 時だけ */
+  g.monNashi = () => { win.Store.shoyoOkuri = () => ({ okuri: 0, tori: 0 }); };
   g.osero = () => { const b = q('[data-confirm-bonus]'); return !!b && !b.disabled; };
   g.utsu = (s, v) => { const e = q(s); e.value = v; for (const n of ['input', 'change']) e.dispatchEvent(new win.Event(n, { bubbles: true })); };
   g.gaku = (id, v) => g.utsu('[data-ba="' + id + '"]', v);
@@ -148,7 +154,7 @@ const B = {
     const gaku = { a: 300000, b: 300000, d: 300000, e: 300000, f: 300000, g: 300000, i: 0, k: 300000, h: 0 };
     const g = await hiraku(makeKuchi(emps, gaku, [gyou('a', 300000), gyou('b', 250000), gyou('c', 120000), gyou('d', '30万'), gyou('e', 245000), gyou('f', 300000, { data: { confirmed: false } }),
       gyou('g', 300000, { data: { confirmed: 'false' } }), gyou('h', 90000), (() => { const x = gyou('k', 300000); delete x.data.confirmed; return x; })(), gyou('x1', 500000), gyou('x2', 500000)]));
-    const H = { a: sumi('300,000'), b: sumi('250,000') + CHIGAU, c: sumi('120,000') + KARA, h: sumi('90,000') + KARA, d: '確定済み：額が読めません', e: sumi('245,000'), f: MADA, g: MADA, i: '', k: sumi('300,000') };
+    const H = { a: sumi('300,000'), b: sumi('250,000') + CHIGAU, c: sumi('120,000') + KARA, h: sumi('90,000') + ZERO, d: '確定済み：額が読めません', e: sumi('245,000'), f: MADA, g: MADA, i: '', k: sumi('300,000') };
     const na = { a: '同じ額', b: '違う額', c: '欄が空', h: '欄が 0', d: 'net が 数でない', e: '源泉が 未定', f: 'confirmed:false の 行は 未確定', g: "confirmed:'false' の 行も", i: '行なし・額0＝無し', k: 'confirmed の 欄が 無い 古い 行＝確定' };
     for (const id of Object.keys(H)) T('M2 ' + na[id], g.fuda(id) === H[id], g.fuda(id));
     T('M2 源泉が 未定の 人が 本当に 居る（空振り止め）', /源泉が 未定/.test(g.q('#bonus-view').textContent));
@@ -193,12 +199,12 @@ const B = {
     }
   },
   async M6() {
-    const c = makeKuchi(nin('p1', 'p2', 'p3'), { p1: 300000, p2: 200000, p3: 150000 }, []); c.hozon = async (id, kaku) => (id === 'p2' ? OCHI : kaku()); const g = await hiraku(c); g.kaku(); await sleep(20); await g.sumu();
+    const c = makeKuchi(nin('p1', 'p2', 'p3'), { p1: 300000, p2: 200000, p3: 150000 }, []); c.hozon = async (id, kaku) => (id === 'p2' ? OCHI : kaku()); const g = await hiraku(c); await g.kaku(); await sleep(20); await g.sumu();
     T('M6 1人だけ 保存が 落ちる＝その人だけ 未確定', g.fuda('p1') === sumi('300,000') && g.fuda('p2') === MADA && g.fuda('p3') === sumi('150,000') && g.ji() === atama(Y7, 2, 1) && g.tk.kazu(30000) === 0, [g.fudaZen(), g.ji(), g.tk.kazu(30000)]);
     const fd = () => (g.q('#app-toast') || { textContent: '' }).textContent; await g.matsu(() => /できませんでした/.test(fd())); T('M6 今までの「1名分を保存できませんでした」も 出る', /^1名分を保存できませんでした/.test(fd()), fd()); shimeru(g);
     /* ★数は 早い return・例外でも 必ず 戻る★ */
     for (const [na, f] of [['源泉が 未定で 止まる（早い return）', (x) => { x.st.employees[0].employmentType = 'employee'; }], ['保存の 口が 無い', (x) => { x.win.Store.savePayslip = null; }], ['保存が その場で 投げる', (x) => { x.win.Store.savePayslip = () => { throw new Error('x'); }; }]]) {
-      const x = await hiraku(makeKuchi(nin('p1'), { p1: 300000 }, [])); f(x); x.kaku(); await sleep(20); await x.sumu();
+      const x = await hiraku(makeKuchi(nin('p1'), { p1: 300000 }, [])); f(x); await x.kaku(); await sleep(20); await x.sumu();
       T('M6 ' + na + '＝直ぐ 決着して「未確定」・30秒は 残らない', x.fuda('p1') === MADA && x.ji() === atama(Y7, 0, 1) && x.tk.kazu(30000) === 0 && !x.c.slips.some((s) => /^psb_/.test(s.id)), [x.fuda('p1'), x.ji(), x.tk.kazu(30000), x.c.slips.map((s) => s.id)]); shimeru(x);
     }
   },
@@ -224,25 +230,29 @@ const B = {
   },
   async M12() {
     const c = makeKuchi(nin('p1'), { p1: 300000 }, []); c.tome = []; const g = await hiraku(c); await g.matsu(() => c.tome.length === 1); const t = tome(); c.hozon = async (id, kaku) => { await t; return kaku(); };
-    g.kaku(); await sleep(20); c.tome[0].ok(); await sleep(40); const a = g.atama(); g.tsuki(Y6); await g.matsu(() => c.tome.length === 2); g.tsuki(Y7); await sleep(20); const b = g.atama();
+    await g.kaku(); await sleep(20); c.tome[0].ok(); await sleep(40); const a = g.atama(); g.tsuki(Y6); await g.matsu(() => c.tome.length === 2); g.tsuki(Y7); await sleep(20); const b = g.atama();
     c.tome[1].ok(); await sleep(20); t.ake(); await g.matsu(() => c.tome.length === 3); c.tome[2].ok(); await g.sumu();
     T('M12 押す前の 読みが 押した後に 返る・保存中に 月を 往復＝「未確定」0回', a === MACHI && b === MACHI && g.madaKai(Y7) === 0 && g.fuda('p1') === sumi('300,000') && g.ji() === atama(Y7, 1, 0), [a, b, g.madaKai(Y7), g.fuda('p1'), g.ji()]); shimeru(g);
     /* 2回 押した 時＝先の 1本が 落ちても、後の 1本が 飛んでいる 間は 言わない */
-    const d = makeKuchi(nin('p1'), { p1: 300000 }, []), t1 = tome(), t2 = tome(), L = [t1, t2]; d.hozon = async (id, kaku) => { const x = L.shift(); await x; return x === t1 ? OCHI : kaku(); }; const h = await hiraku(d); h.kaku(); await sleep(10); h.kaku(); await sleep(10);
-    const k0 = h.madaKai(); t1.ake(); await sleep(60); const m = h.atama(); t2.ake(); await sleep(10); await h.sumu();
-    T('M12 2回 押し：1本目が 落ち 2本目は 飛んでいる＝「未確定」と 言わない', m === MACHI && h.madaKai() === k0 && h.fuda('p1') === sumi('300,000'), [m, k0, h.madaKai(), h.fuda('p1')]); shimeru(h);
+    const futatsu = async (mon) => { const d = makeKuchi(nin('p1'), { p1: 300000 }, []), t1 = tome(), t2 = tome(), L = [t1, t2]; let kai = 0; d.hozon = async (id, kaku) => { kai++; const x = L.shift(); await x; return x === t1 ? OCHI : kaku(); }; const h = await hiraku(d); if (!mon) h.monNashi(); await h.kaku(); await sleep(10); await h.kaku(); await sleep(10); return { h, t1, t2, kai: () => kai }; };
+    { const { h, t1, t2, kai } = await futatsu(true), k0 = h.madaKai(), m = h.atama(), w = h.mado(), n = kai(); await sleep(60);
+      T('M12 2回 押し：1本目が 飛んでいる 間の 2回目＝始めない（窓の 字・便は 1本）・「未確定」と 言わない', m === MACHI && h.atama() === MACHI && h.fuda('p1') === '' && h.madaKai() === k0 && w.includes(OKURI) && n === 1, [m, h.atama(), h.fuda('p1'), k0, h.madaKai(), w, n]);
+      await h.tojiru(); t1.ake(); await h.matsu(() => h.atama() !== MACHI); const o = h.fuda('p1'), k1 = h.madaKai(); await h.kaku(); await sleep(60); const m2 = h.atama(), k2 = h.madaKai(), w2 = h.mado(); t2.ake(); await sleep(10); await h.sumu();
+      T('M12 1本目が 落ちて 決着＝「未確定」→押し直す＝始まり、飛んでいる 間は「未確定」と 言わず、着いたら「確定済み」', o === MADA && m2 === MACHI && k2 === k1 && h.madaKai() === k1 && w2 === '' && kai() === 2 && h.fuda('p1') === sumi('300,000'), [o, m2, k1, k2, h.madaKai(), w2, kai(), h.fuda('p1')]); shimeru(h); }
+    { const { h, t1, t2, kai } = await futatsu(false), k0 = h.madaKai(); t1.ake(); await sleep(60); const m = h.atama(); t2.ake(); await sleep(10); await h.sumu();
+      T('M12 二重の 守り（門を 素通り＝2本 飛ぶ）：1本目が 落ち 2本目は 飛んでいる＝「未確定」と 言わない', kai() === 2 && m === MACHI && h.madaKai() === k0 && h.fuda('p1') === sumi('300,000'), [kai(), m, k0, h.madaKai(), h.fuda('p1')]); shimeru(h); }
   },
   async M13() {
     const c = makeKuchi(nin('A', 'B', 'C', 'D'), { A: 300000, B: 200000, C: 150000 }, []), g = await hiraku(c), t = tome(); const mae = [g.fuda('A'), g.fuda('B'), g.fuda('C'), g.fuda('D')].join();
     c.hozon = async (id, kaku) => { if (id === 'A') { await t; return kaku(); } return id === 'B' ? OCHI : kaku(); };
-    g.kaku(); const sugu = [g.atama(), g.fudaZen()]; await sleep(60); const mada = [g.atama(), g.fudaZen()];
-    T('M13 「未確定」の 所で 3人を 確定＝直後は 札が 全部 空', mae === '未確定,未確定,未確定,' && sugu.join() === MACHI + ',|||' && mada.join() === MACHI + ',|||', [mae, sugu, mada]);
+    await g.kaku(); const sugu = [g.atama(), g.fudaZen()]; await sleep(60); const mada = [g.atama(), g.fudaZen()];
+    T('M13 「未確定」の 所で 3人を 確定＝送りが 始まった 直後は 札が 全部 空', mae === '未確定,未確定,未確定,' && sugu.join() === MACHI + ',|||' && mada.join() === MACHI + ',|||', [mae, sugu, mada]);
     const n = g.tk.narasu(30000); await sleep(10); await g.sumu();
     T('M13 30秒＝A・B 未確定／C 確定済み・頭に「返事がまだ来ていません」', n === 1 && g.fuda('A') === MADA && g.fuda('B') === MADA && g.fuda('C') === sumi('150,000') && g.fuda('D') === '' && g.ji() === atama(Y7, 1, 2) + KITENAI, [n, g.fudaZen(), g.ji()]);
     g.gaku('D', '90000'); await sleep(10); T('M13 30秒後に 額を 打った D＝未確定', g.fuda('D') === MADA && g.ji() === atama(Y7, 1, 3) + KITENAI, [g.fuda('D'), g.ji()]);
     const y = c.yomiKai; g.mou(); await sleep(10); await g.sumu(); T('M13 頭の［もう一度］＝読み直す・字は 残る', c.yomiKai === y + 1 && g.ji() === atama(Y7, 1, 3) + KITENAI, [c.yomiKai - y, g.ji()]);
     t.ake(); await g.matsu(() => g.fuda('A') !== MADA && g.atama() !== MACHI); T('M13 後で A が 入る＝「確定済み」・頭の 字が 消える', g.fuda('A') === sumi('300,000') && g.ji() === atama(Y7, 2, 2), [g.fuda('A'), g.ji()]); shimeru(g);
-    const d = makeKuchi(nin('A'), { A: 300000 }, []), h = await hiraku(d); d.hozon = () => new Promise(() => {}); h.kaku(); h.tk.narasu(30000); await sleep(10); await h.sumu(); h.gaku('A', ''); await sleep(10);
+    const d = makeKuchi(nin('A'), { A: 300000 }, []), h = await hiraku(d); d.hozon = () => new Promise(() => {}); await h.kaku(); h.tk.narasu(30000); await sleep(10); await h.sumu(); h.gaku('A', ''); await sleep(10);
     T('M13 全部0でも 返事待ちの 字は 出す', h.ji() === atama(Y7, 0, 0) + KITENAI, h.ji()); shimeru(h);
   },
   async M14() {
@@ -254,13 +264,13 @@ const B = {
   },
   async M15() {
     const c = makeKuchi(nin('p1'), { p1: 300000 }, [], { payDay: '' }), g = await hiraku(c), t = tome(); c.hozon = async (id, kaku) => { await t; return kaku(); };
-    g.kaku(); g.furi(); await sleep(20); const y = c.yomiKai; t.ake(); await sleep(40); const y2 = c.yomiKai; g.modoru(); await sleep(10); await g.sumu();
+    await g.kaku(); g.furi(); await sleep(20); const y = c.yomiKai; t.ake(); await sleep(40); const y2 = c.yomiKai; g.modoru(); await sleep(10); await g.sumu();
     T('M15 確定→振込の 画面→決着→［支給日を 入れる］で 戻る＝字が 出る（出ていない 間は 読まない）', y === y2 && g.fuda('p1') === sumi('300,000') && g.ji() === atama(Y7, 1, 0), [y, y2, g.fuda('p1'), g.ji()]); shimeru(g);
   },
   async M16() {
     for (const jun of ['先から', '後から']) {
       const c = makeKuchi(nin('p1'), { p1: 300000 }, [gyou('p1', 111000, { ym: Y6 })]), g = await hiraku(c), y0 = g.st.bonus.payYm; c.tome = []; const t = tome(); c.hozon = async (id, kaku) => { await t; return kaku(); };
-      g.kaku(); await sleep(10); for (const ym of [Y6, Y7, Y6]) { g.tsuki(ym); await sleep(15); } t.ake(); await sleep(20);
+      await g.kaku(); await sleep(10); for (const ym of [Y6, Y7, Y6]) { g.tsuki(ym); await sleep(15); } t.ake(); await sleep(20);
       for (let i = 0; i < 20 && c.tome.length; i++) { const x = jun === '先から' ? c.tome.shift() : c.tome.pop(); x.ok(); await sleep(15); }
       const a = [g.fuda('p1'), g.ji()]; g.tsuki(Y7); await sleep(15); for (let i = 0; i < 20 && c.tome.length; i++) { c.tome.shift().ok(); await sleep(15); }
       T('M16 7月を 確定→6→7→6月（返事は ' + jun + '）＝最後に 字が 出る', y0 === '' && g.st.bonus.payYm === '' && a[0] === sumi('111,000') + CHIGAU && a[1] === atama(Y6, 1, 0) && g.fuda('p1') === sumi('300,000') && g.ji() === atama(Y7, 1, 0), [y0, a, g.fuda('p1'), g.ji()]); shimeru(g);
@@ -279,17 +289,20 @@ const B = {
     T('M17 読みの 失敗の 後に 額を 打つ＝読み直さず 失敗の 字の まま', n === 1 && c.yomiKai === 1 && g.atama() === NG && g.fuda('p1') === '', [n, c.yomiKai, g.atama()]); shimeru(g);
   },
   async M18() {
-    const c = makeKuchi(nin('p1'), { p1: 300000 }, [gyou('p1', 300000)]), g = await hiraku(c); c.hozon = () => new Promise(() => {}); g.gaku('p1', '350000'); const a = g.fuda('p1'); g.kaku(); const b = g.fuda('p1'); g.tk.narasu(30000); await sleep(10); await g.sumu();
+    const c = makeKuchi(nin('p1'), { p1: 300000 }, [gyou('p1', 300000)]), g = await hiraku(c); c.hozon = () => new Promise(() => {}); g.gaku('p1', '350000'); const a = g.fuda('p1'); await g.kaku(); const b = g.fuda('p1'); g.tk.narasu(30000); await sleep(10); await g.sumu();
     T('M18 確定済みの 額を 直して 押し直し・返事なし＝「確定済み ¥旧（違います）」＋頭の 字', a === sumi('300,000') + CHIGAU && b === '' && g.fuda('p1') === sumi('300,000') + CHIGAU && g.ji() === atama(Y7, 1, 0) + KITENAI, [a, b, g.fuda('p1'), g.ji()]); shimeru(g);
   },
   async M19() {
     for (const [na, f] of [['止める', (x) => x], ['戻す', (x) => x - 3600e3]]) {
-      const c = makeKuchi(nin('p1'), { p1: 300000 }, []), g = await hiraku(c); c.hozon = () => new Promise(() => {}); const ima = Date.now(); g.win.Date.now = () => ima; g.kaku(); g.win.Date.now = () => f(ima); await sleep(20); const a = g.atama(); g.tk.narasu(30000); await sleep(10); await g.sumu();
+      const c = makeKuchi(nin('p1'), { p1: 300000 }, []), g = await hiraku(c); c.hozon = () => new Promise(() => {}); const ima = Date.now(); g.win.Date.now = () => ima; await g.kaku(); g.win.Date.now = () => f(ima); await sleep(20); const a = g.atama(); g.tk.narasu(30000); await sleep(10); await g.sumu();
       T('M19 返事なし・時計を ' + na + '＝30秒の 呼び出しで 抜け、字と［もう一度］', a === MACHI && g.fuda('p1') === MADA && g.ji() === atama(Y7, 0, 1) + KITENAI && !!g.q('[data-bmieru-mou]'), [a, g.fuda('p1'), g.ji()]); shimeru(g);
     }
-    const c = makeKuchi(nin('p1'), { p1: 300000 }, []), g = await hiraku(c); c.hozon = () => new Promise(() => {}); g.kaku(); const n1 = g.tk.kazu(30000); g.kaku(); const n2 = g.tk.kazu(30000); g.tk.narasu(30000); await sleep(10); await g.sumu(); const a = g.ji();
+    { const c = makeKuchi(nin('p1'), { p1: 300000 }, []), g = await hiraku(c); let kai = 0; c.hozon = () => { kai++; return new Promise(() => {}); }; await g.kaku(); const n1 = g.tk.kazu(30000); await g.kaku(); const n2 = g.tk.kazu(30000), w1 = g.mado(); await g.tojiru(); g.tk.narasu(30000); await sleep(10); await g.sumu(); const a = g.ji(); await g.kaku(); await sleep(20);
+      T('M19 返事なしの まま 押し直す（30秒の 前も 後も）＝始めない・窓の 字・呼び出しは 増えず、30秒の 後の 字は 残る', n1 === 1 && n2 === 1 && g.tk.kazu(30000) === 0 && kai === 1 && w1.includes(OKURI) && g.mado().includes(OKURI) && a === atama(Y7, 0, 1) + KITENAI && g.ji() === a, [n1, n2, g.tk.kazu(30000), kai, w1, g.mado(), a, g.ji()]); shimeru(g); }
+    /* 二重の 守り＝門を 素通り しても 30秒の 呼び出しは 1つ */
+    const c = makeKuchi(nin('p1'), { p1: 300000 }, []), g = await hiraku(c); g.monNashi(); c.hozon = () => new Promise(() => {}); await g.kaku(); const n1 = g.tk.kazu(30000); await g.kaku(); const n2 = g.tk.kazu(30000); g.tk.narasu(30000); await sleep(10); await g.sumu(); const a = g.ji();
     T('M19 30秒の 前に 押し直す＝新しい 30秒だけ（呼び出しは 1つ）', n1 === 1 && n2 === 1 && a === atama(Y7, 0, 1) + KITENAI, [n1, n2, a]);
-    g.kaku(); await sleep(60); const b = g.atama(); T('M19 30秒の 後に 押し直す＝旗を 下ろして また「確かめています」', b === MACHI && g.fuda('p1') === '' && g.tk.kazu(30000) === 1, [b, g.fuda('p1'), g.tk.kazu(30000)]); shimeru(g);
+    await g.kaku(); await sleep(60); const b = g.atama(); T('M19 30秒の 後に 押し直す＝旗を 下ろして また「確かめています」', b === MACHI && g.fuda('p1') === '' && g.tk.kazu(30000) === 1, [b, g.fuda('p1'), g.tk.kazu(30000)]); shimeru(g);
   },
   async M20() {   /* ITAKU-RITSU：業務委託は 税額表を 引かない＝率が 無い */
     const g = await hiraku(makeKuchi([hito('p1'), hito('e', { employmentType: 'employee' })], { p1: 300000, e: 200000 }, [gyou('e', 220000, { kind: 'monthly', ym: Y6, data: { kazei: 220000 } })]));

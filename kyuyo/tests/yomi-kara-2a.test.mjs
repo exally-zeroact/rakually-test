@@ -117,6 +117,7 @@ async function gamen(src, o) {
 }
 const ZENBU_DENAI = ['確定：出ない・灰・字', 'Web公開：出ない・字', '明細Excel：出ない・字', 'PDF：出ない・灰・字', '全銀：出ない・灰・字', '振込Excel：出ない・灰・字'];
 const ZENBU_DERU = ['確定：★出た★', 'Web公開：★出た★', '明細Excel：★出た★', 'PDF：★出た★', '全銀：★出た★', '振込Excel：★出た★'];
+const KAKU_TOME = 'まだ出していません。\n通信を確かめて、もう一度押してください';   /* 確定は 押した 後に 必ず 倉庫を 読む（SHOYO-ZERO-UE） */
 
 async function zenbu(src, dake) {
   const aka = []; let kazu = 0;
@@ -194,7 +195,10 @@ async function zenbu(src, dake) {
   await T('g 追加支給だけの 人も 止まる（6つとも 出ない）', bO({ emps: [hito('K'), hito('L')], bonus: SHOYO('2026-12', { K: { amount: '', prevAfter: '', ytd: '', addShikyu: [{ label: '特別', value: '100000', hikazei: false }] }, L: { amount: '500000', prevAfter: '200000', ytd: '0' } }), slip: async () => ERR() }), async (x) => { eq(await x.deguchi(), ZENBU_DENAI); eq(x.zero(), '0,0,0,0,0,0'); });
   await T('g 前月だけ 空・累計は 手で 入れた 人も 止まる', bO({ bonus: SHOYO('2026-12', { K: { amount: '500000', prevAfter: '', ytd: '0' } }), slip: async () => ERR() }), async (x) => { eq(await x.deguchi(), ZENBU_DENAI); });
   await T('g 非課税の 追加支給だけ・業務委託・0人＝字を 出さない', bO({ emps: [hito('K'), hito('G', { employmentType: 'contractor' })], bonus: SHOYO('2026-12', { K: { amount: '', addShikyu: [{ label: '寸志', value: '9000', hikazei: true }] }, G: { amount: '300000' } }), slip: async () => ERR() }), async (x) => { x.nyuryoku(); await x.owatta(); eq(x.yomijiZen(), ''); ok(/¥300,000/.test([...x.d.querySelectorAll('.acc-net')].map((e) => e.textContent).join()), '業務委託の 手取り'); ok(!x.q('[data-confirm-bonus]').disabled, '業務委託だけの 会社が 止まる'); x.st.bonus.byEmp = {}; x.nyuryoku(); await x.owatta(); eq(x.yomijiZen(), ''); ok(!/未取得です|赤い箱/.test(x.ji('#bonus-view')), '額が 空の 人に 赤い箱'); });
-  await T('g 両方 手で 入れた 人だけの 会社＝読めなくても 計算が 出て 6つとも 出る', bO({ bonus: SHOYO('2026-12', { K: { amount: '500000', prevAfter: '200000', ytd: '0' } }), slip: async () => ERR() }), async (x) => { eq(await x.deguchi(), ZENBU_DERU); eq(x.deta.hozon[0].data.net, 409130); });
+  await T('g 両方 手で 入れた 人だけの 会社＝読めなくても 計算が 出る・確定だけ 止まり（1行も 書かない）他の 5つは 出る→読めれば 確定も 出る', bO({ bonus: SHOYO('2026-12', { K: { amount: '500000', prevAfter: '200000', ytd: '0' } }), slip: async () => ERR() }), async (x) => {
+    eq(await x.deguchi(), ['確定：出ない', ...ZENBU_DERU.slice(1)]); eq(x.deta.hozon.length, 0, '書いた 行'); x.nyuryoku(); await x.owatta(); eq(x.gyou('差引支給額'), '¥409,130'); ok(!x.q('[data-confirm-bonus]').disabled, '確定が 灰色');
+    const w = x.deta.web; x.osu('[data-confirm-bonus]'); await x.matsu(() => x.modal(), '止めの 窓'); await machi(30); ok(x.modal().includes(KAKU_TOME), x.modal()); eq([x.deta.hozon.length, x.deta.web], [0, w]); await x.tojiru();
+    x.k.slip = null; x.osu('[data-confirm-bonus]'); await x.matsu(() => x.deta.hozon.length, '読めた 後の 確定・' + x.modal()); await machi(30); eq(x.deta.hozon.map((h) => [h.id, h.data.net]), [['K', 409130]]); });
   await T('g 読めた上で 前月の 行が 無い 人（noPrev）＝今まで通り 赤い箱・確定できない', bO({ slips: [] }), async (x) => { x.nyuryoku(); await x.matsu(() => /未取得です/.test(x.ji('#bonus-view')), '赤い箱'); ok(x.q('[data-confirm-bonus]').disabled, '確定が 押せる'); ok(/1名の 源泉が 決まっていません/.test(x.ji('[data-confirm-bonus]')), x.ji('[data-confirm-bonus]')); eq(x.ji('#bonus-view .acc-net'), '源泉が 未定'); eq(x.gyou('健康保険'), '¥25,200'); });
   await T('g 端末だけの 道（口 null）＝計算が 出る・控えが 壊れて いれば 読めない', bO({ kuchiNashi: true }), async (x) => { x.w.localStorage.setItem('payslip_payslips_v1', JSON.stringify([ps('2026-11', 'K', 200000)])); const KEY = Object.keys({ ...x.w.localStorage }); x.nyuryoku(); await x.owatta();
     const key = (src.s.match(/PS_KEY\s*=\s*'([^']+)'/) || [])[1]; ok(key, 'PS_KEY が 見つからない ' + KEY); x.w.localStorage.setItem(key, JSON.stringify([ps('2026-11', 'K', 200000)])); x.nyuryoku(); await x.matsu(() => x.gyou('源泉所得税') === '¥17,420', x.gyou('源泉所得税'));

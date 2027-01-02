@@ -717,6 +717,8 @@ jobs:
         run: node kyuyo/tests/shoyo-okuri-kazu.test.mjs && node kyuyo/tests/shoyo-okuri-kazu.test.mjs --self-test
       - name: ★賞与額 0円・追加支給だけの 人が 確定・振込・届から 落ちない（SHOYO-ZERO・手計算の 正解・口ごとの 壊しで 赤）
         run: node kyuyo/tests/shoyo-zero.test.mjs && node kyuyo/tests/shoyo-zero.test.mjs --self-test
+      - name: ★0円に 直して 確定し直した 人の 前の 賞与の 行が 残らない（SHOYO-ZERO-UE・2組払いの 空の 人は 触らない・壊しで 赤）
+        run: node kyuyo/tests/shoyo-zero-ue.test.mjs && node kyuyo/tests/shoyo-zero-ue.test.mjs --self-test
 
   test-3:
     # ★CI を 60分から 20分以下へ 割った 1本★（2026-10-30・段の 中身と 順は 変えず 続きの 段を 4つの job に 分けた）
