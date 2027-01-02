@@ -62,13 +62,14 @@ async function hiraku(te, o = {}) {   /* te＝'タッチ' か 'マウス' */
   await p.evaluate(() => {
     const d = window.__deta = { kaku: [], zen: [], pdf: [] }; window.__yomi = []; 
     Store.kakuKuchi = () => 'u1'; Store.bonusKakuteiOf = async () => ({ uid: 'u1', rows: [] });
-    Store.getPayslipsTashika = () => new Promise((ok, ng) => { window.__yomi.push({ ok, ng }); });
+    /* ★出す 前の 確かめの 読み（覆いが 出て いる 間・YOMI-KARA-2D-1a）は 直ぐ 同じ 行を 返す★＝握るのは 画面の 読みだけ。門まで 進んだ 押しは 必ず 数に 出る */
+    Store.getPayslipsTashika = () => (document.querySelector('.kt-ooi') && window.__saigo) ? Promise.resolve(JSON.parse(JSON.stringify(window.__saigo))) : new Promise((ok, ng) => { window.__yomi.push({ ok, ng }); });
     Store.savePayslip = async (ym, id, data, kind) => { if (kind === 'bonus') d.kaku.push(data.net); return { ok: true }; };
     Store.publishMeisai = async () => {}; Store.listMeisaiPub = async () => [];
     window.FileOut = { deliver: async (b) => { d.zen.push(String.fromCharCode(...new Uint8Array(b))); }, sharePdf: async () => ({}) };
     window.html2canvas = async (el) => { d.pdf.push(el.textContent); return { width: 794, height: 600, toDataURL: () => 'data:image/jpeg;base64,xx' }; };
     window.jspdf = { jsPDF: function () { this.addPage = this.addImage = this.save = () => {}; this.output = () => new Blob(['x']); } };
-    window.__kaesu = (rows) => { const y = window.__yomi[window.__yomi.length - 1]; if (!y) throw new Error('読みが 始まって いない'); if (rows) y.ok(rows); else y.ng(new Error('わざと')); };
+    window.__kaesu = (rows) => { const y = window.__yomi[window.__yomi.length - 1]; if (!y) throw new Error('読みが 始まって いない'); window.__saigo = rows || null; if (rows) y.ok(rows); else y.ng(new Error('わざと')); };
     /* ★app.js の 後に 繋ぐ★＝押し始めの 番号を 控えた 直後に 返事が 着く 形（WebKit の タッチ用） */
     window.addEventListener('pointerdown', () => { const f = window.__oshiDe; window.__oshiDe = null; if (!f) return; window.__owari = false; window.__clickMae = null; window.__kaesu(f); (async () => { for (let i = 0; i < 12; i++) await null; window.__owari = true; })(); }, true);
     window.addEventListener('click', () => { if (window.__clickMae === null) window.__clickMae = window.__owari; }, true);   /* click の 時に 描き直しが 済んで いたか */
