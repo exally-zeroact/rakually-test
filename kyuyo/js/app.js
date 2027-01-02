@@ -315,7 +315,7 @@
   /* ★金額が 1人も 無い 月は 出さない★（差分 taiketsu 任意1・司さん 11-04「いちいち出すなや」）＝作りたての 支給日は 空なので 賞与を 払わない 月に 開くだけで 出ていた。
      金額は state.bonus.byEmp を 直に 読む（bonusEntry は 読むと 書き足す）。追加支給だけの 賞与も 数える。 */
   function bonusPayDayEmptyWarn(){ var v=String((state.bonus&&state.bonus.payDay)||'').trim(); if(v) return '';
-    var be=(state.bonus&&state.bonus.byEmp)||{}, aru=Object.keys(be).some(function(id){ var en=be[id]||{}; return num(en.amount)>0 || (en.addShikyu||[]).some(function(it){ return num(it&&it.value)>0; }); });
+    var be=(state.bonus&&state.bonus.byEmp)||{}, aru=Object.keys(be).some(function(id){ return shoyoAru({id:id}); });
     if(!aru) return '';
     return '<div class="cr-warn" style="margin:0 0 10px">⚠ 賞与の 支給日が 空です。賞与の 紙・Excel・Web明細の <b>支給日は 空欄</b>で 出ます。入力 ▸ 賞与 の「支給日」に 入れてください（賞与支払届・振込にも 要ります）。</div>'; }
   /* ★過去の残業履歴(36協定の複数月/年チェックの材料)が 読めなかった時だけ 出す警告（2026-10-08 (a)3）★
@@ -2890,6 +2890,8 @@
   function byKaku(doko){ bonusYomu(); if(doko) _egaita[doko]=byBan(); }
   /* 課税の 総額（賞与額＋課税の 追加支給） */
   function byKazei(e){ var en=bonusEntry(e); return num(en.amount)+en.addShikyu.reduce(function(a,it){ return a+(it.hikazei?0:num(it.value)); },0); }
+  /* ★賞与を 払う 人★（SHOYO-ZERO）＝賞与額か 追加支給（非課税も）が 在る。振込は この 判じ、確定・届は 課税の byKazei。bonusEntry は 読むと 書き足すので 直に 読む */
+  function shoyoAru(e){ var en=((state.bonus&&state.bonus.byEmp)||{})[e.id]||{}; return num(en.amount)>0 || (en.addShikyu||[]).some(function(it){ return num(it&&it.value)>0; }); }
   function byKara(v){ return v==null||v===''; }
   /* ★未定の 人★＝読めて いないのに、前月か 累計を 手で 入れて いない（業務委託は 控除が 無い＝未定に ならない） */
   function byIru(e){ if(e.employmentType==='contractor' || !(byKazei(e)>0)) return false; var en=bonusEntry(e); return byKara(en.prevAfter)||byKara(en.ytd); }   /* 倉庫の 読みが 額に 要る 人 */
@@ -3061,7 +3063,7 @@
       +'<div class="hint" data-bmieru-atama></div>'   /* 確定済み／未確定の 頭（字は mieru が 入れる） */
       +'</div>';
     var cards=state.employees.filter(function(e){return isActiveInMonth(e,ym);}).map(function(e){
-      var c=computeBonus(e), en=bonusEntry(e);
+      var c=computeBonus(e), en=bonusEntry(e), teMitei=c.taxMitei && !(shoyoAru(e) && !(byKazei(e)>0));   /* 非課税だけの 人は 源泉が 要らない＝手取りを 出す */
       var YM='—', gk=function(v){ return c.yomiMae?YM:yen(v); };   /* ★読めて いない 人の 所に 額を 出さない★ */
       var prevBox = (c.yomiMitei||c.prevMi)
         ? '<div style="font-size:11px;color:#4b6b58;margin:5px 0">前月の給与: <b>'+YM+'</b> <input class="finput num" data-bp="'+e.id+'" inputmode="numeric" value="'+attr(en.prevAfter)+'" placeholder="上書き" style="width:100px;margin-left:6px"></div>'
@@ -3094,10 +3096,10 @@
         +'<div class="addcustom"><input class="finput ac-inp" data-bkaddl="'+e.id+'" list="dl-bonus-kojo" placeholder="例：親睦会費・貸付金返済"><button class="btn-ghost" data-bkadd="'+e.id+'" style="padding:9px 12px">＋控除</button></div>';
       var addSLines=(c.addShikyu||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'追加支給')+(it.hikazei?'（非課税）':'')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
       var addKLines=(c.addKojo||[]).map(function(it){ return '<div class="calc-line"><span>'+esc(it.label||'控除')+'</span><span class="v">'+yen(it.value)+'</span></div>'; }).join('');
-      return '<div class="acc icard'+(num(en.amount)>0?' open':'')+'">'
+      return '<div class="acc icard'+(shoyoAru(e)?' open':'')+'">'
         +'<div class="ic-top"><span class="acc-nm">'+esc(e.name)+'</span><span class="acc-net"'
-          +((c.taxMitei&&!c.yomiMae)?' style="color:#C0392B;font-size:12px"':'')+'>'
-          +(c.yomiMae?YM:c.taxMitei?'源泉が 未定':yen(c.net))+'</span></div>'
+          +((teMitei&&!c.yomiMae)?' style="color:#C0392B;font-size:12px"':'')+'>'
+          +(c.yomiMae?YM:teMitei?'源泉が 未定':yen(c.net))+'</span></div>'
         +'<div style="padding:0 12px 12px">'
         +'<div class="hint" data-bmieru="'+attr(e.id)+'"></div>'
         +'<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="font-size:12px;color:#2E7D54;font-weight:700;min-width:54px">賞与額</span><input class="finput num" data-ba="'+e.id+'" inputmode="numeric" value="'+attr(en.amount)+'" placeholder="円" style="flex:1"></div>'
@@ -3122,7 +3124,7 @@
              ⇒ ★決まっていない事を 数字で 言わない★（[[feedback_never_say_zero_when_you_dont_have_it]]） */
           +(c.yomiMae
             ? '<div class="calc-line net tot"><span>差引支給額（手取り）</span><span class="v">'+YM+'</span></div></div>'
-            : c.taxMitei
+            : teMitei
             ? '<div class="calc-line net tot"><span>差引支給額（手取り）</span><span class="v" style="color:#C0392B">まだ 出せません</span></div>'
               +'<div class="hint" style="margin:6px 0 0;color:#C0392B">'
               +(c.szMissing
@@ -3134,13 +3136,13 @@
             : '<div class="calc-line net tot"><span>差引支給額（手取り）</span><span class="v">'+yen(c.net)+'</span></div></div>')
         +'</div></div>';
     }).join('');
-    var anyBonus=state.employees.some(function(e){ return isActiveInMonth(e,ym) && num(bonusEntry(e).amount)>0; });
+    var anyBonus=byZaiseki().some(function(e){ return byKazei(e)>0; });
     /* ★源泉が 決まっていない人が 居たら 確定させない★（司さん 2026-09-06 の 押し込みで 実測）
        ＝前月給与（社保後）が 無いと 賞与の 源泉の 率が 出ない（国税庁 算出率表）。
          そのまま 確定すると ★源泉0の 賞与が 年調と 賃金台帳に 入る★＝あとで 全部 狂う。
        ★押せない時は 理由を ボタンの 中に 出す★（黙って 無反応に しない）。 */
     var _machiNin = state.employees.filter(function(e){ return isActiveInMonth(e,ym); })
-      .filter(function(e){ var cc=computeBonus(e); return cc.taxMitei && (bonusEntry(e).amount>0); });
+      .filter(function(e){ return !!zeiWake(e,computeBonus(e)); });
     var _machi = _machiNin.length;
     /* ★倉庫の 答えが 来るまで／つながらない 間は 賞与も 確定させない★（2026-10-14 taiketsu）
        前は 月次（soukoTomeru）だけ 止め、賞与は 押せた＝明細は 読めない 間 書かれず（件1）、札は「年調・台帳に反映」と 逆を 言い、
@@ -3202,12 +3204,11 @@
   }
   /* 人の 札（決め5）。返り＝{ k:'sumi'|'mada'|'', html } */
   function bmFuda(e, gyou){
-    var gaku=num(bonusEntry(e).amount);
-    if(!gyou) return gaku>0 ? { k:'mada', html:'未確定' } : { k:'', html:'' };
+    if(!gyou) return byKazei(e)>0 ? { k:'mada', html:'未確定' } : { k:'', html:'' };
     var net=gyou.data&&gyou.data.net, tsuki='';
     if(typeof net!=='number' || !isFinite(net)) return { k:'sumi', html:'確定済み：額が読めません' };
-    if(!(gaku>0)) tsuki='（今の欄は空です）';
-    else { var c=computeBonus(e); if(!c.taxMitei && !c.yomiMitei && c.net!==net) tsuki='（今の欄の額と違います）'; }
+    if(!shoyoAru(e)) tsuki='（今の欄は空です）';
+    else { var c=computeBonus(e); if(!zeiWake(e,c) && !c.yomiMitei && c.net!==net) tsuki='（今の欄の額と違います）'; }
     return { k:'sumi', html:'確定済み：手取り '+yen(net)+(tsuki?'<span class="kugiri">'+tsuki+'</span>':'') };
   }
   /* ★出す所は ここ 1つ★＝字だけ 差し替える（renderBonus を 呼ばない＝打ちかけの 欄を 消さない）。上から 先に 当たる 1つ（決め3） */
@@ -3323,11 +3324,11 @@
     /* ★確定の門を save層にも置く（ボタンの disabled 1枚に頼らない・「門は引き継がれない」）★（2026-10-08 (a)2）
        源泉/社保が 未定(taxMitei=前月給与待ち／計算部品(ShoyoZei)が無い／特例月額表)の人が 1人でも 居たら、
        0社保0税の 賞与が 年調・賃金台帳に 混入するので ★保存しない★（司さん原則＝計算できないなら 止めて警告）。 */
-    var _machi=state.employees.filter(function(e){ return isActiveInMonth(e,ym) && num(bonusEntry(e).amount)>0; })
+    var _machi=state.employees.filter(function(e){ return isActiveInMonth(e,ym) && byKazei(e)>0; })
       .filter(function(e){ try{ return computeBonus(e).taxMitei; }catch(_){ return true; } });
     if(_machi.length){ uiAlert(bmMiteiJi(_machi.length)+BM_KAKUTEI_ATO,'確定できません'); return Promise.resolve(yaku); }
     state.employees.filter(function(e){ return isActiveInMonth(e,ym); }).forEach(function(e){
-      var en=bonusEntry(e); if(num(en.amount)<=0) return;
+      if(!(byKazei(e)>0)) return;
       try{ var c=computeBonus(e); var si=c.si||{};
         var shikyu=[{label:'賞与',value:c.bonus,hikazei:false}]; (c.addShikyu||[]).forEach(function(it){ shikyu.push({label:it.label||'追加支給',value:it.value,hikazei:!!it.hikazei}); }); // 課税/非課税を保持=年調の課税集計が正確に
         yaku.push(Store.savePayslip(ym, e.id, { name:e.name, shikyuTotal:c.totalGross, kazei:c.base, net:c.net,
@@ -3355,7 +3356,7 @@
   function seiriNoOf(x){ return (x && x.emp && x.emp.hokenshaNo) || ''; }
   function bonusHarauRows(){
     var ym=bonusYmOf(), payDay=String((state.bonus&&state.bonus.payDay)||'').trim();
-    return state.employees.filter(function(e){ return isActiveInMonth(e,ym) && num(bonusEntry(e).amount)>0; }).map(function(e){
+    return state.employees.filter(function(e){ return isActiveInMonth(e,ym) && byKazei(e)>0; }).map(function(e){
       var c=computeBonus(e), si=c.si||{}, tsuka=num(c.base), en=bonusEntry(e); // 社保対象賞与=課税賞与総額
       var notes=[]; if(!payDay)notes.push('賞与支払日を入力してください'); if(isOver70(e,ym+'-01'))notes.push('70歳以上'); if(c.yomiMitei)notes.push('健保 年573万上限は未確認'); else if(c.si.kenpoBase<si.hyojun)notes.push('健保 年573万上限'); if(c.si.koseiBase<si.hyojun)notes.push('厚年 150万上限');
       // 賞与支払年月日は様式で年月日必須=支払日未入力なら空にして要入力(月だけの値を出さない)
@@ -5334,8 +5335,7 @@
     if(!t7){ if(bonus) return 'hazusu'; if(r7 && ym>r7) return 'hazusu'; }
     else {
       if(bonus){
-        var b=state.bonus&&state.bonus.byEmp&&state.bonus.byEmp[e.id];
-        if(!(b && num(b.amount)>0)) return 'hazusu';
+        if(!shoyoAru(e)) return 'hazusu';
         /* ★「退職にする」を 押した 月の 後なのに 退職日が 先＝どちらが 本当か 決められない＝名指しで 止める（月次と 同じ）★
            （司さんの 決め 2026-10-24・本番前 taiketsu S1＝退職日が 書き違いなら 辞めた 人に 賞与が 出る） */
         if(e.retired && r7 && ym>r7) return 'tomeru';
@@ -5368,7 +5368,7 @@
       var tk=taishokuKubun(e,ym,bonus); if(tk==='ireru') return true; if(tk) return false;
       if(!isActiveInMonth(e,ym) || e.retired) return false;
       /* ★賞与は「賞与を もらう人」だけ★（金額が 入っていない人は 振込に 出さない） */
-      return bonus ? (num(bonusEntry(e).amount)>0) : true;
+      return bonus ? shoyoAru(e) : true;
     }).map(function(e){
       /* ★計算が 転んだ人を 黙って 落とさない★（2026-10-03・⑧a）
          ＝前は `catch(_){}` で net=0 に し、呼ぶ側が amount>0 で 絞る＝★compute が 転んだ人が
@@ -5379,7 +5379,7 @@
          既存の furiKeisanOchiKaku が「作らず 止めて警告」する（司さん 2026-10-04 原則）。
          ★源泉が 未定(taxMitei)の 人も 同じ★（FURI-MITEI 2027-01-02）＝前月の給与が 無い 人が 源泉0円の まま 銀行へ 出て いた。訳は zeiMitei で 持ち回る。 */
       var net=0, keisanOchi=false, yomiMi=false, zeiMitei=''; try{ if(bonus){ var _cb=computeBonus(e); net=_cb.net; yomiMi=_cb.yomiMitei; if(_cb.szMissing||yomiMi) keisanOchi=true;
-        if(_cb.taxMitei && !yomiMi){ keisanOchi=true; zeiMitei=(_cb.noPrev && !_cb.szMissing)?'zengetsu':'buhin'; } } else { net=compute(e).net; } }catch(_){ keisanOchi=true; }
+        if(!yomiMi && (zeiMitei=zeiWake(e,_cb))) keisanOchi=true; } else { net=compute(e).net; } }catch(_){ keisanOchi=true; }
       /* ★㉔（2026-11-09）★ 月の 金額が 読めない 人・差引が 数で ない（Infinity/NaN）人も 計算落ち＝作らず 名指し（司さん 10-04 原則） */
       var yomenai=!bonus && yomenaiOf(e).length>0;
       if(yomenai || !isFinite(net)) keisanOchi=true;
@@ -5595,7 +5595,7 @@
     if(taiTomeru.length){
       var ttn=taiTomeru.map(function(e){ return esc(e.name||'（名前なし）'); });
       var ttwho=ttn.length<=3?ttn.join('・'):(ttn.slice(0,3).join('・')+'ほか'+(ttn.length-3)+'名');
-      listHTML+='<div class="cr-warn" style="margin:0 0 8px;color:#C0392B">⚠ <b>'+ttwho+'</b> は 退職の 扱いが 決められないので 振込に 入れていません（'+(furiMode()==='bonus'?'賞与の 支給日より 前に 退職した 人（または 支給日・退職日が 年-月-日 で 読めない／支給日が 支給月と 違う 月）に 賞与の 金額が 入っています。支給日に 在籍して いれば 振込に 入ります。日付を 直すか、払わない 時は 金額を 空に すると 振込と 賞与支払届から 外れます（「賞与を確定」の 前なら 年末調整・賃金台帳からも）。「退職にする」を 押した 月が 支給月より 前なのに 退職日が 後の 人は、退職日か「復帰させる」→「退職にする」で 合わせれば':'「退職にする」を 押した 月と 退職日が 合いません。退職日が 正しければ 退職日の 月を 開いて「復帰させる」→「退職にする」を 押し直す、間違いなら 退職日を 直せば')+' 作れます）</div>';
+      listHTML+='<div class="cr-warn" style="margin:0 0 8px;color:#C0392B">⚠ <b>'+ttwho+'</b> は 退職の 扱いが 決められないので 振込に 入れていません（'+(furiMode()==='bonus'?'賞与の 支給日より 前に 退職した 人（または 支給日・退職日が 年-月-日 で 読めない／支給日が 支給月と 違う 月）に 賞与の 金額が 入っています。支給日に 在籍して いれば 振込に 入ります。日付を 直すか、払わない 時は 賞与額と 追加の支給項目を 空に すると 振込と 賞与支払届から 外れます（「賞与を確定」の 前なら 年末調整・賃金台帳からも）。「退職にする」を 押した 月が 支給月より 前なのに 退職日が 後の 人は、退職日か「復帰させる」→「退職にする」で 合わせれば':'「退職にする」を 押した 月と 退職日が 合いません。退職日が 正しければ 退職日の 月を 開いて「復帰させる」→「退職にする」を 押し直す、間違いなら 退職日を 直せば')+' 作れます）</div>';
     }
     if(!tr.length){ listHTML+='<p class="hint" style="margin:0">'
       +(taiTomeru.length ? 'ほかに 振込に 入る 人は いません。' : (furiMode()==='bonus' ? '賞与の金額を入れた人がいません（「入力 ▸ 賞与」で入れてください）。' : '対象月に在籍する従業員がいません。'))
@@ -5712,7 +5712,7 @@
       var twho=tn.length<=3?tn.join('・'):(tn.slice(0,3).join('・')+'ほか'+(tn.length-3)+'名');
       uiAlert(twho+' は 退職の 扱いが 決められないので、この 振込ファイルは 作りません。\n\n'
         +((mode||furiMode())==='bonus'
-          ? '賞与の 支給日より 前に 退職した 人に 賞与の 金額が 入っています（支給日 か 退職日が 年-月-日 で 読めない 時・支給日が 支給月と 違う 月の 時も 同じ）。支給日に 在籍して いない 人の 賞与は 振込に 入れないので、この 振込ファイルは 作りません。\n日付が 間違いなら 賞与の 支給日 か 退職日を 直してください（支給日に 在籍して いれば 振込に 入ります）。\n払わない 時は 金額を 空に すると、その人は 賞与の 振込と 賞与支払届から 外れます（「賞与を確定」の 前なら 年末調整・賃金台帳からも 外れます）。\n「退職にする」を 押した 月が 支給月より 前なのに 退職日が 後の 人も 止めます（どちらが 本当か 決められない）。退職日が 正しければ 退職日の 月を 開いて「復帰させる」→「退職にする」を 押し直し、間違いなら 退職日を 直してください。'
+          ? '賞与の 支給日より 前に 退職した 人に 賞与の 金額が 入っています（支給日 か 退職日が 年-月-日 で 読めない 時・支給日が 支給月と 違う 月の 時も 同じ）。支給日に 在籍して いない 人の 賞与は 振込に 入れないので、この 振込ファイルは 作りません。\n日付が 間違いなら 賞与の 支給日 か 退職日を 直してください（支給日に 在籍して いれば 振込に 入ります）。\n払わない 時は 賞与額と 追加の支給項目を 空に すると、その人は 賞与の 振込と 賞与支払届から 外れます（「賞与を確定」の 前なら 年末調整・賃金台帳からも 外れます）。\n「退職にする」を 押した 月が 支給月より 前なのに 退職日が 後の 人も 止めます（どちらが 本当か 決められない）。退職日が 正しければ 退職日の 月を 開いて「復帰させる」→「退職にする」を 押し直し、間違いなら 退職日を 直してください。'
           : '「退職にする」を 押した 月と 退職日が 合いません（退職日の 方が 後の 月です）。退職日が 正しければ、退職日の 月を 開いて「復帰させる」を 押し、もう一度「退職にする」を 押してください。退職日が 間違いなら 退職日を 直してください。'),
         '退職の 人を 確かめてください');
       return;
@@ -7639,7 +7639,7 @@
     window.__PAYSLIP_TEST={ roudouSummary:roudouSummary, roudouRitsuKeisan:roudouRitsuKeisan, printGate:printGate, updatePrintBtn:updatePrintBtn, monthFixedInfo:monthFixedInfo, webPubGate:webPubGate,
       applyCloudState:applyCloudState, persistSaveDebounced:persistSaveDebounced, persistSave:persistSave, persistLoad:persistLoad, hazushiWasureru:function(){ for(var k in _hazushi) delete _hazushi[k]; },   /* ★棚(d) ロード側 newer-wins の 統合試験用（本物を呼ぶ・真似ない）／persistSave＝枠超クラウド退避の歯 quota-cloud-fallback.mjs 用（test-only露出・判定/金額は不変）★ */
       compute:compute, defEmp:defEmp, defCompany:defCompany, mergeEmp:mergeEmp, state:state, buildDailyData:buildDailyData, dailySlipDoc:dailySlipDoc, shimePeriods:shimePeriods, shimeSplit:shimeSplit, buildTransfers:buildTransfers, renderChoView:renderChoView, rousaiFudaJi:rousaiFudaJi, furiKeisanOchiKaku:furiKeisanOchiKaku, taishokuKubun:taishokuKubun, taishokuTomeruHito:taishokuTomeruHito, renderFuri:renderFuri, downloadZengin:downloadZengin, downloadFuriExcel:downloadFuriExcel,
-      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, bonusYomu:bonusYomu, byMidoku:byMidoku, byNakami:function(){ byMiru(); return { k:_by.k, ban:byBan(), prev:_by.prev, ytd:_by.ytd }; }, yomiMitei:yomiMitei, bonusYomeru:bonusYomeru, bonusEgaku:bonusEgaku, doPreview:doPreview, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, renderNenView:renderNenView, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
+      saveMonthlyPayslips:saveMonthlyPayslips, tabNoShirushiErabu:tabNoShirushiErabu, ensurePayRule:ensurePayRule, minWageInfo:minWageInfo, isInMinWage:isInMinWage, minWageTeate:minWageTeate, setConfirm:setConfirm, renderInput:renderInput, renderInputTableHTML:renderInputTableHTML, inputQAtaru:inputQAtaru, umeShotei:umeShotei, effShukkin:effShukkin, onboardSteps:onboardSteps, renderEmpMaster:renderEmpMaster, filterEmpSearch:filterEmpSearch, labelInputsA11y:labelInputsA11y, computeBonus:computeBonus, bonusEntry:bonusEntry, saveBonusPayslips:saveBonusPayslips, nenAggregate:nenAggregate, confirmedRecs:confirmedRecs, confirmedMonthsOf:confirmedMonthsOf, bonusYomu:bonusYomu, byMidoku:byMidoku, byNakami:function(){ byMiru(); return { k:_by.k, ban:byBan(), prev:_by.prev, ytd:_by.ytd }; }, yomiMitei:yomiMitei, bmFuda:bmFuda, bonusYomeru:bonusYomeru, bonusEgaku:bonusEgaku, doPreview:doPreview, nenchoWizardHTML:nenchoWizardHTML, nenStore:nenStore, nenDeclBannerHTML:nenDeclBannerHTML, makePayPattern:makePayPattern, applyPayPattern:applyPayPattern, openBulkPatternApply:openBulkPatternApply, applyEmpProfile:applyEmpProfile, empProfileStripHTML:empProfileStripHTML, importEmpProfile:importEmpProfile, qrSvg:qrSvg, itemSuggestOptions:itemSuggestOptions, itemSuggestHTML:itemSuggestHTML, bonusItemSuggestOptions:bonusItemSuggestOptions, bonusItemSuggestHTML:bonusItemSuggestHTML, santeiKisoRow:santeiKisoRow, santeiRows:santeiRows, santeiCsvInput:santeiCsvInput, todokedeIchiran:todokedeIchiran, todokedeIchiranHTML:todokedeIchiranHTML, shutokuCsvInput:shutokuCsvInput, shutokuCsvBox:shutokuCsvBox, fuyoInputsOf:fuyoInputsOf, fuyoTodoke:fuyoTodoke, fuyoCsvBox:fuyoCsvBox, fuyoJimusho:fuyoJimusho, soshitsuCsvInput:soshitsuCsvInput, soshitsuCsvBox:soshitsuCsvBox, santeiAoa:santeiAoa, stType:stType, stLabel:stLabel, santeiRule:santeiRule, gekkakuTh:gekkakuTh, shahoBasisOf:shahoBasisOf, bonusHarauRows:bonusHarauRows, shoyoCsvInput:shoyoCsvInput, shoyoCsvBox:shoyoCsvBox, bonusHarauAoa:bonusHarauAoa, gekkakuRows:gekkakuRows, gekkakuCsvInput:gekkakuCsvInput, gekkakuCsvBox:gekkakuCsvBox, gekkakuAoa:gekkakuAoa, ymAddLocal:ymAddLocal, extractCity:extractCity, gyoyoRows:gyoyoRows, gyoyoMeisaiAoa:gyoyoMeisaiAoa, gyoyoSoukatsuAoa:gyoyoSoukatsuAoa, roudouRows:roudouRows, roudouSummary:roudouSummary, roudouGokei:roudouGokei, rousaiPermilOf:rousaiPermilOf, roudouHTML:roudouHTML, roudouAoa:roudouAoa, roudouFYof:roudouFYof, ymdPlus1:ymdPlus1, shikakuRows:shikakuRows, shikakuAoa:shikakuAoa, fuyoBuckets:fuyoBuckets, nenCompute:nenCompute, renderNenView:renderNenView, nenGensenHTML:nenGensenHTML, nenGensenDoc:nenGensenDoc, applyMigrationRows:applyMigrationRows, buildEmpFromRow:buildEmpFromRow, prevYmOf:prevYmOf, applyLedgerToEmployees:applyLedgerToEmployees, importLedgerForMonth:importLedgerForMonth, applyKintaiRows:applyKintaiRows, importKintaiCsv:importKintaiCsv, ledgerRowCount:ledgerRowCount, ledgerImportBanner:ledgerImportBanner, payRuleCtx:payRuleCtx, monthYmdRange:monthYmdRange, shahoKanyuWarn:shahoKanyuWarn, fullTimeWeeklyH:fullTimeWeeklyH, shoteiMonthlyWage:shoteiMonthlyWage, empWarnings:empWarnings, laborLimitItems:laborLimitItems, prorateNote:prorateNote, buildPeople:buildPeople, ctxOf:ctxOf, basePayNoteOnly:basePayNoteOnly, nenDownloadXlsx:nenDownloadXlsx,
       /* ★2026-09-06 賞与の 紙の 年月日を 見張る為★（★見られない物は 見張れない★）
          kyuyo/tests/shoyo-kami-hizuke.test.mjs */
       /* ★★2026-09-21 司さん「直したなら 直らないかん やろ」を 見張る 為★★

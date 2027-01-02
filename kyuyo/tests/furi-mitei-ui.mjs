@@ -6,7 +6,7 @@ import { borrow, launch } from '../../scripts/_borrow-playwright.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENG = process.argv.includes('chromium') ? 'chromium' : 'webkit', WAZA = process.argv.includes('--waza');
 const EDIR = (process.argv.find((x) => x.startsWith('--e=')) || '').slice(4);
-const KOWASHI = { mitei: ['if(_cb.taxMitei && !yomiMi){', 'if(false){'], oru: ["<div class=\"cr-warn\" style=\"margin:8px 0 0;color:#C0392B\">⚠ <b>'+esc(j.who)", "<div class=\"cr-warn\" style=\"margin:8px 0 0;color:#C0392B;white-space:nowrap\">⚠ <b>'+esc(j.who)"] };
+const KOWASHI = { mitei: ['if(!yomiMi && (zeiMitei=zeiWake(e,_cb))) keisanOchi=true;', ''], oru: ["<div class=\"cr-warn\" style=\"margin:8px 0 0;color:#C0392B\">⚠ <b>'+esc(j.who)", "<div class=\"cr-warn\" style=\"margin:8px 0 0;color:#C0392B;white-space:nowrap\">⚠ <b>'+esc(j.who)"] };
 const APPSRC = fs.readFileSync(path.join(ROOT, 'kyuyo/js/app.js'), 'utf8');
 for (const [a] of Object.values(KOWASHI)) if (APPSRC.split(a).length !== 2) { console.log('✗ 壊す 所が 1か所で ない：' + a); process.exit(2); }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
