@@ -470,6 +470,19 @@ jobs:
       - name: ★賞与の 源泉が 未定の 人が 居る 時の 振込の 画面＝灰色・名指し・前月を 打つと 正しい 額で 落ちる・280〜440幅と 横向きで 見切れ0（FURI-MITEI・実ブラウザ chromium）
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/furi-mitei-ui.mjs chromium && node kyuyo/tests/furi-mitei-ui.mjs chromium --waza
+      - name: ★還付金が 入っているか 分からない 給与の 知らせと 窓＝280〜440幅と 横向きで 見切れ0（KANPU-CHINGIN・実ブラウザ webkit）
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/kanpu-chingin-ui.mjs webkit --e=kanpu-e-webkit && node kyuyo/tests/kanpu-chingin-ui.mjs webkit --waza
+      - name: ★還付金が 入っているか 分からない 給与の 知らせと 窓＝280〜440幅と 横向きで 見切れ0（KANPU-CHINGIN・実ブラウザ chromium）
+        if: ${{ !cancelled() }}
+        run: node kyuyo/tests/kanpu-chingin-ui.mjs chromium --e=kanpu-e-chromium && node kyuyo/tests/kanpu-chingin-ui.mjs chromium --waza
+      - name: 還付金の 知らせと 窓の 絵を 残す（KANPU-CHINGIN・試しの 名前だけ）
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanpu-e
+          path: kanpu-e-*
+          if-no-files-found: warn
       - name: ★賞与の 源泉が 未定の 人が 居る 時の 印刷の 画面＝灰色・名指し・前月を 打つと 正しい 額の 紙と Excel・280〜440幅と 横向きで 見切れ0（MEISAI-MITEI・実ブラウザ webkit）
         if: ${{ !cancelled() }}
         run: node kyuyo/tests/meisai-mitei-ui.mjs webkit && node kyuyo/tests/meisai-mitei-ui.mjs webkit --waza

@@ -321,6 +321,24 @@
     if (amt < 0) { r.shikyu = (r.shikyu || []).concat([{ label: '年末調整還付', value: -amt, hikazei: true }]); r.shikyuTotal = num(r.shikyuTotal) + (-amt); r.net = num(r.net) + (-amt); }
     else { r.kojo = (r.kojo || []).concat([{ label: '年末調整（不足額徴収）', value: amt }]); r.kojoTotal = num(r.kojoTotal) + amt; r.net = num(r.net) - amt; }
   }
+  /* ★賃金として使う額★（司さん 2026-12-25＝年末調整の還付金は 労働保険・月額変更・算定・標準報酬の自動入力の 賃金から外す／賃金台帳の合計は そのまま）
+     data＝保存済みの明細の行。pay＝総支給−還付の行。fumei＝還付が入っているか 分けられない（額は 推し量って引かない）：'ikou' 他ソフトから移した行／'gyou' 名前で 分けられない行。 */
+  var KANPU_JI = /年末調整|年末精算|年末過不足|還付|過不足税|過納税|超過税|所得税|源泉|税金の戻り|税戻り|^年調|年調(?!整)/;
+  function chinginOf(data) {
+    var d = data || {}, rows = Array.isArray(d.shikyu) ? d.shikyu : [], pay = num(d.shikyuTotal), fumei = '';
+    if (d.migrated === true) return { pay: pay, fumei: 'ikou' };
+    if (!rows.length && pay > 0) fumei = 'gyou';
+    rows.forEach(function (s) {
+      var ji = String((s && s.label) || '').trim(), hik = !!s && s.hikazei === true;
+      if (ji === '年末調整還付' && hik) {
+        var v = s.value; if (typeof v === 'string') v = v.trim() === '' ? NaN : Number(v.replace(/,/g, ''));
+        if (typeof v === 'number' && isFinite(v)) pay -= v; else fumei = 'gyou';
+        return;
+      }
+      if (KANPU_JI.test(ji) || (hik && /税|過不足|過納|年末/.test(ji.replace(/非課税|課税|消費税|税込|税抜/g, '')))) fumei = 'gyou';
+    });
+    return { pay: pay, fumei: fumei };
+  }
   function payDateObj(ctx) {
     var ym = YM(ctx) || '2026-06', y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), c = C(ctx);
     var py = y, pm = m; if ((c.paydayRel || 'next') === 'next') { pm = m + 1; if (pm > 12) { pm = 1; py++; } }
@@ -429,7 +447,7 @@
   }
 
   return {
-    num: num, hiwariYen: hiwariYen, yenRound: yenRound, jikyuBase: jikyuBase, nikkyuBase: nikkyuBase, basePayAmt: basePayAmt,
+    chinginOf: chinginOf, num: num, hiwariYen: hiwariYen, yenRound: yenRound, jikyuBase: jikyuBase, nikkyuBase: nikkyuBase, basePayAmt: basePayAmt,
     furikomiDateObj: furikomiDateObj, furikomiMMDD: furikomiMMDD, furikomiShiftOf: furikomiShiftOf, payDayReadable: payDayReadable, bonusDateObj: bonusDateObj, bonusMMDD: bonusMMDD,
     defPayRule: defPayRule, ensurePayRule: ensurePayRule, payRuleCtx: payRuleCtx, payRuleResult: payRuleResult,
     employRateOf: employRateOf, prefRate: prefRate,

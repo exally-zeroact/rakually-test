@@ -3634,9 +3634,23 @@
   var SANTEI_COLS=['①被保険者整理番号','②被保険者氏名','③生年月日','⑤従前の標準報酬月額(健保)','⑤従前(厚年)','⑥従前改定月','⑦昇（降）給','⑧遡及支払額',
     '4月 ⑩日数','4月 ⑪通貨','4月 ⑫現物','4月 ⑬合計','5月 ⑩日数','5月 ⑪通貨','5月 ⑫現物','5月 ⑬合計','6月 ⑩日数','6月 ⑪通貨','6月 ⑫現物','6月 ⑬合計',
     '⑭総計','⑮平均額','⑯修正平均額','決定 標準報酬(健保)','等級(健保)','決定 標準報酬(厚年)','等級(厚年)','⑰個人番号［基礎年金番号］','⑱備考'];
+  /* ★年末調整の還付金を 抜いた 賃金★＝式は lib の chinginOf 1か所。使うのは 労働保険・月額変更・算定・標準報酬の自動入力の 4つだけ（2027-01-02） */
+  function chinginOf(d){ return window.PayrollMonthly.chinginOf(d); }
+  /* 還付が 入っているか 分からない 給与の 一覧 [{ym,id,name,f}]。表に 額が 出ている 月だけ */
+  function kanpuFumei(rows){ var a=[]; (rows||[]).forEach(function(x){ (x.months||[]).forEach(function(m){ if(m.fumei && num(m.pay)!==0) a.push({ ym:m.ym, id:x.emp&&x.emp.id, name:x.name, f:m.fumei }); }); }); return a; }
+  function kanpuFumeiRoudou(sum){ return ((sum&&sum.rows)||[]).reduce(function(a,x){ return a.concat(x.fumei||[]); },[]); }
+  function kanpuFumeiHTML(list, shita){ if(!list.length) return '';
+    var tsuki={}; list.forEach(function(x){ var t=tsuki[x.ym]||(tsuki[x.ym]={ hito:{}, na:[], ikou:false }); if(x.f==='ikou'){ t.ikou=true; return; } if(!t.hito[x.id]){ t.hito[x.id]=1; t.na.push(x.name||'（名前なし）'); } });
+    var gyo=[]; Object.keys(tsuki).sort().forEach(function(ym){ var t=tsuki[ym], ji=ym.slice(0,4)+'年'+Number(ym.slice(5,7))+'月　';
+      if(t.na.length) gyo.push(ji+t.na.slice(0,3).join('・')+(t.na.length>3?('・ほか'+(t.na.length-3)+'人'):''));
+      if(t.ikou) gyo.push(ji+'ほかのソフトから移した給与'); });
+    return '<div class="cr-warn kanpu-fumei" style="margin:0 0 10px;overflow-wrap:anywhere">⚠ 次の給与に還付金が入っているか分かりません。この表とExcel・CSVは引く前の額です。<br>'+gyo.map(esc).join('<br>')+'<br>'+esc(shita)+'</div>'; }
+  /* 出す 行に 分からない 給与が 在る 時だけ 先に 確かめる。キャンセル・待つ 間に 口が 替わった＝何も 出さない */
+  function kanpuTashikame(list, dasu){ if(!list.length){ dasu(); return; } var tKuchi=_stateKuchi;
+    uiConfirm('還付金が入っているか分からない給与があります。引く前の額のまま出しますか？').then(function(ok){ if(ok===true && _stateKuchi===tKuchi) dasu(); }); }
   function santeiRows(recs, year, emps){
     var SHH=(typeof SHAKAIHOKEN_HYO!=='undefined')?SHAKAIHOKEN_HYO:(window&&window.SHAKAIHOKEN_HYO);
-    var byEmp={}; (recs||[]).forEach(function(r){ var m=parseInt(String(r.ym).slice(5,7),10); if(m<4||m>6)return; var d=r.data||{}; (byEmp[r.employee_id]||(byEmp[r.employee_id]={}))[m]={ days:num(d.paymentDays), pay:num(d.shikyuTotal),
+    var byEmp={}; (recs||[]).forEach(function(r){ var m=parseInt(String(r.ym).slice(5,7),10); if(m<4||m>6)return; var d=r.data||{}; (byEmp[r.employee_id]||(byEmp[r.employee_id]={}))[m]={ ym:r.ym, days:num(d.paymentDays), pay:chinginOf(d).pay, fumei:chinginOf(d).fumei,
       /* ★⑫現物★＝印を 付けた 支給項目の 合計（★印が 無ければ 0＝今までと 同じ★）。⑪通貨＝⑬合計−⑫現物。 */
       genbutsu:num(d.genbutsuTotal) }; });
     return (emps||[]).filter(function(e){ return isActiveInMonth(e, year+'-07'); }).map(function(e){ // 算定基礎日=7/1の被保険者(退職済/退職日が7月前=除外)。退職判定は在籍単一ソースに統一
@@ -3690,7 +3704,7 @@
        ★どのボタンからも 呼ばれない★状態だった（＝落とし物・新しい機能では ない）。
        他の 届出（月額変更届・資格取得喪失届・社保一覧・部署別）は どれも Excel を 出せる。
        ★電子申請の CSV は 別の道★＝会社情報が 揃うまで 押せない。Excel は 揃っていなくても 出せる。 */
-    return note+maruHtml+'<div class="card"><div class="card-h">算定基礎届（'+year+'年4〜6月）'
+    return note+kanpuFumeiHTML(kanpuFumei(withData),'入っていれば、総計・平均・等級・該当も変わります。')+maruHtml+'<div class="card"><div class="card-h">算定基礎届（'+year+'年4〜6月）'
       +'<button class="btn-ghost" data-choxlsx="santei" style="margin-left:8px;padding:4px 10px;font-size:11px">Excel</button></div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'
       +santeiCsvBox(withData, year);
   }
@@ -3819,11 +3833,11 @@
   function ymAddLocal(ym,n){ var mo=/^(\d{4})-(\d{1,2})$/.exec(String(ym||'')); if(!mo)return ''; var y=+mo[1], m=+mo[2]+n; while(m>12){m-=12;y++;} while(m<1){m+=12;y--;} return y+'-'+('0'+m).slice(-2); }
   function gekkakuRows(recs, emps){
     var PC=window.PayrollCalc;
-    var byEmp={}; (recs||[]).forEach(function(r){ if((r.data||{}).kind==='bonus')return; (byEmp[r.employee_id]||(byEmp[r.employee_id]={}))[r.ym]={ days:num((r.data||{}).paymentDays), pay:num((r.data||{}).shikyuTotal), genbutsu:num((r.data||{}).genbutsuTotal), has:true }; });
+    var byEmp={}; (recs||[]).forEach(function(r){ if((r.data||{}).kind==='bonus')return; (byEmp[r.employee_id]||(byEmp[r.employee_id]={}))[r.ym]={ days:num((r.data||{}).paymentDays), pay:chinginOf(r.data).pay, fumei:chinginOf(r.data).fumei, genbutsu:num((r.data||{}).genbutsuTotal), has:true }; });
     return (emps||[]).filter(function(e){ if(!isActiveInMonth(e, state.month))return false; var s=e.shaho||{}; return !!s.henkoYm && (s.fixedChanged || num(s.prevHyojun)>0); }).map(function(e){ // 在籍単一ソースに統一(退職者は随時改定対象外)
       var s=e.shaho||{}, henko=s.henkoYm, th=gekkakuTh(e);
       var yms=[henko, ymAddLocal(henko,1), ymAddLocal(henko,2)];
-      var mo=byEmp[e.id]||{}, months=yms.map(function(ym){ var d=mo[ym]; return { ym:ym, days:d?d.days:0, pay:d?d.pay:0, genbutsu:d?num(d.genbutsu):0, has:!!d }; });
+      var mo=byEmp[e.id]||{}, months=yms.map(function(ym){ var d=mo[ym]; return { ym:ym, days:d?d.days:0, pay:d?d.pay:0, fumei:d?d.fumei:'', genbutsu:d?num(d.genbutsu):0, has:!!d }; });
       var prevHyojun=num(s.prevHyojun)>0?num(s.prevHyojun):((shahoBasisOf(e)||{}).hoshu||0);
       var z=(PC&&PC.zuijiKaitei)?PC.zuijiKaitei({ months:months.map(function(m){return {pay:m.pay,days:m.days};}), prevHyojun:prevHyojun, fixedChanged:!!s.fixedChanged, henkoYm:henko, threshold:th }):null;
       var hasData=months.every(function(m){return m.has;});
@@ -3876,7 +3890,7 @@
       var cells=[seiriNoOf(x), x.name, x.birthYmd, x.henko, hp.prevHyojun?yen(hp.prevHyojun):'', pp.prevHyojun?yen(pp.prevHyojun):'', (m[0].days||''), (m[0].pay?yen(m[0].pay):''), (m[1].days||''), (m[1].pay?yen(m[1].pay):''), (m[2].days||''), (m[2].pay?yen(m[2].pay):''), yen(soukei), z.avg?yen(z.avg):'', hp.newHyojun?yen(hp.newHyojun):'', (hp.newGrade||''), pp.newHyojun?yen(pp.newHyojun):'', (pp.newGrade||''), (z.applyYm||''), (z.eligible?'該当':'非該当'), x.note];
       return '<tr'+(z.eligible?' style="background:#EAF7EF"':'')+'>'+cells.map(function(c,i){ return '<td class="'+((i>=4&&i<=17)?'num':'')+'">'+esc(String(c))+'</td>'; }).join('')+'</tr>';
     }).join('');
-    return note+'<div class="card"><div class="card-h">月額変更届（随時改定）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+gekkakuCsvBox(rows);
+    return note+kanpuFumeiHTML(kanpuFumei(rows),'入っていれば、総計・平均・等級・該当も変わります。')+'<div class="card"><div class="card-h">月額変更届（随時改定）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+gekkakuCsvBox(rows);
   }
   function renderGekkaku(sub){ var year=nenYear();
     choKaku('gekkaku', sub, (year-1)+'-01', year+'-12', function(recs){ // 変動月は各人バラバラ=前年〜当年を広めに取得
@@ -3891,14 +3905,14 @@
     var yms=[]; for(var i=0;i<12;i++){ var mm=4+i, yy=fy; if(mm>12){ mm-=12; yy=fy+1; } yms.push(yy+'-'+('0'+mm).slice(-2)); }
     var byYm={}; (recs||[]).forEach(function(r){ (byYm[r.ym]||(byYm[r.ym]=[])).push(r); });
     var rows=yms.map(function(ym){
-      var rousaiW=0, koyoW=0, rSet={}, kSet={};
-      (byYm[ym]||[]).forEach(function(r){ var e=byId[r.employee_id]; if(!e)return; var w=num((r.data||{}).shikyuTotal); if(w<=0)return;
+      var rousaiW=0, koyoW=0, rSet={}, kSet={}, fumei=[];
+      (byYm[ym]||[]).forEach(function(r){ var e=byId[r.employee_id]; if(!e)return; var c=chinginOf(r.data), w=c.pay; if(w<=0)return;
         var isRousai=(e.payType!=='役員');                                      // 労災=全労働者(役員は労働者でない=対象外)
         var isKoyo=isRousai && !(e.apply&&e.apply.employ===false);             // 雇用保険=被保険者(雇用保険オフ=非加入)
-        if(isRousai){ rousaiW+=w; rSet[e.id]=1; }
+        if(isRousai){ rousaiW+=w; rSet[e.id]=1; if(c.fumei) fumei.push({ ym:ym, id:e.id, name:e.name, f:c.fumei }); }
         if(isKoyo){ koyoW+=w; kSet[e.id]=1; }
       });
-      return { ym:ym, rousaiCount:Object.keys(rSet).length, rousaiWage:rousaiW, koyoCount:Object.keys(kSet).length, koyoWage:koyoW };
+      return { ym:ym, rousaiCount:Object.keys(rSet).length, rousaiWage:rousaiW, koyoCount:Object.keys(kSet).length, koyoWage:koyoW, fumei:fumei };
     });
     return rows;
   }
@@ -4105,7 +4119,7 @@
         +'<input class="finput num" data-zennendo-gaisan="1" inputmode="numeric" style="width:130px" value="'+esc(String((state.company||{}).zennendoGaisan||''))+'">'
         +'<div style="margin-top:4px"><b id="roudou-seisan" style="font-size:16px">'+roudouSeisanJi(sum.seisan)+'</b></div></div>'
             +'</div><p class="hint" style="margin:8px 0 0">労災率が 申告書の 率と 違う 時は 労働局へ ご確認ください。</p></div>';
-    return note+'<div class="card"><div class="card-h">労働保険 算定基礎賃金集計表（'+fy+'年度）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+ryoBox;
+    return note+kanpuFumeiHTML(kanpuFumeiRoudou(sum),'入っていれば、年度計と保険料も変わります。')+'<div class="card"><div class="card-h">労働保険 算定基礎賃金集計表（'+fy+'年度）</div><div class="dc-wrap"><table class="dc-tab"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+ryoBox;
   }
   function renderRoudou(sub){ var fy=roudouFYof();
     choKaku('roudou', sub, fy+'-04', (fy+1)+'-03', function(recs){
@@ -4527,12 +4541,12 @@
         recs=confirmedRecs(recs).filter(function(r){return r.data.kind!=='bonus';}); var L=CD().buildLedger(recs,year,state.employees); // 賃金台帳(月次)は賞与除外
         var sheets=PayslipXlsx.chinginDaichoSheets(L, year, CD(), {company:co}); if(!sheets.length){ uiAlert('確定済みの月がありません。'); return; } PayslipXlsx.downloadSheets(sheets,{filename:'賃金台帳_'+year+'.xlsx'}); }); return; }
     if(kind==='santei'){ var yr=parseInt(String(state.month||'').slice(0,4),10)||2026; var rows=state._santeiRows||[]; var withData=rows.filter(function(x){return x.hasData;});
-      if(!withData.length){ uiAlert('4〜6月の確定済み明細がありません。'); return; } PayslipXlsx.downloadSheets([{name:'算定基礎届', aoa:santeiAoa(withData, yr)}], {filename:'算定基礎届_'+yr+'.xlsx'}); return; }
+      if(!withData.length){ uiAlert('4〜6月の確定済み明細がありません。'); return; } kanpuTashikame(kanpuFumei(withData), function(){ PayslipXlsx.downloadSheets([{name:'算定基礎届', aoa:santeiAoa(withData, yr)}], {filename:'算定基礎届_'+yr+'.xlsx'}); }); return; }
     if(kind==='gekkaku'){ var grows=(state._gekkakuRows||[]).filter(function(x){return x.z&&x.z.eligible;});
       if(!grows.length){ uiAlert('随時改定に「該当」する人がいません。変動月・従前の標準報酬・固定給変動の入力と、3か月の確定明細をご確認ください。'); return; }
-      PayslipXlsx.downloadSheets([{name:'月額変更届', aoa:gekkakuAoa(grows)}], {filename:'月額変更届_'+state.month+'.xlsx'}); return; }
+      kanpuTashikame(kanpuFumei(grows), function(){ PayslipXlsx.downloadSheets([{name:'月額変更届', aoa:gekkakuAoa(grows)}], {filename:'月額変更届_'+state.month+'.xlsx'}); }); return; }
     if(kind==='roudou'){ var rsum=state._roudouSum; if(!rsum||!rsum.rows.some(function(x){return x.rousaiWage>0||x.koyoWage>0;})){ uiAlert('対象年度の確定済み明細がありません。'); return; }
-      PayslipXlsx.downloadSheets([{name:'労働保険 賃金集計', aoa:roudouAoa(rsum, rsum.fy)}], {filename:'労働保険_算定基礎賃金集計_'+rsum.fy+'年度.xlsx'}); return; }
+      kanpuTashikame(kanpuFumeiRoudou(rsum), function(){ PayslipXlsx.downloadSheets([{name:'労働保険 賃金集計', aoa:roudouAoa(rsum, rsum.fy)}], {filename:'労働保険_算定基礎賃金集計_'+rsum.fy+'年度.xlsx'}); }); return; }
     if(kind==='shikaku'){ var srows=state._shikakuRows||[]; if(!srows.length){ uiAlert('入社日・退職日が入力された従業員がいません。'); return; }
       PayslipXlsx.downloadSheets([{name:'資格取得・喪失届', aoa:shikakuAoa(srows)}], {filename:'資格取得喪失届_'+state.month+'.xlsx'}); return; } }
 
@@ -6054,9 +6068,10 @@
             +String.fromCharCode(10)+'人数を分けて 出してください（日本年金機構の決まりです）。');
           return;
         }
-        dlBytes(gf.bytes, gf.name, 'text/csv');
-        state.company.baitaiTsuban=TodokedeCsv.nextTsuban(gtsu);
-        persistSaveDebounced();
+        kanpuTashikame(kanpuFumei(gi), function(){
+          dlBytes(gf.bytes, gf.name, 'text/csv');
+          state.company.baitaiTsuban=TodokedeCsv.nextTsuban(gtsu);
+          persistSaveDebounced(); });
         return;
       }
       if(e.target.closest('#b-santei-csv')){
@@ -6110,9 +6125,10 @@
             +String.fromCharCode(10)+'人数を分けて 出してください（日本年金機構の決まりです）。');
           return;
         }
-        dlBytes(f2.bytes, f2.name, 'text/csv');
-        state.company.baitaiTsuban=TodokedeCsv.nextTsuban(tsu);   /* ★落とした時にだけ 上げる★ */
-        persistSaveDebounced();
+        kanpuTashikame(kanpuFumei(iru), function(){
+          dlBytes(f2.bytes, f2.name, 'text/csv');
+          state.company.baitaiTsuban=TodokedeCsv.nextTsuban(tsu);   /* ★落とした時にだけ 上げる★ */
+          persistSaveDebounced(); });
         return;
       }
       if(e.target.closest('[data-fix-bonus-payday]')){
@@ -7668,10 +7684,12 @@
       emp=(state.employees||[]).filter(function(x){ return x && x.id===id; })[0]; if(!emp) return;   /* もう 居ない 人には 書かない（読み直しで 入れ物が 替わって いれば 今の 人へ） */
       if(!rows){ toast('4〜6月の給与を読めません。標準報酬は変えていません。'); if(cb)cb(); return; }
       var mine=(rows||[]).filter(function(r){ return r.employee_id===emp.id && (!r.data||r.data.kind!=='bonus'); }); // 定時決定(標準報酬月額)は賞与を除外(法令)
-      if(!emp.shaho) emp.shaho={}; emp.shaho.mode='teiji';
+      if(!emp.shaho) emp.shaho={}; emp.shaho.mode='teiji'; var wakaran=[];
       emp.shaho.months=yms.map(function(ym){ var row=mine.find(function(r){return r.ym===ym;}); var d=row&&row.data;
-        return { pay:(d&&d.shikyuTotal!=null)?String(d.shikyuTotal):'', days:(d&&d.paymentDays!=null)?String(d.paymentDays):'' }; });
+        var c=(d&&d.shikyuTotal!=null)?chinginOf(d):null; if(c&&c.fumei&&c.pay!==0) wakaran.push(Number(ym.slice(5,7))+'月');
+        return { pay:c?String(c.pay):'', days:(d&&d.paymentDays!=null)?String(d.paymentDays):'' }; });
       if(cb)cb();
+      if(wakaran.length) uiAlert(wakaran.join('・')+'の給与に還付金が入っているか分かりません。入っていれば、4〜6月の欄の額から引いてください');
     }).catch(function(){ if(cb)cb(); });
   }
 
