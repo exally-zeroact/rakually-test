@@ -40,7 +40,7 @@ const KOWASU = [
   ['決め8 空の 人の 字', ["（今の欄は空です。0円に直す時は 0 と入れて確定）", "（今の欄は空です）"]],
   ['決め8 0の 人の 字', ["if(zeroUchi(e)) tsuki='（確定すると 0円に直します）';", "if(false) tsuki='';"]],
   ['決め8 0円の 行の 字', ["return { k:'sumi', html:'確定済み：賞与 ¥0' };", "return { k:'sumi', html:'確定済み：手取り ¥0' };"]],
-  ['決め9 保存の 失敗を 黙る', ["dept:(e.dept||'') }, 'bonus')\n        .catch(saveFailed));\n    });", "dept:(e.dept||'') }, 'bonus')\n        .catch(function(){}));\n    });"]],
+  ['決め9 保存の 失敗を 黙る', [".then(bkUke(bk, e, zero)).catch(saveFailed); }", ".then(bkUke(bk, e, zero)).catch(function(){}); }"]],
 ];
 if (process.argv.includes('--self-test')) {
   const hashiru = (i) => new Promise((r) => { const p = spawn(process.execPath, [ME], { env: { ...process.env, SZ_KOWASU: String(i) } }); let o = ''; p.stdout.on('data', (d) => { o += d; }); p.stderr.on('data', (d) => { o += d; }); p.on('close', (c) => r({ c, o })); });

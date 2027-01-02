@@ -3391,7 +3391,7 @@
       return r;
     };
   }
-  function bkOkuru(bk, e, zero, ym, data, kind){ return Store.savePayslip(ym, e.id, data, kind).then(bkUke(bk, e, zero)); }
+  function bkOkuru(bk, e, zero, ym, data, kind){ return Store.savePayslip(ym, e.id, data, kind).then(bkUke(bk, e, zero)).catch(saveFailed); }   /* ★約束の失敗は ここでしか捕まらない★ */
   function bkDasu(bk){
     var l=bk.hito.filter(function(h){ return h.tsuita; }), el=$('#bk-obi');
     if(!l.length || !el || bk.no!==_bkNo || !bonusDeteru() || bmKagi()!==bk.kagi) return;
@@ -3476,15 +3476,13 @@
           hyojun:num(si.hyojun), // 標準賞与額=健保573万 年度累計(ytd)の自動集計に使う
           shikyu:shikyu, tax:num(c.taxAmt),
           siTotal:si.total||0, si:{ health:num(si.health), kaigo:num(si.kaigo), pension:num(si.pension), employ:num(si.employ) },
-          dept:(e.dept||'') }, 'bonus')
-          .catch(saveFailed));       /* ★約束の失敗は ここでしか捕まらない★ */
+          dept:(e.dept||'') }, 'bonus'));
       }catch(_e){ console.error('★賞与の 保存が その場で 転びました★', _e); saveFailed(_e); }
     });
     /* ★0円に 直す 人＝行は 消さず 確定済みの 0円で 上書き★（非課税の 額は 書かない＝書くと 労働保険の 賃金が 増える） */
     zeroHito(gyou).forEach(function(e){
       yaku.push(bkOkuru(bk, e, true, ym, { name:e.name, shikyuTotal:0, kazei:0, net:0, confirmed:true, hyojun:0,
-        shikyu:[{label:'賞与',value:0,hikazei:false}], tax:0, siTotal:0, si:{ health:0, kaigo:0, pension:0, employ:0 }, dept:(e.dept||'') }, 'bonus')
-        .catch(saveFailed));
+        shikyu:[{label:'賞与',value:0,hikazei:false}], tax:0, siTotal:0, si:{ health:0, kaigo:0, pension:0, employ:0 }, dept:(e.dept||'') }, 'bonus'));
     });
     return Promise.all(yaku);   /* どれも .catch 済み＝失敗も 決着 */
   }
