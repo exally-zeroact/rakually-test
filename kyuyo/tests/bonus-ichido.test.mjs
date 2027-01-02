@@ -150,6 +150,7 @@ const SHIKEN = [
   ['d 最後の 返事の 時に 月給の 入力＝出ない', O(), async (x) => { await aku(x); const l = nigiruHozon(x); await oshite(x, [[P(300000)]]); x.osu('.imode[data-imode="monthly"]'); l[0].ok(); await machi(10); sorou(obi(x), null); }],
   ['d 最後の 返事の 時に ほかの 支給月＝出ない', O(), async (x) => { await aku(x); const l = nigiruHozon(x); await oshite(x, [[P(300000)]]); x.utsu(x.q('[data-bn="payYm"]'), '2026-08'); await x.owatta(); l[0].ok(); await machi(10); sorou(obi(x), null); }],
   ['d 離れて 戻ってから 着いた＝出る', O(), async (x) => { await aku(x); const l = nigiruHozon(x); await oshite(x, [[P(300000)]]); x.osu('.bn[data-scr="scr-print"]'); x.nyuryoku(); await x.owatta(); l[0].ok(); await machi(10); sorou(obi(x), H('K')); }],
+  ['d 最後の 返事が 30秒の 後でも、同じ 画面なら 出る', O(), async (x) => { await aku(x); const l = nigiruHozon(x), st = x.w.setTimeout, t = []; x.w.setTimeout = (f, ms, ...a) => { if (ms === 30000) { t.push(f); return 0; } return st(f, ms, ...a); }; await oshite(x, [[P(300000)]]); sorou([x.deta.hozon.length, t.length > 0, obi(x)], [1, true, null]); t[t.length - 1](); await machi(10); sorou(obi(x), null); l[0].ok(); await machi(10); sorou(obi(x), H('K')); }],
   ['d 前の 送りの 返事は 後の 送りの 後には 出ない', O2(), async (x) => { await aku(x); const s = x.w.Store.shoyoOkuri; x.w.Store.shoyoOkuri = () => ({ okuri: 0, tori: 0 }); const l = nigiruHozon(x); await oshite(x, [[P(300000), P(300000, 'L')]]); await oshite(x, []); l[0].ok(); l[1].ok(); await machi(10); sorou(obi(x), null, '前の 送り'); l[2].ok(); l[3].ok(); await machi(10); x.w.Store.shoyoOkuri = s; }],
   ...[['×', (x) => x.osu('.bk-x')], ['ほかの 画面', (x) => x.osu('.bn[data-scr="scr-print"]')], ['月給の 入力', (x) => x.osu('.imode[data-imode="monthly"]')], ['支給月', (x) => x.utsu(x.q('[data-bn="payYm"]'), '2026-08')], ['読み直し', (x) => { x.w.PayslipReloadCloud(); }], ['もう一度 確定', (x) => { x.k.slip = () => new Promise(() => {}); osu(x); }]]
     .map(([n, f]) => ['d 消える：' + n, O(), async (x) => { await aku(x); await oshite(x, [[P(300000)]]); sorou(obi(x), H('K')); ok(x.d.documentElement.classList.contains('bk-deteru'), '余白の 印'); f(x); sorou([obi(x), x.d.documentElement.classList.contains('bk-deteru'), x.d.documentElement.style.getPropertyValue('--bk-h')], [null, false, '0px']); }]),
@@ -208,6 +209,7 @@ const WAZA = [
   ['7.1 返事が 揃う 前に 出す', 'return Promise.all(yaku);', 'return Promise.race(yaku);', /^d 全部の/],
   ['7.1 口・支給月を 見ない', '|| !bonusDeteru() || bmKagi()!==bk.kagi) return;', '|| !bonusDeteru()) return;', /^d 最後の 返事の 時に ほかの 支給月/],
   ['7.1 画面を 見ない', '|| !bonusDeteru() || bmKagi()!==bk.kagi) return;', '|| bmKagi()!==bk.kagi) return;', /^d 最後の 返事の 時に (月給|ほかの 画面)/],
+  ['7.1 30秒を 過ぎた 返事では 出さない', 'bmSusumu(); try{ bkDasu(bk); }', 'bmSusumu(); try{ if(!o.kire) bkDasu(bk); }', /^d 最後の 返事が 30秒/],
   ['7.1 前の 送りも 出す', '|| bk.no!==_bkNo ', '', /^d 前の 送り/],
   ['7.2 画面を 替えた 時に 見ない', 'renderFuri(); bkMiru();', 'renderFuri();', /^d 消える：ほかの 画面/],
   ['7.2 入力の 切り替えで 見ない', 'else renderInput();\n    bkMiru();', 'else renderInput();', /^d 消える：月給/],

@@ -3,9 +3,10 @@
  *  見る 事（額の 組み合わせ・番号・歯止めは yomi-kara-2d1a.test.mjs が 見る。ここは 本物の 指・焦点・覆い・窓の 字だけ）
  *    1 賞与額を 打ち、焦点を 残したまま［確定］を タップ＝保存0・「画面が変わりました…」→ もう一度で 新しい 額
  *    2 読み直しの 間＝覆いが 全部を 塞ぐ・他の 釦も 欄も 効かない・続けて 2度 タップしても 読みも 保存も 1回
- *    3 前月の 行が 変わって いた＝「…計算し直しました…」が 見切れず、後ろの 額も 新しい → もう一度で 確定
+ *    3 前月の 行が 変わって いた＝★1回 押すだけ★で、覆いの まま 3秒 待って 読み直し → 新しい 額で 確定・下に 帯（BONUS-ICHIDO）
  *    4 Web公開：1人を 選んだまま → 確認の 窓 → 別の 人が 変わって いた＝全員に 戻る → もう一度で 公開
  *    5 圏外＝「まだ出していません。」・保存0・公開0    6 窓の 字と 釦が 280・375・440幅と 横向きで 見切れ0
+ *    7 帯＝280・320・375・440・1024幅と 横向き・保存失敗の 帯が 在る 時も、見切れず、×・下の 札・一番 下の 釦が 押せる・30人の 名前に 全部 届く
  *  手計算（東京・2026-07支給・甲・扶養0・介護なし 30歳）… 社保＝健保 4.925%・支援金 0.115%・厚年 9.15%・雇用 0.5%
  *    賞与20万・前月22万：社保 9,850+230+18,300+1,000＝29,380／170,620×4.084%＝6,968 ⇒ 手取り 163,652
  *    賞与20万・前月29万：社保 29,380／170,620×6.126%＝10,452 ⇒ 手取り 160,168
@@ -22,6 +23,7 @@ const KOWASHI = {   /* 配る 時だけ 壊す（repo の 字は 変えない）
   ooi: ['_ooiDasu(); p=Promise.resolve(bySouko(ym));', 'p=Promise.resolve(bySouko(ym));'],   /* 覆いを 出さない */
   onaji: ["((iru && bmKekka(hyou)!==E.ji)?'naotta':null)", 'null'],   /* 読み直した 額と 比べない */
   zenin: ["state._printEmpId=null; var sel=$('#p-emp'); if(sel) sel.value='__all';", ''],   /* 全員に 戻さない */
+  obi: ["document.documentElement.classList.add('bk-deteru'); bkFit();", 'bkFit();'],   /* 帯の 分の 空きを 下に 取らない */
   oru: ["b.className='ui-modal-b'; b.textContent=opts.msg;", "b.className='ui-modal-b'; b.textContent=opts.msg; b.style.whiteSpace='nowrap';"] };
 const APPSRC = fs.readFileSync(path.join(ROOT, 'kyuyo/js/app.js'), 'utf8');
 for (const [a] of Object.values(KOWASHI)) if (APPSRC.split(a).length !== 2) { console.log('✗ 壊す 所が 1か所で ない：' + a); process.exit(1); }
@@ -46,18 +48,23 @@ const KAWATTA = '画面が変わりました。額を見て、もう一度押し
 const KENGAI = 'まだ出していません。\n通信を確かめて、もう一度押してください', KOUKAI = /^この月の明細を、従業員のWeb明細に公開します。/;
 const gyou = (k, o) => [['K', k], ['O', o]].map(([id, kazei]) => ({ id: 'ps_2026-06_' + id, ym: '2026-06', employee_id: id, data: { kind: 'monthly', confirmed: true, kazei, net: 1 } }));
 const MAE = gyou(220000, 220000), K29 = gyou(290000, 220000), O29 = gyou(220000, 290000);
+/* 前月が ★下書き★＝待たずに「計算し直しました」の 窓で 止まる（決め2 B） */
+const KSHITA = gyou(290000, 220000); KSHITA[0].data.confirmed = false;
+const KAKUNIN = '前月の給与か賞与が変わりました。確かめています';
+const hokaGyou = (n, kazei) => Array.from({ length: n }, (_, i) => ({ ...MAE[0], id: 'ps_2026-06_X' + i, employee_id: 'X' + i, data: { ...MAE[0].data, kazei } }));
 const KAKU = '[data-confirm-bonus]', PUB = '#b-webpub', BA = '[data-ba="K"]', OK = '.ui-modal-btn.primary';
 
 async function hiraku(te, o = {}) {   /* te＝'タッチ' か 'マウス'。初めの 読みは すぐ 返し、★押した 後の 読み直しだけ★ 握る */
   const ta = te === 'タッチ', c = await browser.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, hasTouch: ta, isMobile: ta });
   await c.route('**/*', (r) => r.request().url().startsWith(O) ? r.continue() : r.abort());
   const p = await c.newPage(); p.setDefaultTimeout(15000);
-  await p.addInitScript(() => {
+  await p.addInitScript((nin) => {
     if (localStorage.getItem('payslip_state_v1')) return;
+    const hoka = Array.from({ length: nin }, (_, i) => ['X' + i, '長谷川山田 太郎左衛門' + (i + 1)]), by = {}; for (const id of ['K', 'O', ...hoka.map((h) => h[0])]) by[id] = { amount: '200000', prevAfter: '', ytd: '' };
     const hito = (id, name) => ({ id, name, pref: '東京都', birthYmd: '1996-01-01', joinYmd: '2015-04-01', payType: '月給', base: '300000', fuyou: '0', taxClass: 'ko' });
     localStorage.setItem('payslip_state_v1', JSON.stringify({ v: 1, month: '2026-07', confirmed: {}, onboardDone: true, company: { name: '試しの会社' },
-      bonus: { payYm: '2026-07', payDay: '2026-07-10', byEmp: { K: { amount: '200000', prevAfter: '', ytd: '' }, O: { amount: '200000', prevAfter: '', ytd: '' } } }, employees: [hito('K', '甲野'), hito('O', '乙野')] }));
-  });
+      bonus: { payYm: '2026-07', payDay: '2026-07-10', byEmp: by }, employees: [hito('K', '甲野'), hito('O', '乙野'), ...hoka.map((h) => hito(...h))] }));
+  }, o.hoka || 0);
   await p.goto(O + '/_' + (o.kowasu || '') + '/kyuyo/index.html', { waitUntil: 'load' });
   await p.waitForFunction(() => window.Store && document.querySelector('.bn[data-scr="scr-input"]'));
   await p.evaluate((mae) => {
@@ -66,7 +73,7 @@ async function hiraku(te, o = {}) {   /* te＝'タッチ' か 'マウス'。初�
     Store.getPayslipsTashika = () => window.__mae ? Promise.resolve(window.__mae) : new Promise((ok, ng) => { window.__yomi.push({ ok, ng }); });
     Store.savePayslip = async (ym, id, data, kind) => { if (kind === 'bonus') d.kaku.push(id + ':' + data.net); return { ok: true }; };
     Store.publishMeisai = async (items) => { d.pub.push(items.map((x) => x.employeeId + ':' + x.data.person.net).join()); }; Store.listMeisaiPub = async () => [];
-  }, MAE);
+  }, [...MAE, ...hokaGyou(o.hoka || 0, 220000)]);
   const machi = (ms) => p.waitForTimeout(ms);
   const g = { c, p, ta, machi,
     nigiru: () => p.evaluate(() => { window.__mae = null; }),
@@ -81,6 +88,10 @@ async function hiraku(te, o = {}) {   /* te＝'タッチ' か 'マウス'。初�
     utsu: (t) => ta ? p.touchscreen.tap(t.x, t.y) : p.mouse.click(t.x, t.y),
     osu: async (s) => { await g.utsu(await g.ten(s)); await machi(120); },
     kaesu: async (rows) => { await p.evaluate((r) => { const y = window.__yomi[window.__yomi.length - 1]; if (!y) throw new Error('読み直しが 始まって いない'); if (r) y.ok(r); else y.ng(new TypeError('Failed to fetch')); }, rows); await machi(120); },
+    ooiJi: () => p.evaluate(() => (document.querySelector('.kt-ooi-ji') || {}).textContent || ''),
+    yomiMatsu: (n) => p.waitForFunction((k) => window.__yomi.length >= k, n),
+    obiMatsu: () => p.waitForFunction(() => { const e = document.querySelector('#bk-obi'); return e && !e.hidden; }),
+    obi: () => p.evaluate(() => { const e = document.querySelector('#bk-obi'), t = (s) => (e.querySelector(s) || {}).textContent || ''; return { hidden: e.hidden, ji: t('.bk-naka > div'), na: t('.bk-na') }; }),
     /* ★iPhone の 形★＝釦を 押しても 焦点が 欄から 動かない（Safari の 釦は 焦点を 取らない）。click は 焦点が 残った まま 届く */
     iphone: () => p.evaluate(() => window.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); }, true)),
     /* 欄を 本当に 押して 全部 選び、打つ。焦点は 残す */
@@ -146,11 +157,12 @@ const kireru = (g) => g.p.evaluate(() => {
 async function s3(te) {
   const na = '3 ' + ENG + ' ' + te;
   await B(na, async (aku) => {
-    const g = await aku(te); await g.nyuryoku(); await g.osu(KAKU); await g.kaesu(K29); const m = await g.mita(), k = await kireru(g); await g.e('3_' + te);
-    T(na + '：保存0・「…計算し直しました…」が 見切れず 出る', mada(m) && hako(m, NAOTTA) && !k.kire.length && hazureta(m), { m, k });
-    T(na + '：後ろの 額も 新しい（手取り 160,168・もう1人は 163,652）', m.net.join() === '¥160,168,¥163,652', m);
-    await g.osu(OK); await g.osu(KAKU); await g.kaesu(K29); const n = await g.mita();
-    T(na + '：もう一度＝画面の 額で 確定', n.kaku.join() === 'K:160168,O:163652' && !n.mado.length && hazureta(n), n); });
+    const g = await aku(te); await g.nyuryoku(); await g.osu(KAKU); await g.kaesu(K29); const m = await g.mita(), k = await kireru(g), ji = await g.ooiJi(); await g.e('3_' + te);
+    T(na + '：違って いた＝覆いの まま「…確かめています」が 見切れず 出る・窓は 出ない・保存0', mada(m) && m.ooi === 1 && !m.mado.length && m.yomi === 1 && ji === KAKUNIN && !k.kire.length, { m, k, ji });
+    await g.yomiMatsu(2); const c = await g.mita(); await g.kaesu(K29); await g.obiMatsu(); const n = await g.mita(), o = await g.obi(); await g.e('3_obi_' + te);
+    T(na + '：読み直しの 2回目の 間も 保存0', mada(c) && c.ooi === 1 && c.yomi === 2, c);
+    T(na + '：★押したのは 1回だけ★＝新しい 額で 1人 1回 確定・公開も 同じ 額', n.kaku.join() === 'K:160168,O:163652' && n.pub.join('／') === 'K:160168,O:163652' && n.yomi === 2 && !n.mado.length && hazureta(n), n);
+    T(na + '：帯＝変わった 人だけ 名指し', o.ji === '1人の額を計算し直しました' && o.na === '甲野さん', o); });
 }
 /* ── 4 Web公開・1人を 選んだまま 別の 人が 変わって いた ── */
 async function s4(te, kowasu) {
@@ -182,10 +194,42 @@ async function s6(w, h) {
   await B(na, async (aku) => {
     const g = await aku('タッチ', { w, h }), miru = async (jo, ji) => { const m = await g.mita(), k = await kireru(g); await g.e('6_' + w + 'x' + h + '_' + jo); T(na + '・' + jo + '＝見切れ0', !k.kire.length && (ji ? hako(m, ji) : m.ooi === 1), { k, mado: m.mado }); };
     await g.nyuryoku(); await g.osu(KAKU); await miru('覆い'); await g.kaesu(null); await miru('圏外', KENGAI); await g.osu(OK);
-    await g.osu(KAKU); await g.kaesu(K29); await miru('直っていた', NAOTTA); await g.osu(OK);
+    await g.osu(KAKU); await g.kaesu(KSHITA); await miru('直っていた', NAOTTA); await g.osu(OK);
     await g.iphone(); await g.gakuUtsu('400000'); await g.osu(KAKU); await miru('変わった', KAWATTA); await g.osu(OK);
     await g.p.click('.bn[data-scr="scr-print"]'); await g.p.click('.pmode[data-pmode="bonus"]'); await g.machi(100); if (await g.p.evaluate(() => window.__yomi.length > 2)) await g.kaesu(K29);
     await g.shitaeMatsu(['甲野', '乙野'], []); await g.osu(PUB); await miru('公開の 確認', KOUKAI); });
+}
+
+/* ── 7 帯の 見え方（BONUS-ICHIDO 帯の 決め 7.4・7.5） ── */
+const obiMiru = (g) => g.p.evaluate(async () => {
+  const W = innerWidth, H = innerHeight, warui = [], el = document.querySelector('#bk-obi'), nemuru = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const naka = (e, n) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, f = document.elementFromPoint(x, y); if (!f || !(f === e || e.contains(f))) warui.push([n, '押せない', Math.round(x), Math.round(y), f ? f.outerHTML.slice(0, 60) : 'null']); return r; };
+  const soto = (r, o) => r.left < o.left - .5 || r.right > o.right + .5 || r.top < o.top - .5 || r.bottom > o.bottom + .5, me = { left: 0, top: 0, right: W, bottom: H };
+  const q = el.getBoundingClientRect(); if (soto(q, me)) warui.push(['帯が 画面の 外', q.top, q.bottom]);
+  const x = naka(el.querySelector('.bk-x'), '×'); if (x.width < 44 || x.height < 44 || soto(x, me)) warui.push(['×の 大きさ', x.width, x.height]);
+  const mado = el.querySelector('.bk-na'), hito = [...mado.querySelectorAll('span')];
+  for (const s of hito) { s.scrollIntoView({ block: 'nearest', behavior: 'instant' }); await nemuru(); const r = naka(s, s.textContent), o = mado.getBoundingClientRect(); if (soto(r, o) || s.scrollWidth > s.clientWidth + 1 && s.clientWidth) warui.push([s.textContent, '見切れ']); }
+  for (const b of document.querySelectorAll('.bn')) if (b.offsetParent || b.getClientRects().length) naka(b, '札 ' + b.textContent.trim());
+  const sa = document.querySelector('#save-alert'); if (!sa.hidden) { const s = sa.getBoundingClientRect(); if (s.top < q.bottom - .5 && s.bottom > q.top + .5) warui.push(['保存失敗の 帯と 重なる', s.top, q.bottom]); }
+  const kan = [...document.querySelectorAll('.screen.active button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden'), saigo = kan.reduce((a, b) => b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a);
+  const se = document.scrollingElement; se.scrollTop = se.scrollHeight; for (let e = saigo.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1) e.scrollTop = e.scrollHeight; await nemuru();
+  naka(saigo, '一番 下の 釦 ' + saigo.textContent.trim().slice(0, 20));
+  return { warui, W, H, takasa: Math.round(q.height), hito: hito.length, sa: !sa.hidden, saigo: saigo.textContent.trim().slice(0, 20) };
+});
+async function s7(w, h, hoka, sa, kowasu) {
+  const na = '7 ' + ENG + ' ' + w + '×' + h + '・' + (hoka + 1) + '人' + (sa ? '・保存失敗の 帯も' : ''); let r = null;
+  await B(na, async (aku) => {
+    const g = await aku('タッチ', { w, h, hoka, kowasu }), atarashii = [...K29, ...hokaGyou(hoka, 290000)]; await g.nyuryoku();
+    await g.osu(KAKU); await g.kaesu(atarashii); const k = await kireru(g), ji = await g.ooiJi(); await g.yomiMatsu(2); await g.kaesu(atarashii); await g.obiMatsu();
+    if (sa) { await g.p.evaluate(() => { const e = document.querySelector('#save-alert'); e.textContent = '保存できていません。通信を確かめて、もう一度保存してください。'; e.hidden = false; window.dispatchEvent(new Event('resize')); }); await g.machi(200); }
+    const o = await g.obi(); if (!kowasu) await g.e('7_' + w + 'x' + h + '_' + (hoka + 1) + (sa ? '_sa' : '')); const m = r = await obiMiru(g); if (kowasu) return;
+    T(na + '：待つ 間の 覆いの 字が 見切れ0', ji === KAKUNIN && !k.kire.length, { ji, k });
+    T(na + '：帯の 字と 名前', o.ji === (hoka + 1) + '人の額を計算し直しました' && m.hito === hoka + 1 && m.sa === !!sa, { o, m });
+    T(na + '：見切れ0・×と 札と 一番 下の 釦が 押せる', !m.warui.length, m);
+    await g.p.evaluate(() => scrollTo(0, 0)); await g.utsu(await g.p.evaluate(() => { const r = document.querySelector('.bk-x').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })); await g.machi(120);
+    const z = await g.p.evaluate(() => ({ hidden: document.querySelector('#bk-obi').hidden, kumi: document.documentElement.classList.contains('bk-deteru'), h: getComputedStyle(document.documentElement).getPropertyValue('--bk-h').trim() }));
+    T(na + '：×で 帯も 空きも 消える', z.hidden && !z.kumi && z.h === '0px', z); });
+  return r;
 }
 
 if (WAZA) {
@@ -193,10 +237,12 @@ if (WAZA) {
   const b = await s2('タッチ', 'ooi'); T('--waza 2 覆いを 出さないと 塞がらず、2度 タップで 読み直しが 2回・他の 釦も 効く', !!b && !b.zen && b.a.yomi >= 2 && b.b.gamen !== 'scr-input', b);
   const c = await s4('タッチ', 'onaji'); T('--waza 4 読み直した 額と 比べないと 古い 額の まま 公開される', !!c && c.m.pub.join() === 'K:163652,O:163652', c && c.m);
   const d = await s4('タッチ', 'zenin'); T('--waza 4 全員に 戻さないと、変わった 人が 画面に 出ない', !!d && d.m.hito === '0' && !d.ji.includes('乙野'), d && d.m);
-  await B('--waza 6', async (aku) => { const g = await aku('タッチ', { w: 280, h: 653, kowasu: 'oru' }); await g.nyuryoku(); await g.osu(KAKU); await g.kaesu(K29); const k = await kireru(g); T('--waza 6 窓の 字が 折れないと 280幅で 見切れる', k.kire.length > 0, k); });
+  await B('--waza 6', async (aku) => { const g = await aku('タッチ', { w: 280, h: 653, kowasu: 'oru' }); await g.nyuryoku(); await g.osu(KAKU); await g.kaesu(KSHITA); const k = await kireru(g); T('--waza 6 窓の 字が 折れないと 280幅で 見切れる', k.kire.length > 0, k); });
+  const f = await s7(375, 667, 29, false, 'obi'); T('--waza 7 帯の 分の 空きを 取らないと、一番 下の 釦が 帯に 隠れる', !!f && f.warui.some((x) => String(x[0]).startsWith('一番 下の 釦')), f);
 } else {
   for (const te of ['タッチ', 'マウス']) { await s1(te); await s1(te, true); await s2(te); await s3(te); await s4(te); await s5(te); }
   for (const [w, h] of [[280, 653], [375, 667], [440, 956], [653, 280], [844, 390]]) await s6(w, h);
+  for (const [w, h] of [[280, 653], [320, 568], [375, 667], [440, 956], [1024, 768], [568, 320]]) { await s7(w, h, 0, false); await s7(w, h, 29, false); await s7(w, h, 29, true); }
 }
 await browser.close(); srv.close();
 console.log('\n[yomi-kara-2d1a-ui ' + ENG + '] ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail || !pass ? 1 : 0);
